@@ -8,6 +8,7 @@ const {
 const constants = require("@config/constants");
 const DeviceModel = require("@models/Device");
 const DeviceUptimeModel = require("@models/DeviceUptime");
+const SiteModel = require("@models/Site");
 const createDeviceUtil = require("@utils/device.util");
 const createFeedUtil = require("@utils/feed.util");
 
@@ -42,6 +43,10 @@ describe("updateRawOnlineStatusJob", () => {
     // samples (see flushUptimeSamples) — stub it so tests never issue a
     // real insertMany, matching the pattern for every other model call above.
     sinon.stub(DeviceUptimeModel("airqo"), "insertMany").resolves([]);
+    // The end-of-run stale-site cleanup queries active site ids and then
+    // clears stale sites — stub both so tests never read or write a real DB.
+    sinon.stub(DeviceModel("airqo"), "distinct").resolves([]);
+    sinon.stub(SiteModel("airqo"), "updateMany").resolves({ modifiedCount: 0 });
   });
 
   afterEach(() => {
