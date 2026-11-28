@@ -1,5 +1,3 @@
-const DeviceStatusModel = require("@models/DeviceStatus");
-const NetworkUptimeModel = require("@models/NetworkUptime");
 const DeviceUptimeModel = require("@models/DeviceUptime");
 const DeviceBatteryModel = require("@models/DeviceBattery");
 const { generateFilter } = require("@utils/common");
@@ -454,65 +452,6 @@ const createUptime = {
   calculateSum: (data, field) => {
     return data.reduce((sum, item) => sum + item[field], 0);
   },
-  getDeviceStatus: async (params, next) => {
-    try {
-      const { tenant, startDate, endDate, limit } = params;
-
-      const result = await DeviceStatusModel(tenant).getDeviceStatus(
-        {
-          startDate,
-          endDate,
-          limit,
-        },
-        next
-      );
-
-      return {
-        success: true,
-        message: "Device status query successful",
-        data: result,
-      };
-    } catch (error) {
-      logger.error(`🐛🐛 Internal Server Error ${error.message}`);
-      next(
-        new HttpError(
-          "Internal Server Error",
-          httpStatus.INTERNAL_SERVER_ERROR,
-          { message: error.message }
-        )
-      );
-    }
-  },
-
-  getNetworkUptime: async (params, next) => {
-    try {
-      const { tenant, startDate, endDate } = params;
-
-      const result = await NetworkUptimeModel(tenant).getNetworkUptime(
-        {
-          startDate,
-          endDate,
-        },
-        next
-      );
-
-      return {
-        success: true,
-        message: "Network uptime query successful",
-        data: result,
-      };
-    } catch (error) {
-      logger.error(`🐛🐛 Internal Server Error ${error.message}`);
-      next(
-        new HttpError(
-          "Internal Server Error",
-          httpStatus.INTERNAL_SERVER_ERROR,
-          { message: error.message }
-        )
-      );
-    }
-  },
-
   getDeviceUptime: async (params, next) => {
     try {
       const { tenant, startDate, endDate, devices, deviceName } = params;
