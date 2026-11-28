@@ -8,20 +8,6 @@ const { headers, pagination } = require("@validators/common");
 router.use(headers);
 
 router.get(
-  "/status",
-  uptimeValidations.getUptime,
-  pagination(),
-  uptime.getDeviceStatus
-);
-
-router.get(
-  "/network",
-  uptimeValidations.getUptime,
-  pagination(),
-  uptime.getNetworkUptime
-);
-
-router.get(
   "/device",
   uptimeValidations.getUptime,
   pagination(),

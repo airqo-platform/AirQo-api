@@ -10,7 +10,7 @@ images:
     initContainer: airqoacr.azurecr.io/airqo-workflows-xcom
     redisContainer: airqoacr.azurecr.io/airqo-redis
     containers: airqoacr.azurecr.io/airqo-workflows
-  tag: prod-e7484dcd-1795449051
+  tag: prod-91bf60ba-1795867631
 inPodRedis:
   enabled: true
 checkMigrations:
@@ -29,8 +29,7 @@ livenessProbes:
 apiServer:
   enabled: true
 celeryWorker:
-  autoscale: '8,2'
-  # Engine options of the Celery result-backend connection pool.
+  autoscale: 8,2
   resultBackendEngineOptions:
     pool_pre_ping: true
     pool_recycle: 45
@@ -91,8 +90,8 @@ resources:
       cpu: 300m
       memory: 512Mi
     limits:
-      cpu: 2000m
-      memory: 3000Mi
+      cpu: 1000m
+      memory: 4000Mi
   redis:
     requests:
       cpu: 50m
@@ -120,7 +119,7 @@ resources:
       memory: 512Mi
     limits:
       cpu: 1000m
-      memory: 1500Mi
+      memory: 1000Mi
   dbClean:
     requests:
       cpu: 250m
