@@ -7,8 +7,19 @@ coverage:
   range: "70...100"
 
   status:
-    project: yes
-    patch: yes
+    # Overall coverage may dip slightly without failing: rounding, a base
+    # report a commit behind, or untested tooling scripts used to fail PRs
+    # over changes like -0.04%.
+    project:
+      default:
+        target: auto
+        threshold: 1%
+    # Lines a PR adds or changes must stay covered relative to the base;
+    # the same small tolerance absorbs rounding.
+    patch:
+      default:
+        target: auto
+        threshold: 1%
     changes: no
 
 parsers:
