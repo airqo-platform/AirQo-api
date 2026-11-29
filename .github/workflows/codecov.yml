@@ -33,7 +33,9 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if git diff --name-only "$BASE_SHA" HEAD \
+          # --no-renames lists a moved file under both its old and new path,
+          # so moving a file out of a service still runs that service.
+          if git diff --no-renames --name-only "$BASE_SHA" HEAD \
             | grep -E "^(src/${SERVICE}/|\.github/workflows/codecov\.yml$)"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
