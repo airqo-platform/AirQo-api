@@ -21,6 +21,11 @@
  *  - Whole-request custom rules (e.g. "at least one of cohort_id or
  *    device_id") are run against an empty request; the errors they raise
  *    become the operation description.
+ *  - Success responses (status codes and JSON envelope keys) are read from
+ *    controller and util source by scripts/openapi-responses.js; data keys
+ *    that name a Mongoose model reference a schema built from that model.
+ *  - docs/openapi.overrides.json patches what code can't express (e.g. the
+ *    CSV upload option of POST /soft/bulk). It is merged in last.
  *
  * Safety: the process points MongoDB at a closed local port and exits as soon
  * as the file is written. Loading the routes schedules cron jobs, and nothing
@@ -45,6 +50,7 @@ process.chdir(SERVICE_ROOT);
 require("module-alias/register");
 
 const OUTPUT = path.join(SERVICE_ROOT, "docs", "openapi.json");
+const OVERRIDES = path.join(SERVICE_ROOT, "docs", "openapi.overrides.json");
 const BASE_PATH = "/api/v2/devices";
 const CHECK_MODE = process.argv.includes("--check");
 
@@ -197,6 +203,11 @@ const isForbidden = (context) =>
  */
 function isRequired(context) {
   if (context.optional !== false) return false;
+  // .if(...) makes the whole chain conditional (e.g. "devices is required
+  // when no CSV file is uploaded"), so it is never unconditionally required.
+  if (context.stack.some((item) => item && item.constructor && /Condition$/.test(item.constructor.name))) {
+    return false;
+  }
   return context.stack.some(
     (item) =>
       (["exists", "isArray", "isObject", "isString"].includes(item.__openapiKind) &&
@@ -700,7 +711,45 @@ async function probeAllLazyValidators(routers) {
   }
 }
 
-function buildSpec() {
+/**
+ * readings/signals end each route with `(req, res, next) =>
+ * eventController[controller](req, res, next)`, so the controller is chosen
+ * from a closure. To find it, every loaded controller export is briefly
+ * replaced with a recorder, the dispatcher is called once, and the recorded
+ * original is returned. Only dispatchers of that exact shape are called.
+ */
+function resolveDispatcher(fn) {
+  if (typeof fn !== "function") return fn;
+  const source = Function.prototype.toString.call(fn);
+  if (!/\w+Controller\s*\[\s*\w+\s*\]\s*\(/.test(source)) return fn;
+  const dir = path.join(SERVICE_ROOT, "controllers") + path.sep;
+  const restore = [];
+  let recorded = null;
+  for (const file of Object.keys(require.cache).filter((f) => f.startsWith(dir))) {
+    const exp = require.cache[file].exports;
+    if (!exp || typeof exp !== "object") continue;
+    for (const key of Object.keys(exp)) {
+      const original = exp[key];
+      if (typeof original !== "function") continue;
+      const desc = Object.getOwnPropertyDescriptor(exp, key);
+      if (!desc || !desc.writable) continue;
+      exp[key] = () => {
+        recorded = original;
+      };
+      restore.push(() => (exp[key] = original));
+    }
+  }
+  try {
+    fn({ query: {}, body: {}, params: {}, headers: {} }, {}, () => {});
+  } catch (_) {
+    /* not resolvable: documented without response details */
+  } finally {
+    restore.forEach((r) => r());
+  }
+  return recorded || fn;
+}
+
+function buildSpec(analyzer) {
   const pkg = require(path.join(SERVICE_ROOT, "package.json"));
   const spec = {
     openapi: "3.0.3",
@@ -710,8 +759,9 @@ function buildSpec() {
       description:
         "Generated from the service's routes and request validators by " +
         "`npm run openapi:generate`. Do not edit by hand. Request parameters " +
-        "and bodies reflect what the API validates; response bodies are not " +
-        "described. Describes the production configuration: development-only " +
+        "and bodies reflect what the API validates. Success responses are " +
+        "read from the controllers; their data fields follow the stored " +
+        "models, so list and summary endpoints may return a subset. Describes the production configuration: development-only " +
         "routes are excluded, and choice lists configured per deployment are " +
         "documented without fixed values.",
     },
@@ -728,8 +778,24 @@ function buildSpec() {
       },
       responses: {
         Success: { description: "Successful response." },
-        BadRequest: { description: "The request failed validation." },
-        ServerError: { description: "Internal server error." },
+        BadRequest: {
+          description: "The request failed validation.",
+          content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+        },
+        ServerError: {
+          description: "Internal server error.",
+          content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+        },
+      },
+      schemas: {
+        Error: {
+          type: "object",
+          properties: {
+            success: { type: "boolean", enum: [false] },
+            message: { type: "string" },
+            errors: { type: "object" },
+          },
+        },
       },
     },
     tags: [],
@@ -737,7 +803,7 @@ function buildSpec() {
   };
 
   const usedIds = new Set();
-  const stats = { operations: 0, withParams: 0, skippedModules: [] };
+  const stats = { operations: 0, withParams: 0, withResponses: 0, skippedModules: [] };
   const tags = new Set();
 
   for (const entry of loadMountTable()) {
@@ -837,7 +903,9 @@ function buildSpec() {
             ...(rules.length ? { description: rules.join(" ") } : {}),
             ...(parameters.length ? { parameters } : {}),
             responses: {
-              200: { $ref: "#/components/responses/Success" },
+              ...(analyzer.responsesFor(resolveDispatcher(handlers[handlers.length - 1])) || {
+                200: { $ref: "#/components/responses/Success" },
+              }),
               400: { $ref: "#/components/responses/BadRequest" },
               500: { $ref: "#/components/responses/ServerError" },
             },
@@ -857,6 +925,9 @@ function buildSpec() {
             };
           }
           if (parameters.length || bodySchema) stats.withParams++;
+          if (Object.keys(operation.responses).some((c) => /^2/.test(c) && operation.responses[c].content)) {
+            stats.withResponses++;
+          }
 
           spec.paths[fullPath] = spec.paths[fullPath] || {};
           if (!spec.paths[fullPath][method]) {
@@ -878,6 +949,10 @@ function buildSpec() {
   };
   ensureArrayItems(spec.paths);
 
+  Object.assign(spec.components.schemas, analyzer.componentSchemas());
+  ensureArrayItems(spec.components.schemas);
+  applyOverrides(spec);
+
   spec.tags = [...tags].sort().map((name) => ({ name }));
   spec.paths = Object.fromEntries(
     Object.keys(spec.paths)
@@ -885,6 +960,37 @@ function buildSpec() {
       .map((p) => [p, spec.paths[p]])
   );
   return { spec, stats };
+}
+
+/**
+ * docs/openapi.overrides.json: { "<METHOD> <full path>": { ...operation patch } }.
+ * Objects merge deeply, other values replace, and null removes a key. An override for an
+ * operation that no longer exists fails generation so it can't go stale.
+ */
+function applyOverrides(spec) {
+  if (!fs.existsSync(OVERRIDES)) return;
+  const overrides = JSON.parse(fs.readFileSync(OVERRIDES, "utf8"));
+  const merge = (target, patch) => {
+    for (const [key, value] of Object.entries(patch)) {
+      // Never let an override key reach an object's prototype.
+      if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
+      if (value === null) {
+        delete target[key];
+      } else if (value && typeof value === "object" && !Array.isArray(value) &&
+          target[key] && typeof target[key] === "object" && !Array.isArray(target[key])) {
+        merge(target[key], value);
+      } else {
+        target[key] = value;
+      }
+    }
+  };
+  for (const [key, patch] of Object.entries(overrides)) {
+    if (key.startsWith("$")) continue; // "$comment" and similar
+    const [method, ...rest] = key.split(" ");
+    const op = spec.paths[rest.join(" ")] && spec.paths[rest.join(" ")][method.toLowerCase()];
+    if (!op) throw new Error(`openapi.overrides.json: no operation "${key}"`);
+    merge(op, patch);
+  }
 }
 
 // --- run ---------------------------------------------------------------------
@@ -902,7 +1008,9 @@ async function main() {
   }
   await probeAllLazyValidators(routers);
 
-  const { spec, stats } = buildSpec();
+  const { createResponseAnalyzer } = require("./openapi-responses");
+  const analyzer = createResponseAnalyzer({ serviceRoot: SERVICE_ROOT, envLists: ENV_LISTS });
+  const { spec, stats } = buildSpec(analyzer);
   const output = JSON.stringify(spec, null, 2) + "\n";
 
   if (stats.skippedModules.length) {
@@ -926,7 +1034,8 @@ async function main() {
   fs.writeFileSync(OUTPUT, output);
   console.log(
     `Wrote docs/openapi.json: ${stats.operations} operations, ` +
-      `${Object.keys(spec.paths).length} paths, ${stats.withParams} with documented parameters or body.`
+      `${Object.keys(spec.paths).length} paths, ${stats.withParams} with documented parameters or body, ` +
+      `${stats.withResponses} with documented success responses.`
   );
   process.exit(0);
 }

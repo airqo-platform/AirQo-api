@@ -103,6 +103,76 @@ describe("generated OpenAPI spec", () => {
     expect(param("/readings/nearest", "get", "latitude").schema.type).to.equal("number");
   });
 
+  describe("responses", () => {
+    const success = (p, method, code) =>
+      op(p, method).responses[code].content["application/json"].schema;
+
+    it("documents the success envelope and the model behind list data", () => {
+      const body = success("/sites", "get", 200);
+      expect(body.properties.success.type).to.equal("boolean");
+      expect(body.properties.sites).to.deep.equal({
+        type: "array",
+        items: { $ref: "#/components/schemas/Site" },
+      });
+      expect(spec.components.schemas.Site.properties).to.have.property("name");
+    });
+
+    it("uses the status the util layer sets, not the controller's fallback", () => {
+      expect(Object.keys(op("/bulk-update-jobs", "post").responses)).to.include("201");
+      expect(op("/bulk-update-jobs", "post").responses).to.not.have.property("200");
+    });
+
+    it("documents 207 for bulk import with per-row results", () => {
+      expect(success("/soft/bulk", "post", 207).properties).to.have.property("results");
+    });
+
+    it("follows shared helpers, including util references passed as arguments", () => {
+      const body = success("/activities/deploy", "post", 200);
+      expect(body.properties.createdActivity.$ref).to.equal("#/components/schemas/Activity");
+      expect(body.properties.updatedDevice.$ref).to.equal("#/components/schemas/Device");
+    });
+
+    it("never documents a body on 204 responses", () => {
+      for (const item of Object.values(spec.paths)) {
+        for (const operation of Object.values(item)) {
+          if (operation.responses["204"]) {
+            expect(operation.responses["204"]).to.not.have.property("content");
+          }
+        }
+      }
+    });
+
+    it("documents error responses with the shared error shape", () => {
+      expect(spec.components.responses.BadRequest.content["application/json"].schema.$ref).to.equal(
+        "#/components/schemas/Error"
+      );
+    });
+
+    it("never documents credential-like stored fields", () => {
+      const text = JSON.stringify(spec.components.schemas);
+      for (const field of ["readKey", "writeKey", "claim_token"]) {
+        expect(text).to.not.include(`"${field}"`);
+      }
+    });
+  });
+
+  describe("overrides", () => {
+    it("adds the CSV upload option to bulk import, keeping JSON", () => {
+      const content = op("/soft/bulk", "post").requestBody.content;
+      expect(content).to.have.all.keys("application/json", "multipart/form-data");
+      expect(content["multipart/form-data"].schema.properties.file.format).to.equal("binary");
+    });
+
+    it("documents the CSV export and the unimplemented PDF export", () => {
+      expect(op("/network-coverage/export.csv", "get").responses[200].content).to.have.property(
+        "text/csv"
+      );
+      const pdf = op("/network-coverage/export.pdf", "get").responses;
+      expect(pdf).to.have.property("501");
+      expect(pdf).to.not.have.property("200");
+    });
+  });
+
   it("omits development-only routes and the tenant parameter", () => {
     expect(Object.keys(spec.paths).some((p) => p.includes("/debug/"))).to.equal(false);
     expect(JSON.stringify(spec.paths)).to.not.include('"name":"tenant"');

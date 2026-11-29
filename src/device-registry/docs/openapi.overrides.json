@@ -1,0 +1,62 @@
+{
+  "$comment": "Hand-maintained patches merged into docs/openapi.json by `npm run openapi:generate`, for what the code can't express. Keys are \"<METHOD> <full path>\". Objects merge deeply, other values replace, and null removes a key. An override for an operation that no longer exists fails generation.",
+  "POST /api/v2/devices/soft/bulk": {
+    "description": "Imports up to 500 devices in one request, either as a JSON `devices` array or as an uploaded CSV file. Responds with 207 and one result per row, so successes and failures can be told apart without retrying the whole batch.",
+    "requestBody": {
+      "content": {
+        "multipart/form-data": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string",
+                "format": "binary",
+                "description": "CSV file with one device per row (.csv only)."
+              },
+              "user_id": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{24}$",
+                "description": "Owner of the imported devices."
+              },
+              "cohort_id": {
+                "type": "string",
+                "description": "Optional cohort to add the devices to."
+              },
+              "network_override": {
+                "type": "string",
+                "description": "Optional network applied to every row."
+              }
+            },
+            "required": ["file", "user_id"]
+          }
+        }
+      }
+    }
+  },
+  "GET /api/v2/devices/network-coverage/export.csv": {
+    "responses": {
+      "200": {
+        "description": "CSV download (network-coverage.csv).",
+        "content": {
+          "text/csv": {
+            "schema": { "type": "string" }
+          }
+        }
+      }
+    }
+  },
+  "GET /api/v2/devices/network-coverage/export.pdf": {
+    "description": "Not implemented yet; always responds 501. Use export.csv instead.",
+    "responses": {
+      "200": null,
+      "501": {
+        "description": "PDF export is not implemented yet.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      }
+    }
+  }
+}
