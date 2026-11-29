@@ -16,32 +16,83 @@ jobs:
     name: Code Coverage for ${{ matrix.service }}
     steps:
       - uses: actions/checkout@v3
+
+      # Only test a service when its own files (or this workflow) changed, so a
+      # device-registry-only change never runs, or fails on, auth-service.
+      # When the base commit can't be determined, run anyway.
+      - name: Check for changes in ${{ matrix.service }}
+        id: changes
+        working-directory: .
+        env:
+          SERVICE: ${{ matrix.service }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] \
+            || ! git fetch --no-tags --depth=1 origin "$BASE_SHA" 2>/dev/null; then
+            echo "Base commit unavailable; running ${SERVICE} coverage."
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # --no-renames lists a moved file under both its old and new path,
+          # so moving a file out of a service still runs that service.
+          if git diff --no-renames --name-only "$BASE_SHA" HEAD \
+            | grep -E "^(src/${SERVICE}/|\.github/workflows/codecov\.yml$)"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No ${SERVICE} changes; skipping its coverage run."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-node@v3
+        if: steps.changes.outputs.run == 'true'
         with:
           node-version: 18
 
       - name: Install dependencies
+        if: steps.changes.outputs.run == 'true'
         run: npm install
 
       # auth-service tests start an in-memory MongoDB pinned to 4.4 (mongoose 5
       # needs a 4.4 server). On ubuntu-latest that resolves to MongoDB's Ubuntu
       # 20.04 build, which is linked against OpenSSL 1.1, but the runner only
       # ships OpenSSL 3, so MongoDB fails to start with "libcrypto.so.1.1"
-      # missing. Install just libssl1.1 from the Ubuntu 20.04 security archive.
+      # missing. Install just libssl1.1 from the Ubuntu 20.04 archives.
+      # security.ubuntu.com has been unreachable over IPv6 and slow over IPv4
+      # from runners, so use the runner's own Azure mirror first, force IPv4,
+      # retry downloads, and retry the whole install a few times.
       - name: Install OpenSSL 1.1 for in-memory MongoDB 4.4
-        if: matrix.service == 'auth-service'
+        if: matrix.service == 'auth-service' && steps.changes.outputs.run == 'true'
         run: |
-          echo "deb http://security.ubuntu.com/ubuntu focal-security main" | sudo tee /etc/apt/sources.list.d/focal-security.list
-          sudo apt-get update -o Dir::Etc::sourcelist=sources.list.d/focal-security.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
-          sudo apt-get install -y --no-install-recommends libssl1.1
-          sudo rm /etc/apt/sources.list.d/focal-security.list
+          LIST=/etc/apt/sources.list.d/focal-libssl.list
+          printf '%s\n' \
+            "deb http://azure.archive.ubuntu.com/ubuntu focal-updates main" \
+            "deb http://azure.archive.ubuntu.com/ubuntu focal-security main" \
+            "deb http://security.ubuntu.com/ubuntu focal-security main" \
+            | sudo tee "$LIST"
+          APT_OPTS="-o Acquire::ForceIPv4=true -o Acquire::Retries=5 -o Acquire::http::Timeout=30"
+          for attempt in 1 2 3; do
+            sudo apt-get update $APT_OPTS \
+              -o Dir::Etc::sourcelist="$LIST" -o Dir::Etc::sourceparts=- \
+              -o APT::Get::List-Cleanup=0 || true
+            if sudo apt-get install -y --no-install-recommends $APT_OPTS libssl1.1; then
+              sudo rm -f "$LIST"
+              exit 0
+            fi
+            echo "libssl1.1 install attempt $attempt failed; retrying..."
+            sleep $((attempt * 10))
+          done
+          sudo rm -f "$LIST"
+          echo "Could not install libssl1.1 after 3 attempts."
+          exit 1
 
       - name: Run tests and collect coverage
+        if: steps.changes.outputs.run == 'true'
         # No continue-on-error: fail the step when tests fail, so a crashed run
         # is visible and load-only coverage is not uploaded as if tests ran.
         run: npm run test
 
       - name: Upload coverage reports to Codecov
+        if: steps.changes.outputs.run == 'true'
         uses: codecov/codecov-action@v3
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
