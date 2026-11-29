@@ -37,6 +37,10 @@ const CLOSED_PORT_URI = "mongodb://127.0.0.1:1/openapi-generator";
 process.env.MONGO_URI = CLOSED_PORT_URI;
 process.env.COMMAND_MONGO_URI = CLOSED_PORT_URI;
 process.env.QUERY_MONGO_URI = CLOSED_PORT_URI;
+// Same for Redis: with no host configured the client never connects (CI and
+// developer machines may have real Redis settings in their environment).
+process.env.REDIS_SERVER = "";
+process.env.REDIS_HOST = "";
 // The spec describes production. Pinning this keeps output identical whatever
 // NODE_ENV the caller has (development-only routes such as /health/debug/jobs
 // are therefore never included).
@@ -139,6 +143,9 @@ try {
 
 // --- helpers -----------------------------------------------------------------
 const MONGO_ID = { type: "string", pattern: "^[0-9a-fA-F]{24}$" };
+
+// Locale-independent ordering, so every machine and CI produce the same file.
+const byCodePoint = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 // Coordinates are validated with shared regexes rather than isFloat, so map
 // those exact patterns to their numeric meaning. Values may still be sent as
@@ -586,7 +593,7 @@ function buildBodySchema(bodyFields, bodyRoot) {
     // tools enforce them; both fields may still be sent together.
     const alternatives = [...groups.values()]
       .filter((fields) => fields.length > 1 && fields.every((f) => /^[\w-]+$/.test(f)))
-      .sort((x, y) => x.join().localeCompare(y.join()))
+      .sort((x, y) => byCodePoint(x.join(), y.join()))
       .map((fields) => ({ anyOf: fields.map((f) => ({ required: [f] })) }));
     if (alternatives.length === 1) Object.assign(result, alternatives[0]);
     if (alternatives.length > 1) result.allOf = alternatives;
