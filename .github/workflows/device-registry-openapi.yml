@@ -106,15 +106,19 @@ jobs:
 
           if [ "$SAME_REPO_PR" = "true" ] && [ "$HAS_BOT_TOKEN" = "true" ]; then
             # Loop guard: generation is deterministic, so a stale spec right
-            # after the bot's own commit means something is wrong.
-            if [ "$(git log -1 --format=%an)" = "github-actions[bot]" ]; then
+            # after this workflow's own regeneration commit means something is
+            # wrong. The commit carries a dedicated trailer, so other commits
+            # by github-actions[bot] (e.g. image-tag updates) don't trip it.
+            MARKER="OpenAPI-Regenerated: device-registry"
+            if [ "$(git log -1 --format=%an)" = "github-actions[bot]" ] \
+              && git log -1 --format=%B | grep -qxF "$MARKER"; then
               echo "::error::The spec is still stale after the bot's regeneration commit. Run \`npm run openapi:generate\` locally and investigate."
               exit 1
             fi
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add docs/openapi.json
-            git commit -m "Regenerate device-registry OpenAPI spec"
+            git commit -m "Regenerate device-registry OpenAPI spec" -m "$MARKER"
             git push "https://x-access-token:${BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${HEAD_REF}"
             {
               echo "### device-registry OpenAPI spec regenerated"
