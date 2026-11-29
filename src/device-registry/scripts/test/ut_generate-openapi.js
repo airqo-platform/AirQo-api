@@ -173,6 +173,94 @@ describe("generated OpenAPI spec", () => {
     });
   });
 
+  // Guards against new endpoints shipping without usable docs. The lists
+  // below are the existing gaps (2026-11-29); they may only shrink. A new
+  // endpoint that lands here needs either code the generator can read
+  // (validators, a `{ success: true, ... }` response) or an entry in
+  // docs/openapi.overrides.json.
+  describe("documentation coverage guard", () => {
+    const KNOWN_WITHOUT_SUCCESS_RESPONSE = [
+      "PUT /activities/bulk",
+      "POST /activities/bulk",
+      "GET /by/nearest-coordinates",
+      "GET /collocations/export-collection",
+      "POST /events",
+      "POST /events/transform",
+      "GET /feeds/recent/{ch_id}",
+      "GET /feeds/transform/recent",
+      "GET /health",
+      "GET /health/ready",
+      "POST /migrate-for-claiming",
+      "GET /my-impact",
+      "GET /network-coverage/export.pdf",
+      "POST /prepare-bulk-for-shipping",
+      "GET /shipping-batches",
+      "GET /shipping-status",
+      "POST /switch-organization/{organization_id}",
+      "POST /transmit/transform",
+      "GET /uptime/health",
+      "GET /user-organizations",
+    ];
+    const KNOWN_WRITES_WITHOUT_INPUT = [
+      "POST /bulk-update-jobs/{jobId}/trigger",
+      "PUT /cohorts/networks/{net_id}",
+      "PUT /cohorts/{cohort_id}/assign-device/{device_id}",
+      "POST /fix-metadata-conflicts",
+      "PUT /grids/refresh/{grid_id}",
+      "POST /grids/upload-shapefile",
+      "PUT /kya/lessons/{lesson_id}/assign-task/{task_id}",
+      "PATCH /network-coverage/registry/{registryId}/soft-delete",
+      "PUT /networks/{net_id}",
+      "PUT /photos/cloud",
+      "POST /tips/migrate-taglines",
+    ];
+
+    const operations = Object.entries(spec.paths).flatMap(([p, item]) =>
+      Object.entries(item).map(([method, operation]) => ({
+        key: `${method.toUpperCase()} ${p.replace(BASE, "") || "/"}`,
+        method,
+        operation,
+      }))
+    );
+    const hasSuccessResponse = ({ operation }) =>
+      Object.entries(operation.responses).some(
+        ([code, r]) => /^2/.test(code) && (r.content || code === "204")
+      );
+    const hasInput = ({ operation }) =>
+      Boolean(operation.requestBody) ||
+      (operation.parameters || []).some((p) => p.in !== "path");
+
+    const hint =
+      "Give the endpoint code the generator can read (validators; a " +
+      "`{ success: true, ... }` JSON response) or describe it in " +
+      "docs/openapi.overrides.json, then run `npm run openapi:generate`.";
+
+    it("documents a success response for every endpoint not on the known-gaps list", () => {
+      const missing = operations
+        .filter((o) => !hasSuccessResponse(o))
+        .map((o) => o.key)
+        .filter((k) => !KNOWN_WITHOUT_SUCCESS_RESPONSE.includes(k));
+      expect(missing, `Undocumented success responses. ${hint}`).to.deep.equal([]);
+    });
+
+    it("documents the input of every write endpoint not on the known-gaps list", () => {
+      const missing = operations
+        .filter((o) => ["post", "put", "patch"].includes(o.method) && !hasInput(o))
+        .map((o) => o.key)
+        .filter((k) => !KNOWN_WRITES_WITHOUT_INPUT.includes(k));
+      expect(missing, `Write endpoints with no documented input. ${hint}`).to.deep.equal([]);
+    });
+
+    it("keeps the known-gaps lists current (remove entries once documented or deleted)", () => {
+      const byKey = new Map(operations.map((o) => [o.key, o]));
+      const stale = [
+        ...KNOWN_WITHOUT_SUCCESS_RESPONSE.filter((k) => !byKey.has(k) || hasSuccessResponse(byKey.get(k))),
+        ...KNOWN_WRITES_WITHOUT_INPUT.filter((k) => !byKey.has(k) || hasInput(byKey.get(k))),
+      ];
+      expect(stale, "These known gaps are now documented or gone; remove them from the lists").to.deep.equal([]);
+    });
+  });
+
   it("omits development-only routes and the tenant parameter", () => {
     expect(Object.keys(spec.paths).some((p) => p.includes("/debug/"))).to.equal(false);
     expect(JSON.stringify(spec.paths)).to.not.include('"name":"tenant"');

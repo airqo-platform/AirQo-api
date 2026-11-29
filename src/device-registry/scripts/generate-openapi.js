@@ -51,7 +51,10 @@ const fs = require("fs");
 
 const SERVICE_ROOT = path.resolve(__dirname, "..");
 process.chdir(SERVICE_ROOT);
-require("module-alias/register");
+// Resolve @-aliases from this service's package.json explicitly (not from
+// wherever node_modules lives), so symlinked or hoisted installs still load
+// this checkout's routes.
+require("module-alias")(SERVICE_ROOT);
 
 const OUTPUT = path.join(SERVICE_ROOT, "docs", "openapi.json");
 const OVERRIDES = path.join(SERVICE_ROOT, "docs", "openapi.overrides.json");

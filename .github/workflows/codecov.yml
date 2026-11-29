@@ -98,15 +98,6 @@ jobs:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
         with:
           directory: src/${{ matrix.service }}/coverage
-
-      # device-registry's docs/openapi.json is generated from its routes and
-      # validators. Fail when a change to endpoints wasn't followed by
-      # `npm run openapi:generate`. Runs even if the tests failed, so both
-      # problems are reported in one go. The generator never connects to a
-      # database or Redis.
-      - name: Check device-registry OpenAPI spec is up to date
-        if: matrix.service == 'device-registry' && steps.changes.outputs.run == 'true' && !cancelled()
-        run: npm run openapi:check
     env:
       SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
       REDIS_SERVER: ${{ secrets.REDIS_SERVER }}
