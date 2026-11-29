@@ -48,10 +48,24 @@ src/auth-service/
 
 | Version | Base Path       | Status                                         |
 | ------- | --------------- | ---------------------------------------------- |
-| v2      | `/api/v2`       | Active                                         |
+| v2      | `/api/v2/users` | Active                                         |
 | v3      | `/api/v3/users` | Active (users, groups, networks, org-requests) |
 
 Both versions expose a `/health` endpoint and a `/routes` introspection endpoint.
+
+### API documentation (OpenAPI)
+
+The full API reference for both versions is generated from the code into [`docs/openapi.json`](docs/openapi.json) (OpenAPI 3.0). Never edit that file by hand: request parameters and bodies come from the express-validator rules, and success responses come from the controllers and the models.
+
+**Adding or changing an endpoint:**
+
+1. Write the route, validators and controller as usual. The docs are only as good as the validators, so validate every input. For responses, use the usual `{ success: true, message, <key>: data }` shape.
+2. Run `npm run openapi:generate` and commit `docs/openapi.json`. If you skip this, the **OpenAPI spec (auth-service)** check does it for you on PRs from branches in this repository by pushing a regeneration commit (pull before pushing again). On PRs from forks it fails and tells you to run the command.
+3. If the check reports that a new endpoint has an undocumented response or input, either make the code readable to the generator (add validators, return the usual JSON shape) or describe it in `docs/openapi.overrides.json`. That file is optional and created when first needed. Use overrides for things like file uploads.
+
+`npm run openapi:check` tells you locally whether the committed spec is current.
+
+Not documented, by design: the `tenant` parameter, internal and security-sensitive routes, the `/health` and `/routes` operational endpoints, and stored security fields such as credentials.
 
 ## Authentication
 

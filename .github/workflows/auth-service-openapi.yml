@@ -1,0 +1,146 @@
+name: auth-service-openapi
+
+# Keeps auth-service's generated API spec (src/auth-service/docs/openapi.json)
+# in step with the code, without relying on anyone remembering to update it.
+#
+#  - PR from a branch in this repo: if the spec is stale, the bot regenerates
+#    it and pushes a commit to the PR branch. Needs the OPENAPI_BOT_TOKEN
+#    secret (a token with contents:write on this repo). Pushes made with the
+#    default GITHUB_TOKEN don't trigger workflows, so the new commit would
+#    never get its checks and the PR would stay blocked.
+#  - PR from a fork, or no OPENAPI_BOT_TOKEN: the job fails and says which
+#    command to run.
+#  - Push to staging: verifies only (staging is protected).
+#
+# The job always reports a result, even when auth-service didn't change,
+# so it can be marked as a required status check.
+#
+# Deliberately `pull_request`, never `pull_request_target`: PR code is run
+# here (npm ci and the generator), so it must not get secrets from forks.
+
+on:
+  pull_request:
+  push:
+    branches: [staging]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auth-service-openapi-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  openapi:
+    name: OpenAPI spec (auth-service)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/auth-service
+    env:
+      SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+      HAS_BOT_TOKEN: ${{ secrets.OPENAPI_BOT_TOKEN != '' }}
+    steps:
+      # Same-repo PRs check out the branch itself (not the merge commit), so a
+      # regenerated spec can be pushed back to it. Credentials are not
+      # persisted: PR code and npm scripts run below and must not see them.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SAME_REPO_PR == 'true' && github.event.pull_request.head.ref || '' }}
+          persist-credentials: false
+
+      - name: Check for auth-service changes
+        id: changes
+        working-directory: .
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] \
+            || ! git fetch --no-tags --depth=1 origin "$BASE_SHA" 2>/dev/null; then
+            echo "Base commit unavailable; checking the spec anyway."
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --no-renames --name-only "$BASE_SHA" HEAD \
+            | grep -E "^(src/auth-service/|\.github/workflows/auth-service-openapi\.yml$)"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No auth-service changes; nothing to check."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.changes.outputs.run == 'true'
+        with:
+          node-version: 18
+          cache: npm
+          cache-dependency-path: src/auth-service/package-lock.json
+
+      # The spec never needs a database, so skip mongodb-memory-server's
+      # MongoDB binary download (used only by the unit tests).
+      - name: Install dependencies
+        if: steps.changes.outputs.run == 'true'
+        env:
+          MONGOMS_DISABLE_POSTINSTALL: "1"
+        run: npm ci
+
+      # The generator never connects to MongoDB or Redis.
+      - name: Regenerate the spec
+        if: steps.changes.outputs.run == 'true'
+        run: npm run openapi:generate
+
+      # Fails when a new endpoint can't be documented from its code (no
+      # validators, or no readable success response) and has no override.
+      # --no-config: these tests only read docs/openapi.json, so skip the
+      # suite's global setup (it starts an in-memory MongoDB).
+      - name: Check documentation coverage
+        if: steps.changes.outputs.run == 'true'
+        run: npx mocha --no-config scripts/test/ut_generate-openapi.js
+
+      - name: Push the regenerated spec, or explain how to update it
+        if: steps.changes.outputs.run == 'true'
+        env:
+          BOT_TOKEN: ${{ secrets.OPENAPI_BOT_TOKEN }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          if git diff --quiet -- docs/openapi.json; then
+            echo "docs/openapi.json is up to date."
+            exit 0
+          fi
+
+          git --no-pager diff --stat -- docs/openapi.json
+
+          if [ "$SAME_REPO_PR" = "true" ] && [ "$HAS_BOT_TOKEN" = "true" ]; then
+            # Loop guard: generation is deterministic, so a stale spec right
+            # after this workflow's own regeneration commit means something is
+            # wrong. The commit carries a dedicated trailer, so other commits
+            # by github-actions[bot] (e.g. image-tag updates) don't trip it.
+            MARKER="OpenAPI-Regenerated: auth-service"
+            if [ "$(git log -1 --format=%an)" = "github-actions[bot]" ] \
+              && git log -1 --format=%B | grep -qxF "$MARKER"; then
+              echo "::error::The spec is still stale after the bot's regeneration commit. Run \`npm run openapi:generate\` locally and investigate."
+              exit 1
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add docs/openapi.json
+            git commit -m "Regenerate auth-service OpenAPI spec" -m "$MARKER"
+            git push "https://x-access-token:${BOT_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${HEAD_REF}"
+            {
+              echo "### auth-service OpenAPI spec regenerated"
+              echo "The endpoints changed, so the bot committed the updated \`docs/openapi.json\` to this branch."
+              echo "Pull before pushing again."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          {
+            echo "### auth-service OpenAPI spec is out of date"
+            echo "The endpoints changed but \`docs/openapi.json\` wasn't regenerated. In \`src/auth-service\` run:"
+            echo '```'
+            echo "npm run openapi:generate"
+            echo '```'
+            echo "and commit \`docs/openapi.json\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error file=src/auth-service/docs/openapi.json::Out of date. Run \`npm run openapi:generate\` in src/auth-service and commit docs/openapi.json."
+          exit 1
