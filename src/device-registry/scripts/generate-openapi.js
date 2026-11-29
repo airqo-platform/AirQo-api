@@ -972,6 +972,8 @@ function applyOverrides(spec) {
   const overrides = JSON.parse(fs.readFileSync(OVERRIDES, "utf8"));
   const merge = (target, patch) => {
     for (const [key, value] of Object.entries(patch)) {
+      // Never let an override key reach an object's prototype.
+      if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
       if (value === null) {
         delete target[key];
       } else if (value && typeof value === "object" && !Array.isArray(value) &&
