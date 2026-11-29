@@ -32,6 +32,10 @@ const CLOSED_PORT_URI = "mongodb://127.0.0.1:1/openapi-generator";
 process.env.MONGO_URI = CLOSED_PORT_URI;
 process.env.COMMAND_MONGO_URI = CLOSED_PORT_URI;
 process.env.QUERY_MONGO_URI = CLOSED_PORT_URI;
+// The spec describes production. Pinning this keeps output identical whatever
+// NODE_ENV the caller has (development-only routes such as /health/debug/jobs
+// are therefore never included).
+process.env.NODE_ENV = "production";
 
 const path = require("path");
 const fs = require("fs");
@@ -49,6 +53,23 @@ const CHECK_MODE = process.argv.includes("--check");
 const HIDDEN_FIELDS = new Set(["tenant"]);
 // Decoy routes that exist only to catch scanners.
 const EXCLUDED_ROUTE_MODULES = new Set(["@routes/v2/honeypot.routes"]);
+
+// --- tag closure-based validators (this process only) ------------------------
+// In express-validator 6, exists/isArray/isObject/isString are anonymous custom
+// validators whose options live in closures. Tag the stack item each one adds
+// so the generator can recognise it (and read isArray's min/max).
+const { ValidatorsImpl } = require("express-validator/src/chain/validators-impl");
+for (const kind of ["exists", "isArray", "isObject", "isString"]) {
+  const original = ValidatorsImpl.prototype[kind];
+  ValidatorsImpl.prototype[kind] = function taggedValidator(options, ...rest) {
+    const chain = original.call(this, options, ...rest);
+    if (this.lastValidator) {
+      this.lastValidator.__openapiKind = kind;
+      this.lastValidator.__openapiOptions = options || {};
+    }
+    return chain;
+  };
+}
 
 // --- probe hook for lazily-built validators (this process only) -------------
 // readings/signals routes use checkValidation("map"), which looks up and
@@ -149,8 +170,60 @@ function humanize(name) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+// Choice lists read from environment variables (e.g. RECALL_TYPES) differ per
+// deployment and may be empty where the generator runs, so they are never
+// published as enums.
+const ENV_LISTS = new Set(
+  Object.values(require("@config/definitions/envs")).filter(Array.isArray)
+);
+
 function validatorName(item) {
-  return (item.validator && item.validator.name) || "";
+  return item.__openapiKind || (item.validator && item.validator.name) || "";
+}
+
+const isStandardValidation = (item) =>
+  Boolean(item && item.constructor && item.constructor.name === "StandardValidation");
+
+/** `.not().exists()`: the field must not be sent at all. */
+const isForbidden = (context) =>
+  context.stack.some((item) => item.__openapiKind === "exists" && item.negated);
+
+/**
+ * A field is required only when its chain is not optional AND something in it
+ * rejects a missing value: exists(), a type check, or a standard validator
+ * (which sees a missing value as ""). A chain made only of custom functions
+ * (e.g. "site_id is needed for static deployments") may accept a missing
+ * value, so it is not marked required.
+ */
+function isRequired(context) {
+  if (context.optional !== false) return false;
+  return context.stack.some(
+    (item) =>
+      (["exists", "isArray", "isObject", "isString"].includes(item.__openapiKind) &&
+        !item.negated) ||
+      isStandardValidation(item)
+  );
+}
+
+/** For custom-only chains: what a request without the field is told. */
+function missingValueRule(context) {
+  if (isRequired(context) || context.optional !== false) return null;
+  const req = { query: {}, body: {}, params: {}, headers: {} };
+  for (const item of context.stack) {
+    if (item.negated || !item.constructor || item.constructor.name !== "CustomValidation") continue;
+    if (item.__openapiKind) continue;
+    try {
+      const result = item.validator(undefined, {
+        req,
+        location: context.locations[0],
+        path: context.fields[0],
+      });
+      if (result && typeof result.then === "function") result.catch(() => {});
+    } catch (error) {
+      if (error && error.constructor === Error && error.message) return error.message;
+    }
+  }
+  return null;
 }
 
 /** Infers a JSON schema fragment for a single field from its chain. */
@@ -176,8 +249,15 @@ function schemaFromContext(context) {
       case "isBoolean":
         schema.type = "boolean";
         break;
-      case "isArray":
+      case "isArray": {
         schema.type = "array";
+        const o = item.__openapiOptions || {};
+        if (typeof o.min === "number") schema.minItems = o.min;
+        if (typeof o.max === "number") schema.maxItems = o.max;
+        break;
+      }
+      case "isString":
+        schema.type = schema.type || "string";
         break;
       case "isMongoId":
         Object.assign(schema, MONGO_ID);
@@ -203,9 +283,16 @@ function schemaFromContext(context) {
         schema.type = "string";
         schema.format = "uuid";
         break;
-      case "isIn":
-        if (Array.isArray(opts)) schema.enum = [...new Set(opts.map(String))];
+      case "isIn": {
+        const choices = item.options && item.options[0];
+        if (!Array.isArray(choices)) break;
+        if (ENV_LISTS.has(choices) || choices.length === 0) {
+          schema.__deploymentChoices = true;
+        } else {
+          schema.enum = [...new Set(choices.map(String))];
+        }
         break;
+      }
       case "isLength":
         if (opts && opts.min !== undefined) schema.minLength = opts.min;
         if (opts && opts.max !== undefined) schema.maxLength = opts.max;
@@ -251,14 +338,31 @@ function schemaFromContext(context) {
   }
   if (schema.enum && !schema.type) schema.type = "string";
   if (!schema.type && !schema.$ref) schema.type = "string";
-  const description = context.stack
+  const messages = context.stack
     .map((s) => (typeof s.message === "string" ? s.message : null))
-    .filter((m) => m && !PRESENCE_MESSAGE.test(m) && !BARE_INVALID_MESSAGE.test(m))[0];
+    .filter(Boolean);
+  if (
+    (context.optional && context.optional.nullable) ||
+    messages.some((m) => /\bor\s+null\b/i.test(m))
+  ) {
+    schema.nullable = true;
+  }
+  const description = messages.filter(
+    (m) => !PRESENCE_MESSAGE.test(m) && !BARE_INVALID_MESSAGE.test(m)
+  )[0];
   const notes = [];
-  if (description) notes.push(description);
+  // Messages on deployment-configured choices often embed the configured list,
+  // which would make the spec depend on the generating machine's environment.
+  if (description && !schema.__deploymentChoices) notes.push(description);
+  const condition = missingValueRule(context);
+  if (condition && condition !== description) notes.push(condition);
   if (schema.__coordinate) {
     delete schema.__coordinate;
     notes.push("Decimal degrees; numeric strings are also accepted.");
+  }
+  if (schema.__deploymentChoices) {
+    delete schema.__deploymentChoices;
+    notes.push("Allowed values are configured per deployment.");
   }
   if (notes.length) schema.description = notes.join(". ").replace(/\.\.\s/g, ". ");
   return schema;
@@ -271,16 +375,24 @@ function schemaFromContext(context) {
  * breaks is a requirement worth documenting. Only plain Error messages count,
  * so incidental TypeErrors from probing are ignored.
  */
-function wholeRequestRules(context) {
+function wholeRequestRules(context, filled) {
   const rules = [];
-  const req = { query: {}, body: {}, params: {}, headers: {} };
+  const requests = [
+    { query: {}, body: {}, params: {}, headers: {} },
+    // Every documented field present: reveals "not both" rules such as
+    // "You cannot provide both cohort_id and device_id".
+    { query: { ...filled.query }, body: { ...filled.body }, params: {}, headers: {} },
+  ];
   for (const item of context.stack) {
     if (item.negated || !item.constructor || item.constructor.name !== "CustomValidation") continue;
-    try {
-      const result = item.validator(undefined, { req, location: context.locations[0], path: "" });
-      if (result && typeof result.then === "function") result.catch(() => {});
-    } catch (error) {
-      if (error && error.constructor === Error && error.message) rules.push(error.message);
+    if (item.__openapiKind) continue;
+    for (const req of requests) {
+      try {
+        const result = item.validator(undefined, { req, location: context.locations[0], path: "" });
+        if (result && typeof result.then === "function") result.catch(() => {});
+      } catch (error) {
+        if (error && error.constructor === Error && error.message) rules.push(error.message);
+      }
     }
   }
   return rules;
@@ -292,14 +404,29 @@ function collectFields(handlers) {
   let pagination = null;
 
   const rules = [];
+  let bodyRoot = null; // set when the whole body must itself be an array
+  const wholeContexts = [];
 
   const fromChain = (chainFn, oneOfGroup) => {
     const context = chainFn.builder.build();
     if (context.fields.every((f) => f === "")) {
-      rules.push(...wholeRequestRules(context));
+      wholeContexts.push(context);
+      if (context.locations.includes("body")) {
+        const arrayCheck = context.stack.find(
+          (item) => item.__openapiKind === "isArray" && !item.negated
+        );
+        if (arrayCheck) {
+          const o = arrayCheck.__openapiOptions || {};
+          bodyRoot = { type: "array" };
+          if (typeof o.min === "number") bodyRoot.minItems = o.min;
+          if (typeof o.max === "number") bodyRoot.maxItems = o.max;
+        }
+      }
       return;
     }
-    const required = context.optional === false && !oneOfGroup;
+    // Fields the API refuses (.not().exists()) are left out of the docs.
+    if (isForbidden(context)) return;
+    const required = isRequired(context) && !oneOfGroup;
     for (const field of context.fields) {
       for (const location of context.locations) {
         fields.push({
@@ -324,32 +451,46 @@ function collectFields(handlers) {
         .flat(Infinity)
         .filter((chain) => chain && chain.builder);
       const contexts = flat.map((chain) => chain.builder.build());
-      const atLeastOne = contexts.length > 1 && contexts.every((c) => c.optional === false);
+      const atLeastOne = contexts.length > 1 && contexts.every((c) => isRequired(c));
       const group = atLeastOne ? contexts.flatMap((c) => c.fields) : null;
+      const start = fields.length;
       for (const chain of flat) fromChain(chain, group || undefined);
       if (!atLeastOne) {
-        // fromChain marks non-grouped chains as required when optional===false;
-        // inside oneOf no single chain is ever mandatory.
-        fields.slice(-contexts.reduce((n, c) => n + c.fields.length * c.locations.length, 0))
-          .forEach((f) => (f.required = false));
+        // fromChain marks non-grouped chains as required; inside oneOf no
+        // single chain is ever mandatory.
+        fields.slice(start).forEach((f) => (f.required = false));
       }
     } else if (fn.__openapiPagination) pagination = fn.__openapiPagination;
   }
-  return { fields, pagination, rules: [...new Set(rules)] };
+  const filled = { query: {}, body: {} };
+  for (const f of fields) {
+    const top = String(f.field).split(/[.[]/)[0];
+    if (top && top !== "*" && filled[f.location]) filled[f.location][top] = "x";
+  }
+  for (const context of wholeContexts) rules.push(...wholeRequestRules(context, filled));
+  return { fields, pagination, rules: [...new Set(rules)], bodyRoot };
 }
 
-/** Builds a JSON schema object from dotted/wildcard body field names. */
-function buildBodySchema(bodyFields) {
+/**
+ * Builds a JSON schema from dotted/wildcard body field names. `bodyRoot` is
+ * set when the whole body must be an array (body().isArray()); `*.field`
+ * names then describe its items.
+ */
+function buildBodySchema(bodyFields, bodyRoot) {
   const root = { type: "object", properties: {} };
-  const requiredTop = new Set();
-  const oneOfNotes = new Set();
+  const requiredBy = new Map(); // schema node -> Set of required child names
+  const groups = new Map(); // "a, b" -> [a, b]  (provide at least one of)
+  const addRequired = (node, name) => {
+    if (!requiredBy.has(node)) requiredBy.set(node, new Set());
+    requiredBy.get(node).add(name);
+  };
 
   for (const { field, required, schema, oneOfGroup } of bodyFields) {
-    if (!field || field === "*" || HIDDEN_FIELDS.has(field)) continue;
+    if (!field || HIDDEN_FIELDS.has(field)) continue;
+    if (field === "*" && !bodyRoot) continue;
     if (oneOfGroup) {
-      oneOfNotes.add(
-        [...new Set(oneOfGroup)].filter((f) => !HIDDEN_FIELDS.has(f)).join(", ")
-      );
+      const visible = [...new Set(oneOfGroup)].filter((f) => !HIDDEN_FIELDS.has(f));
+      groups.set(visible.join(", "), visible);
     }
     const parts = field
       .replace(/\[(\d+|\*)\]/g, ".$1")
@@ -363,7 +504,10 @@ function buildBodySchema(bodyFields) {
         node.items = node.items || { type: "object", properties: {} };
         if (last) {
           const merged = { ...node.items, ...schema };
-          if (merged.type !== "object") delete merged.properties;
+          if (node.items.properties && Object.keys(node.items.properties).length) {
+            merged.properties = node.items.properties;
+            merged.type = "object";
+          }
           node.items = merged;
         }
         node = node.items;
@@ -378,28 +522,75 @@ function buildBodySchema(bodyFields) {
       if (last) {
         const existing = node.properties[part] || {};
         const merged = { ...existing, ...schema };
-        if (existing.properties && merged.type === "object")
+        if (existing.properties && Object.keys(existing.properties).length) {
           merged.properties = existing.properties;
-        if (existing.items && merged.type === "array")
-          merged.items = existing.items;
+          if (merged.type !== "array") merged.type = "object";
+        }
+        if (existing.items && merged.type === "array") merged.items = existing.items;
         node.properties[part] = merged;
+        if (required) addRequired(node, part);
       } else {
         node.properties[part] = node.properties[part] || {
           type: "object",
           properties: {},
         };
       }
-      if (i === 0 && last && required) requiredTop.add(part);
       node = last ? node : node.properties[part];
     });
   }
-  if (requiredTop.size) root.required = [...requiredTop].sort();
-  if (oneOfNotes.size) {
-    root.description = [...oneOfNotes]
-      .map((g) => `Provide at least one of: ${g}.`)
-      .join(" ");
+
+  // A field that has sub-fields is an object (or an array of objects), even
+  // when its own validators said nothing about its type.
+  const tidy = (node) => {
+    if (!node || typeof node !== "object") return;
+    const hasProps = node.properties && Object.keys(node.properties).length > 0;
+    if (hasProps && node.type !== "object") {
+      if (node.type === "array") {
+        node.items = { type: "object", ...(node.items || {}), properties: node.properties };
+        node.items.type = "object";
+      } else {
+        node.type = "object";
+      }
+    }
+    if (node.type !== "object" || !hasProps) delete node.properties;
+    if (node.type !== "object") delete node.required;
+    const req = requiredBy.get(node);
+    if (req && node.type === "object") node.required = [...req].sort();
+    Object.values(node.properties || {}).forEach(tidy);
+    if (node.items) tidy(node.items);
+  };
+  const rootReq = requiredBy.get(root);
+  tidy(root);
+
+  let result = root;
+  if (bodyRoot) {
+    result = { ...bodyRoot, items: root.type === "array" ? root.items || {} : {} };
+  } else if (root.type !== "object") {
+    result = root; // body("*.x") without a declared array root
   }
-  return Object.keys(root.properties).length ? root : null;
+
+  if (result.type === "object") {
+    if (rootReq) result.required = [...rootReq].sort();
+    // "Provide at least one of" groups on top-level fields become anyOf, so
+    // tools enforce them; both fields may still be sent together.
+    const alternatives = [...groups.values()]
+      .filter((fields) => fields.length > 1 && fields.every((f) => /^[\w-]+$/.test(f)))
+      .sort((x, y) => x.join().localeCompare(y.join()))
+      .map((fields) => ({ anyOf: fields.map((f) => ({ required: [f] })) }));
+    if (alternatives.length === 1) Object.assign(result, alternatives[0]);
+    if (alternatives.length > 1) result.allOf = alternatives;
+    if (groups.size) {
+      result.description = [...groups.keys()]
+        .sort()
+        .map((g) => `Provide at least one of: ${g}.`)
+        .join(" ");
+    }
+  }
+
+  const hasContent =
+    result.type === "array" ||
+    (result.properties && Object.keys(result.properties).length > 0);
+  return hasContent ? result : null;
 }
 
 function camelTag(tag) {
@@ -458,23 +649,30 @@ const isLazyValidatorWrapper = (fn) =>
  * returns what it would validate, as chain-like {builder} objects and oneOf
  * groups. Only these wrappers are ever invoked; controllers never are.
  */
-function probeLazyValidator(fn) {
+function probeLazyValidator(fn, where) {
   const recorded = [];
   const req = { [PROBE]: recorded, query: {}, body: {}, params: {}, headers: {} };
   const res = { status: () => res, json: () => res, send: () => res };
   const warn = console.warn;
   console.warn = () => {};
-  return new Promise((resolve) => {
-    const done = () => resolve(recorded);
-    const timer = setTimeout(done, 2000);
-    try {
-      fn(req, res, () => {
-        clearTimeout(timer);
-        done();
-      });
-    } catch (_) {
+  return new Promise((resolve, reject) => {
+    const fail = (why) => reject(new Error(`Could not read validators for ${where}: ${why}`));
+    const timer = setTimeout(() => fail("validation never completed"), 2000);
+    res.status = () => {
       clearTimeout(timer);
-      done();
+      fail("validation responded instead of passing the probe");
+      return res;
+    };
+    try {
+      fn(req, res, (error) => {
+        clearTimeout(timer);
+        if (error) return fail(error.message || String(error));
+        if (!recorded.length) return fail("no validation rules were captured");
+        resolve(recorded);
+      });
+    } catch (error) {
+      clearTimeout(timer);
+      fail(error.message);
     }
   })
     .finally(() => {
@@ -490,11 +688,12 @@ function probeLazyValidator(fn) {
 }
 
 async function probeAllLazyValidators(routers) {
-  for (const router of routers) {
+  for (const { route, router } of routers) {
     for (const layer of (router.stack || []).filter((l) => l.route)) {
-      for (const { handle } of layer.route.stack) {
-        if (isLazyValidatorWrapper(handle) && !lazyValidators.has(handle)) {
-          lazyValidators.set(handle, await probeLazyValidator(handle));
+      for (const h of layer.route.stack) {
+        if (isLazyValidatorWrapper(h.handle) && !lazyValidators.has(h.handle)) {
+          const where = `${(h.method || "all").toUpperCase()} ${route} ${layer.route.path}`;
+          lazyValidators.set(h.handle, await probeLazyValidator(h.handle, where));
         }
       }
     }
@@ -512,7 +711,9 @@ function buildSpec() {
         "Generated from the service's routes and request validators by " +
         "`npm run openapi:generate`. Do not edit by hand. Request parameters " +
         "and bodies reflect what the API validates; response bodies are not " +
-        "described.",
+        "described. Describes the production configuration: development-only " +
+        "routes are excluded, and choice lists configured per deployment are " +
+        "documented without fixed values.",
     },
     servers: [{ url: "https://api.airqo.net" }, { url: "https://staging-api.airqo.net" }],
     security: [{ JWT: [] }],
@@ -556,11 +757,14 @@ function buildSpec() {
       for (const routePath of routePaths) {
         if (typeof routePath !== "string") continue;
         const fullPath = toOpenApiPath(`${BASE_PATH}${entry.path}${routePath}`);
-        const handlers = layer.route.stack.map((h) => h.handle);
-        const { fields, pagination, rules } = collectFields(handlers);
-
         for (const method of Object.keys(layer.route.methods)) {
           if (method === "_all") continue;
+          // router.route("/x").get(...).post(...) shares one stack; keep only
+          // this method's handlers (and any registered for every method).
+          const handlers = layer.route.stack
+            .filter((h) => !h.method || h.method === method)
+            .map((h) => h.handle);
+          const { fields, pagination, rules, bodyRoot } = collectFields(handlers);
           const { id, controllerName } = operationIdFor(
             handlers,
             method,
@@ -598,12 +802,27 @@ function buildSpec() {
             });
           }
           if (pagination && method === "get") {
-            for (const [name, schema] of [
-              ["limit", { type: "integer", minimum: 1, maximum: pagination.maxLimit, default: pagination.defaultLimit }],
-              ["skip", { type: "integer", minimum: 0, default: 0 }],
+            // pagination() never rejects: it fills defaults and caps limit.
+            const capNote = `Defaults to ${pagination.defaultLimit}; values above ${pagination.maxLimit} are capped at ${pagination.maxLimit}.`;
+            for (const [name, schema, note] of [
+              ["limit", { type: "integer", default: pagination.defaultLimit }, capNote],
+              ["skip", { type: "integer", default: 0 }, null],
             ]) {
-              if (!seen.has(`query:${name}`)) {
-                parameters.push({ name, in: "query", required: false, schema });
+              const existing = parameters.find((x) => x.in === "query" && x.name === name);
+              if (existing) {
+                existing.schema = { ...existing.schema, default: schema.default };
+                if (note) {
+                  existing.schema.description = existing.schema.description
+                    ? `${existing.schema.description}. ${note}`.replace(/\.\.\s/g, ". ")
+                    : note;
+                }
+              } else {
+                parameters.push({
+                  name,
+                  in: "query",
+                  required: false,
+                  schema: note ? { ...schema, description: note } : schema,
+                });
                 seen.add(`query:${name}`);
               }
             }
@@ -624,11 +843,16 @@ function buildSpec() {
             },
           };
           const bodySchema = ["post", "put", "patch", "delete"].includes(method)
-            ? buildBodySchema(fields.filter((f) => f.location === "body"))
+            ? buildBodySchema(fields.filter((f) => f.location === "body"), bodyRoot)
             : null;
           if (bodySchema) {
             operation.requestBody = {
-              required: Boolean(bodySchema.required && bodySchema.required.length),
+              required: Boolean(
+                bodySchema.type === "array" ||
+                  (bodySchema.required && bodySchema.required.length) ||
+                  bodySchema.anyOf ||
+                  bodySchema.allOf
+              ),
               content: { "application/json": { schema: bodySchema } },
             };
           }
@@ -671,7 +895,7 @@ async function main() {
   for (const entry of loadMountTable()) {
     if (EXCLUDED_ROUTE_MODULES.has(entry.route)) continue;
     try {
-      routers.push(require(entry.route));
+      routers.push({ route: entry.route, router: require(entry.route) });
     } catch (_) {
       /* reported by buildSpec */
     }

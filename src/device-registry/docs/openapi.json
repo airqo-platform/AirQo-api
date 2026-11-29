@@ -3,7 +3,7 @@
   "info": {
     "title": "AirQo Device Registry API",
     "version": "0.0.0",
-    "description": "Generated from the service's routes and request validators by `npm run openapi:generate`. Do not edit by hand. Request parameters and bodies reflect what the API validates; response bodies are not described."
+    "description": "Generated from the service's routes and request validators by `npm run openapi:generate`. Do not edit by hand. Request parameters and bodies reflect what the API validates; response bodies are not described. Describes the production configuration: development-only routes are excluded, and choice lists configured per deployment are documented without fixed values."
   },
   "servers": [
     {
@@ -294,9 +294,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -305,7 +304,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -340,7 +338,7 @@
           }
         },
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -488,6 +486,18 @@
                     "type": "string"
                   }
                 },
+                "anyOf": [
+                  {
+                    "required": [
+                      "name"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "long_name"
+                    ]
+                  }
+                ],
                 "description": "Provide at least one of: name, long_name."
               }
             }
@@ -596,32 +606,12 @@
           }
         },
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
-                  "network": {
-                    "type": "string",
-                    "description": "Cannot directly update network. The network field is set at device creation and cannot be changed."
-                  },
-                  "mobility": {
-                    "type": "string",
-                    "description": "Cannot directly update mobility. Use deployment activities."
-                  },
-                  "isActive": {
-                    "type": "string",
-                    "description": "Cannot directly update isActive. Use deployment/recall activities."
-                  },
-                  "status": {
-                    "type": "string",
-                    "description": "Cannot directly update status. Use deployment/recall activities."
-                  },
-                  "deployment_type": {
-                    "type": "string",
-                    "description": "Cannot directly update deployment_type. Use deployment activities."
-                  },
                   "visibility": {
                     "type": "boolean",
                     "description": "visibility must be Boolean"
@@ -737,10 +727,6 @@
                         "type": "string",
                         "format": "date-time",
                         "description": "collocation.end_date must be a valid ISO 8601 date"
-                      },
-                      "updated_at": {
-                        "type": "string",
-                        "description": "collocation.updated_at is a server-managed field"
                       }
                     }
                   },
@@ -779,14 +765,7 @@
                     "type": "string",
                     "description": "the category value is not among the expected ones which include: lowcost, bam and gas"
                   }
-                },
-                "required": [
-                  "deployment_type",
-                  "isActive",
-                  "mobility",
-                  "network",
-                  "status"
-                ]
+                }
               }
             }
           }
@@ -822,9 +801,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "enum": [],
               "type": "string",
-              "description": "the activity_type value is not among the expected ones which are: recallment, deployment, maintenance and decommission"
+              "description": "Allowed values are configured per deployment."
             }
           },
           {
@@ -840,9 +818,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "enum": [],
               "type": "string",
-              "description": "the maintenance_type value is not among the expected ones which are: corrective and preventive"
+              "description": "Allowed values are configured per deployment."
             }
           },
           {
@@ -850,9 +827,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "enum": [],
               "type": "string",
-              "description": "the maintenance_type value is not among the expected ones which are: []"
+              "description": "Allowed values are configured per deployment."
             }
           },
           {
@@ -907,9 +883,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -918,7 +893,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -1203,7 +1177,8 @@
                     "type": "string"
                   },
                   "site_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "site_id is required for static deployments"
                   },
                   "grid_id": {
                     "type": "string"
@@ -1270,8 +1245,7 @@
                 "required": [
                   "height",
                   "mountType",
-                  "powerType",
-                  "site_id"
+                  "powerType"
                 ]
               }
             }
@@ -1318,7 +1292,8 @@
                     "type": "string"
                   },
                   "site_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "site_id is required for static deployments"
                   },
                   "grid_id": {
                     "type": "string"
@@ -1386,7 +1361,6 @@
                   "height",
                   "mountType",
                   "powerType",
-                  "site_id",
                   "user_id"
                 ]
               }
@@ -1412,6 +1386,106 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "deviceName": {
+                      "type": "string"
+                    },
+                    "deployment_type": {
+                      "type": "string"
+                    },
+                    "height": {
+                      "type": "number",
+                      "description": "height must be a number between 0 and 100"
+                    },
+                    "powerType": {
+                      "enum": [
+                        "solar",
+                        "mains",
+                        "alternator"
+                      ],
+                      "type": "string"
+                    },
+                    "mountType": {
+                      "enum": [
+                        "pole",
+                        "wall",
+                        "faceboard",
+                        "rooftop",
+                        "suspended",
+                        "vehicle"
+                      ],
+                      "type": "string"
+                    },
+                    "isPrimaryInLocation": {
+                      "type": "boolean",
+                      "description": "isPrimaryInLocation must be Boolean"
+                    },
+                    "latitude": {
+                      "type": "number",
+                      "description": "latitude must be a float if provided"
+                    },
+                    "longitude": {
+                      "type": "number",
+                      "description": "longitude must be a float if provided"
+                    },
+                    "site_name": {
+                      "type": "string"
+                    },
+                    "grid_id": {
+                      "type": "string"
+                    },
+                    "network": {
+                      "type": "string"
+                    },
+                    "date": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "date must be a valid datetime."
+                    },
+                    "user_id": {
+                      "type": "string"
+                    },
+                    "host_id": {
+                      "type": "string"
+                    },
+                    "firstName": {
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "type": "string"
+                    },
+                    "userName": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string",
+                      "format": "email",
+                      "description": "email must be a valid email address"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "deviceName",
+                    "height",
+                    "isPrimaryInLocation",
+                    "mountType",
+                    "network",
+                    "powerType"
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -1455,7 +1529,8 @@
                     "type": "string"
                   },
                   "site_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "site_id is required for static deployments"
                   },
                   "grid_id": {
                     "type": "string"
@@ -1522,8 +1597,7 @@
                 "required": [
                   "height",
                   "mountType",
-                  "powerType",
-                  "site_id"
+                  "powerType"
                 ]
               }
             }
@@ -1570,7 +1644,8 @@
                     "type": "string"
                   },
                   "site_id": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "site_id is required for static deployments"
                   },
                   "grid_id": {
                     "type": "string"
@@ -1637,8 +1712,7 @@
                 "required": [
                   "height",
                   "mountType",
-                  "powerType",
-                  "site_id"
+                  "powerType"
                 ]
               }
             }
@@ -1688,9 +1762,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -1699,7 +1772,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -1753,9 +1825,8 @@
                 "type": "object",
                 "properties": {
                   "maintenanceType": {
-                    "enum": [],
                     "type": "string",
-                    "description": "the maintenanceType value is not among the expected ones"
+                    "description": "Allowed values are configured per deployment."
                   },
                   "description": {
                     "type": "string"
@@ -1875,8 +1946,8 @@
                 "type": "object",
                 "properties": {
                   "recallType": {
-                    "enum": [],
-                    "type": "string"
+                    "type": "string",
+                    "description": "Allowed values are configured per deployment."
                   },
                   "user_id": {
                     "type": "string"
@@ -2036,6 +2107,8 @@
                   },
                   "ranges": {
                     "type": "string",
+                    "minItems": 6,
+                    "maxItems": 6,
                     "description": "ranges must contain exactly 6 categories"
                   },
                   "updated_by": {
@@ -2264,9 +2337,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -2275,7 +2347,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -2324,33 +2395,13 @@
                     "items": {}
                   },
                   "updateData": {
-                    "type": "string",
+                    "type": "object",
                     "properties": {
                       "authRequired": {
                         "type": "boolean",
                         "description": "updateData.authRequired must be a boolean"
                       }
                     }
-                  },
-                  "network": {
-                    "type": "string",
-                    "description": "Cannot directly update network. The network field is set at device creation and cannot be changed."
-                  },
-                  "mobility": {
-                    "type": "string",
-                    "description": "Cannot directly update mobility. Use deployment activities."
-                  },
-                  "isActive": {
-                    "type": "string",
-                    "description": "Cannot directly update isActive. Use deployment/recall activities."
-                  },
-                  "status": {
-                    "type": "string",
-                    "description": "Cannot directly update status. Use deployment/recall activities."
-                  },
-                  "deployment_type": {
-                    "type": "string",
-                    "description": "Cannot directly update deployment_type. Use deployment activities."
                   },
                   "visibility": {
                     "type": "boolean",
@@ -2467,10 +2518,6 @@
                         "type": "string",
                         "format": "date-time",
                         "description": "collocation.end_date must be a valid ISO 8601 date"
-                      },
-                      "updated_at": {
-                        "type": "string",
-                        "description": "collocation.updated_at is a server-managed field"
                       }
                     }
                   },
@@ -2511,12 +2558,7 @@
                   }
                 },
                 "required": [
-                  "deployment_type",
                   "deviceIds",
-                  "isActive",
-                  "mobility",
-                  "network",
-                  "status",
                   "updateData"
                 ]
               }
@@ -2530,48 +2572,8 @@
         "tags": [
           "device-bulk-update-jobs"
         ],
-        "summary": "Device bulk update jobs: list bulk update jobs",
-        "operationId": "deviceBulkUpdateJobsListBulkUpdateJobs",
-        "parameters": [
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "pending",
-                "running",
-                "completed",
-                "completed_with_errors",
-                "failed",
-                "paused",
-                "cancelled"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "description": "limit must be between 1 and 100"
-            }
-          },
-          {
-            "name": "skip",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "skip must be a non-negative integer"
-            }
-          }
-        ],
+        "summary": "Device bulk update jobs: create bulk update job",
+        "operationId": "deviceBulkUpdateJobsCreateBulkUpdateJob",
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
@@ -2598,11 +2600,11 @@
                     "type": "string"
                   },
                   "filter": {
-                    "type": "string",
+                    "type": "object",
                     "description": "filter must be a plain object"
                   },
                   "updateData": {
-                    "type": "string",
+                    "type": "object",
                     "description": "updateData must be a plain object"
                   },
                   "batchSize": {
@@ -2634,7 +2636,7 @@
           "device-bulk-update-jobs"
         ],
         "summary": "Device bulk update jobs: list bulk update jobs",
-        "operationId": "deviceBulkUpdateJobsListBulkUpdateJobs_2",
+        "operationId": "deviceBulkUpdateJobsListBulkUpdateJobs",
         "parameters": [
           {
             "name": "status",
@@ -2661,7 +2663,8 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 100,
-              "description": "limit must be between 1 and 100"
+              "description": "limit must be between 1 and 100. Defaults to 30; values above 80 are capped at 80.",
+              "default": 30
             }
           },
           {
@@ -2671,7 +2674,8 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "skip must be a non-negative integer"
+              "description": "skip must be a non-negative integer",
+              "default": 0
             }
           }
         ],
@@ -2693,8 +2697,8 @@
         "tags": [
           "device-bulk-update-jobs"
         ],
-        "summary": "Device bulk update jobs: delete bulk update job",
-        "operationId": "deviceBulkUpdateJobsDeleteBulkUpdateJob",
+        "summary": "Device bulk update jobs: get bulk update job",
+        "operationId": "deviceBulkUpdateJobsGetBulkUpdateJob",
         "parameters": [
           {
             "name": "jobId",
@@ -2722,8 +2726,8 @@
         "tags": [
           "device-bulk-update-jobs"
         ],
-        "summary": "Device bulk update jobs: delete bulk update job",
-        "operationId": "deviceBulkUpdateJobsDeleteBulkUpdateJob_2",
+        "summary": "Device bulk update jobs: update bulk update job",
+        "operationId": "deviceBulkUpdateJobsUpdateBulkUpdateJob",
         "parameters": [
           {
             "name": "jobId",
@@ -2785,7 +2789,7 @@
           "device-bulk-update-jobs"
         ],
         "summary": "Device bulk update jobs: delete bulk update job",
-        "operationId": "deviceBulkUpdateJobsDeleteBulkUpdateJob_3",
+        "operationId": "deviceBulkUpdateJobsDeleteBulkUpdateJob",
         "parameters": [
           {
             "name": "jobId",
@@ -2806,39 +2810,6 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
-          }
-        },
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "status": {
-                    "enum": [
-                      "pending",
-                      "paused",
-                      "cancelled"
-                    ],
-                    "type": "string",
-                    "description": "status can only be set to: pending, paused, cancelled"
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "batchSize": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 100,
-                    "description": "batchSize must be between 1 and 100"
-                  },
-                  "dryRun": {
-                    "type": "boolean"
-                  }
-                }
-              }
-            }
           }
         }
       }
@@ -2888,9 +2859,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -2899,7 +2869,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -3031,6 +3000,7 @@
                   },
                   "devices": {
                     "type": "array",
+                    "minItems": 1,
                     "description": "devices must be a non-empty array",
                     "items": {
                       "type": "object",
@@ -3042,7 +3012,10 @@
                         "claim_token": {
                           "type": "string"
                         }
-                      }
+                      },
+                      "required": [
+                        "device_name"
+                      ]
                     }
                   },
                   "cohort_id": {
@@ -3093,6 +3066,8 @@
                   },
                   "cohort_tags": {
                     "type": "array",
+                    "minItems": 1,
+                    "nullable": true,
                     "description": "cohort_tags must be a non-empty array of strings if provided",
                     "items": {
                       "type": "string",
@@ -3109,15 +3084,15 @@
                     "description": "the network value is not among the expected ones"
                   },
                   "cohort_slug": {
+                    "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "type": "string",
                     "description": "cohort_slug must be a string"
                   },
                   "group_slug": {
+                    "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "type": "string",
                     "description": "group_slug must be a string"
                   }
                 },
@@ -3182,9 +3157,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -3193,7 +3167,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -3400,9 +3373,11 @@
                 "properties": {
                   "cohort_ids": {
                     "type": "array",
+                    "minItems": 1,
                     "description": "cohort_ids are required",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Each entry in cohort_ids must be a valid MongoDB ObjectId or cohort_slug"
                     }
                   },
                   "search": {
@@ -3682,9 +3657,11 @@
                 "properties": {
                   "cohort_ids": {
                     "type": "array",
+                    "minItems": 1,
                     "description": "cohort_ids are required",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Each entry in cohort_ids must be a valid MongoDB ObjectId or cohort_slug"
                     }
                   },
                   "search": {
@@ -3783,9 +3760,9 @@
             "in": "query",
             "required": true,
             "schema": {
+              "type": "string",
               "minLength": 1,
               "maxLength": 50,
-              "type": "string",
               "description": "slug must be a string"
             }
           },
@@ -3794,9 +3771,9 @@
             "in": "query",
             "required": false,
             "schema": {
+              "type": "string",
               "minLength": 1,
               "maxLength": 50,
-              "type": "string",
               "description": "group_slug must be a string"
             }
           }
@@ -3838,9 +3815,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -3849,7 +3825,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -4056,9 +4031,11 @@
                 "properties": {
                   "cohort_ids": {
                     "type": "array",
+                    "minItems": 1,
                     "description": "cohort_ids are required",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Each entry in cohort_ids must be a valid MongoDB ObjectId or cohort_slug"
                     }
                   },
                   "search": {
@@ -4192,8 +4169,7 @@
                       "description": "device_name provided must not contain spaces"
                     }
                   }
-                },
-                "description": "Provide at least one of: devices, devices.*, device_ids, device_ids.*, device_names, device_names.*."
+                }
               }
             }
           }
@@ -4234,21 +4210,23 @@
                   },
                   "cohort_ids": {
                     "type": "array",
+                    "minItems": 1,
                     "description": "cohort_ids are required",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Each entry in cohort_ids must be a valid MongoDB ObjectId or cohort_slug"
                     }
                   },
                   "cohort_slug": {
+                    "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "type": "string",
                     "description": "cohort_slug must be a string"
                   },
                   "group_slug": {
+                    "type": "string",
                     "minLength": 1,
                     "maxLength": 50,
-                    "type": "string",
                     "description": "group_slug must be a string"
                   }
                 },
@@ -4334,9 +4312,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -4345,7 +4322,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -4447,9 +4423,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -4458,7 +4433,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -4507,9 +4481,11 @@
                   },
                   "cohort_ids": {
                     "type": "array",
+                    "minItems": 1,
                     "description": "cohort_ids must be a non-empty array of cohort identifiers (MongoDB ObjectIds or cohort_slug values)",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Each entry in cohort_ids must be a valid MongoDB ObjectId or cohort_slug"
                     }
                   }
                 },
@@ -4833,9 +4809,11 @@
                 "properties": {
                   "cohort_ids": {
                     "type": "array",
+                    "minItems": 1,
                     "description": "cohort_ids are required",
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "Each entry in cohort_ids must be a valid MongoDB ObjectId or cohort_slug"
                     }
                   },
                   "search": {
@@ -4953,9 +4931,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -4964,7 +4941,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -4990,24 +4966,6 @@
         "summary": "Cohorts: list user cohorts",
         "operationId": "cohortsListUserCohorts",
         "parameters": [
-          {
-            "name": "id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "filtering by id is not supported on this endpoint; use the general /cohorts endpoint instead"
-            }
-          },
-          {
-            "name": "name",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "filtering by name is not supported on this endpoint"
-            }
-          },
           {
             "name": "sortBy",
             "in": "query",
@@ -5035,9 +4993,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -5046,7 +5003,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -5086,9 +5042,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -5097,7 +5052,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -5172,16 +5126,12 @@
           }
         },
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
-                  "name": {
-                    "type": "string",
-                    "description": "name cannot be updated via this endpoint; use PUT /cohorts/:cohort_id/name instead"
-                  },
                   "description": {
                     "type": "string"
                   },
@@ -5191,6 +5141,8 @@
                   },
                   "cohort_tags": {
                     "type": "array",
+                    "minItems": 1,
+                    "nullable": true,
                     "description": "cohort_tags must be a non-empty array of strings if provided",
                     "items": {
                       "type": "string",
@@ -5206,10 +5158,7 @@
                     "type": "string",
                     "description": "the network value is not among the expected ones"
                   }
-                },
-                "required": [
-                  "name"
-                ]
+                }
               }
             }
           }
@@ -5236,9 +5185,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -5247,7 +5195,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -5381,9 +5328,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -5392,7 +5338,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -5432,9 +5377,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -5443,7 +5387,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -5483,9 +5426,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -5494,7 +5436,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -5738,8 +5679,8 @@
                     "items": {}
                   },
                   "batchName": {
-                    "maxLength": 100,
                     "type": "string",
+                    "maxLength": 100,
                     "description": "Batch name must be a string"
                   },
                   "baseDevice": {
@@ -5802,8 +5743,9 @@
                     "description": "Differences parameter must be a string"
                   },
                   "interCorrelationAdditionalParameters": {
-                    "type": "string",
-                    "description": "Inter correlation additional parameters must be an array"
+                    "type": "array",
+                    "description": "Inter correlation additional parameters must be an array",
+                    "items": {}
                   }
                 },
                 "required": [
@@ -5883,9 +5825,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -5894,7 +5835,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -5943,9 +5883,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -5954,7 +5893,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -6003,9 +5941,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -6014,7 +5951,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -6046,9 +5982,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -6057,7 +5992,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -6106,9 +6040,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -6117,7 +6050,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -6235,8 +6167,9 @@
                     "description": "Differences parameter must be a string"
                   },
                   "interCorrelationAdditionalParameters": {
-                    "type": "string",
-                    "description": "Inter correlation additional parameters must be an array"
+                    "type": "array",
+                    "description": "Inter correlation additional parameters must be an array",
+                    "items": {}
                   }
                 }
               }
@@ -6276,9 +6209,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -6287,7 +6219,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -6336,9 +6267,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -6347,7 +6277,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -6379,9 +6308,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -6390,7 +6318,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -6422,9 +6349,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -6433,7 +6359,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -6502,6 +6427,28 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "encrypted_key": {
+                      "type": "string"
+                    },
+                    "device_number": {
+                      "type": "integer",
+                      "description": "the device_number in some of the inputs should be an integer value"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -6676,6 +6623,90 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "device_id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "device_id must be an object ID"
+                    },
+                    "site_id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "site_id must be an object ID"
+                    },
+                    "grid_id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "grid_id must be an object ID"
+                    },
+                    "deployment_type": {
+                      "enum": [
+                        "static",
+                        "mobile"
+                      ],
+                      "type": "string",
+                      "description": "deployment_type must be either 'static' or 'mobile'"
+                    },
+                    "location": {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90,
+                              "description": "latitude must be between -90 and 90"
+                            }
+                          }
+                        },
+                        "longitude": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": "number",
+                              "minimum": -180,
+                              "maximum": 180,
+                              "description": "longitude must be between -180 and 180"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "time": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "time must be a valid datetime."
+                    },
+                    "frequency": {
+                      "enum": [
+                        "raw",
+                        "hourly",
+                        "daily"
+                      ],
+                      "type": "string",
+                      "description": "the frequency value is not among the expected ones which include: raw, hourly and daily"
+                    }
+                  },
+                  "required": [
+                    "device_id",
+                    "frequency",
+                    "time"
+                  ]
+                }
+              }
+            }
           }
         }
       },
@@ -6855,9 +6886,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -6866,7 +6896,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -7069,9 +7098,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -7080,7 +7108,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -7287,9 +7314,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -7298,7 +7324,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -7493,9 +7518,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -7504,7 +7528,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -7699,9 +7722,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -7710,7 +7732,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -7905,9 +7926,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -7916,7 +7936,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -8111,9 +8130,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -8122,7 +8140,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -8317,9 +8334,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -8328,7 +8344,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -8362,6 +8377,69 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "device_id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "device_id must be an object ID"
+                    },
+                    "is_device_primary": {
+                      "type": "boolean",
+                      "description": "is_device_primary should be Boolean"
+                    },
+                    "site_id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "site_id must be an object ID"
+                    },
+                    "time": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "time must be a valid datetime."
+                    },
+                    "frequency": {
+                      "enum": [
+                        "raw",
+                        "hourly",
+                        "daily"
+                      ],
+                      "type": "string",
+                      "description": "the frequency value is not among the expected ones which include: raw, hourly and daily"
+                    },
+                    "is_test_data": {
+                      "type": "boolean",
+                      "description": "is_test_data should be boolean"
+                    },
+                    "device": {
+                      "type": "string"
+                    },
+                    "site": {
+                      "type": "string"
+                    },
+                    "device_number": {
+                      "type": "integer",
+                      "description": "the device_number should be an integer value"
+                    }
+                  },
+                  "required": [
+                    "device_id",
+                    "frequency",
+                    "site_id",
+                    "time"
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -8411,6 +8489,83 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "time": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "time must be a valid datetime."
+                    },
+                    "s1_pm10": {
+                      "type": "string"
+                    },
+                    "s1_pm2_5": {
+                      "type": "string"
+                    },
+                    "s2_pm2_5": {
+                      "type": "string"
+                    },
+                    "s2_pm10": {
+                      "type": "string"
+                    },
+                    "latitude": {
+                      "type": "string"
+                    },
+                    "longitude": {
+                      "type": "string"
+                    },
+                    "battery": {
+                      "type": "string"
+                    },
+                    "altitude": {
+                      "type": "string"
+                    },
+                    "wind_speed": {
+                      "type": "string"
+                    },
+                    "satellites": {
+                      "type": "string"
+                    },
+                    "hdop": {
+                      "type": "string"
+                    },
+                    "internal_temperature": {
+                      "type": "string"
+                    },
+                    "internal_humidity": {
+                      "type": "string"
+                    },
+                    "external_temperature": {
+                      "type": "string"
+                    },
+                    "external_humidity": {
+                      "type": "string"
+                    },
+                    "external_pressure": {
+                      "type": "string"
+                    },
+                    "external_altitude": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "time"
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -8530,24 +8685,7 @@
                   }
                 },
                 "required": [
-                  "altitude",
-                  "battery",
-                  "external_altitude",
-                  "external_humidity",
-                  "external_pressure",
-                  "external_temperature",
-                  "hdop",
-                  "internal_humidity",
-                  "internal_temperature",
-                  "latitude",
-                  "longitude",
-                  "s1_pm10",
-                  "s1_pm2_5",
-                  "s2_pm10",
-                  "s2_pm2_5",
-                  "satellites",
-                  "time",
-                  "wind_speed"
+                  "time"
                 ]
               }
             }
@@ -8732,9 +8870,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -8743,7 +8880,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -8938,9 +9074,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -8949,7 +9084,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -9194,9 +9328,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -9205,7 +9338,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -9245,9 +9377,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -9256,7 +9387,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -9328,9 +9458,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -9339,7 +9468,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -9531,9 +9659,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -9542,7 +9669,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -9604,9 +9730,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -9615,7 +9740,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -9795,9 +9919,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -9806,7 +9929,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -9851,6 +9973,8 @@
                 "properties": {
                   "device_names": {
                     "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
                     "description": "device_names must be an array with 1-20 device names",
                     "items": {}
                   }
@@ -9908,7 +10032,11 @@
                       "coordinates": {
                         "type": "string"
                       }
-                    }
+                    },
+                    "required": [
+                      "coordinates",
+                      "type"
+                    ]
                   },
                   "admin_level": {
                     "type": "string",
@@ -10016,9 +10144,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -10027,7 +10154,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -10127,8 +10253,7 @@
                       "description": "site_name provided must not contain spaces"
                     }
                   }
-                },
-                "description": "Provide at least one of: sites, sites.*, site_ids, site_ids.*, site_names, site_names.*."
+                }
               }
             }
           }
@@ -10189,9 +10314,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -10200,7 +10324,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -10255,10 +10378,6 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "name": {
-                    "type": "string",
-                    "description": "admin level names cannot be updated"
-                  },
                   "description": {
                     "type": "string"
                   }
@@ -10324,9 +10443,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -10335,7 +10453,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -10545,9 +10662,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -10556,7 +10672,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -10726,9 +10841,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -10737,7 +10851,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -10779,9 +10892,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -10790,7 +10902,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -10832,9 +10943,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -10843,7 +10953,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -10885,9 +10994,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -10896,7 +11004,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -10966,7 +11073,11 @@
                       "coordinates": {
                         "type": "string"
                       }
-                    }
+                    },
+                    "required": [
+                      "coordinates",
+                      "type"
+                    ]
                   },
                   "confirm_update": {
                     "type": "boolean",
@@ -11062,9 +11173,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -11073,7 +11183,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -11167,9 +11276,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -11178,7 +11286,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -11303,9 +11410,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -11314,7 +11420,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -11454,9 +11559,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -11465,7 +11569,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -11515,9 +11618,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -11526,7 +11628,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -11737,9 +11838,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -11748,7 +11848,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -11805,8 +11904,7 @@
                     "type": "array",
                     "description": "Invalid request body format. The kya_user_progress should be an array",
                     "items": {
-                      "type": "string",
-                      "description": "Each kya user progress should be an object",
+                      "type": "object",
                       "properties": {
                         "active_task": {
                           "type": "string"
@@ -11826,7 +11924,13 @@
                           "pattern": "^[0-9a-fA-F]{24}$",
                           "description": "lesson_id must be an object ID"
                         }
-                      }
+                      },
+                      "description": "Each kya user progress should be an object",
+                      "required": [
+                        "_id",
+                        "active_task",
+                        "status"
+                      ]
                     }
                   }
                 },
@@ -11966,9 +12070,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -11977,7 +12080,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -12027,9 +12129,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -12038,7 +12139,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -12130,9 +12230,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -12141,7 +12240,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -12308,9 +12406,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -12319,7 +12416,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -12435,8 +12531,7 @@
                     "type": "array",
                     "description": "Invalid request body format. The kya_quiz_user_progress should be an array",
                     "items": {
-                      "type": "string",
-                      "description": "Each kya quiz user progress should be an object",
+                      "type": "object",
                       "properties": {
                         "active_question": {
                           "type": "string"
@@ -12456,7 +12551,13 @@
                           "pattern": "^[0-9a-fA-F]{24}$",
                           "description": "quiz_id must be an object ID"
                         }
-                      }
+                      },
+                      "description": "Each kya quiz user progress should be an object",
+                      "required": [
+                        "_id",
+                        "active_question",
+                        "status"
+                      ]
                     }
                   }
                 },
@@ -12592,9 +12693,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -12603,7 +12703,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -12645,9 +12744,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -12656,7 +12754,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -12825,9 +12922,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -12836,7 +12932,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -12884,9 +12979,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -12895,7 +12989,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -13135,9 +13228,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -13146,7 +13238,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -13300,9 +13391,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -13311,7 +13401,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -13491,9 +13580,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -13502,7 +13590,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -14702,6 +14789,7 @@
                   },
                   "updates": {
                     "type": "array",
+                    "minItems": 1,
                     "items": {
                       "type": "object",
                       "properties": {
@@ -14714,7 +14802,10 @@
                           "type": "string",
                           "description": "updates[].free_text_response must not exceed 2000 characters"
                         }
-                      }
+                      },
+                      "required": [
+                        "lesson_id"
+                      ]
                     }
                   }
                 },
@@ -14844,7 +14935,11 @@
                         "type": "string",
                         "description": "the location.type value is not among the expected ones which include: Polygon and Point"
                       }
-                    }
+                    },
+                    "required": [
+                      "coordinates",
+                      "type"
+                    ]
                   },
                   "admin_level": {
                     "enum": [
@@ -14931,9 +15026,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -14942,7 +15036,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -15193,7 +15286,8 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 1000,
-              "description": "Limit must be an integer between 1 and 1000"
+              "description": "Limit must be an integer between 1 and 1000. Defaults to 30; values above 80 are capped at 80.",
+              "default": 30
             }
           },
           {
@@ -15203,7 +15297,8 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Skip must be a non-negative integer"
+              "description": "Skip must be a non-negative integer",
+              "default": 0
             }
           },
           {
@@ -15211,13 +15306,13 @@
             "in": "query",
             "required": false,
             "schema": {
+              "type": "string",
               "enum": [
                 "timestamp",
                 "operation_type",
                 "entity_type",
                 "status"
               ],
-              "type": "string",
               "description": "sortBy must be a string"
             }
           },
@@ -15226,11 +15321,11 @@
             "in": "query",
             "required": false,
             "schema": {
+              "type": "string",
               "enum": [
                 "asc",
                 "desc"
               ],
-              "type": "string",
               "description": "order must be a string"
             }
           },
@@ -15514,9 +15609,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -15525,7 +15619,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -15550,6 +15643,7 @@
         ],
         "summary": "Measurements: list",
         "operationId": "measurementsList",
+        "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
         "parameters": [
           {
             "name": "startTime",
@@ -15728,9 +15822,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -15739,7 +15832,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -15881,9 +15973,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -15892,7 +15983,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -16034,9 +16124,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -16045,7 +16134,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -16187,9 +16275,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -16198,7 +16285,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -16342,9 +16428,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -16353,7 +16438,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -16497,9 +16581,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -16508,7 +16591,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -16652,9 +16734,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -16663,7 +16744,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -16807,9 +16887,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -16818,7 +16897,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -16962,9 +17040,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -16973,7 +17050,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -17117,9 +17193,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -17128,7 +17203,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -17153,6 +17227,7 @@
         ],
         "summary": "Measurements: list historical",
         "operationId": "measurementsListHistorical",
+        "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
         "parameters": [
           {
             "name": "cohort_id",
@@ -17331,9 +17406,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -17342,7 +17416,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -17513,9 +17586,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -17524,7 +17596,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -17680,9 +17751,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -17691,7 +17761,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -17716,6 +17785,7 @@
         ],
         "summary": "Measurements: list recent",
         "operationId": "measurementsListRecent",
+        "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
         "parameters": [
           {
             "name": "cohort_id",
@@ -17894,9 +17964,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -17905,7 +17974,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -18049,9 +18117,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -18060,7 +18127,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -18204,9 +18270,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -18215,7 +18280,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -18359,9 +18423,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -18370,7 +18433,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -18514,9 +18576,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -18525,7 +18586,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -18669,9 +18729,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -18680,7 +18739,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -18824,9 +18882,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -18835,7 +18892,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -18867,9 +18923,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -18878,7 +18933,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -18918,9 +18972,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -18929,7 +18982,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -18961,9 +19013,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -18972,7 +19023,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -19014,9 +19064,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -19025,7 +19074,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -19057,9 +19105,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -19068,7 +19115,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -19110,9 +19156,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -19121,7 +19166,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -19224,6 +19268,7 @@
                 "properties": {
                   "polyline": {
                     "type": "array",
+                    "minItems": 2,
                     "description": "polyline must be an array with at least 2 points",
                     "items": {
                       "type": "object",
@@ -19240,7 +19285,11 @@
                           "maximum": 180,
                           "description": "Each polyline point must have a lng property"
                         }
-                      }
+                      },
+                      "required": [
+                        "lat",
+                        "lng"
+                      ]
                     }
                   },
                   "radius": {
@@ -19274,9 +19323,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -19285,7 +19333,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -19327,9 +19374,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -19338,7 +19384,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -19564,9 +19609,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -19575,7 +19619,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -19607,9 +19650,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -19618,7 +19660,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -19685,9 +19726,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -19696,7 +19736,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -19899,9 +19938,9 @@
                     "description": "population must be a positive integer"
                   },
                   "iso2": {
+                    "type": "string",
                     "minLength": 2,
                     "maxLength": 2,
-                    "type": "string",
                     "description": "iso2 must be a 2-character ISO country code"
                   },
                   "year": {
@@ -20274,7 +20313,8 @@
                 "type": "object",
                 "properties": {
                   "site_id": {
-                    "type": "string"
+                    "type": "string",
+                    "nullable": true
                   },
                   "name": {
                     "type": "string",
@@ -20285,10 +20325,12 @@
                     "description": "country must be a string for standalone monitor entries"
                   },
                   "latitude": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "latitude is required for standalone entries and must be between -90 and 90"
                   },
                   "longitude": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "longitude is required for standalone entries and must be between -180 and 180"
                   },
                   "city": {
                     "type": "string"
@@ -20311,9 +20353,9 @@
                     "description": "status must be one of: active, inactive"
                   },
                   "iso2": {
+                    "type": "string",
                     "minLength": 2,
                     "maxLength": 2,
-                    "type": "string",
                     "description": "iso2 must be a 2-character ISO country code"
                   },
                   "network": {
@@ -20389,8 +20431,6 @@
                 },
                 "required": [
                   "country",
-                  "latitude",
-                  "longitude",
                   "name"
                 ]
               }
@@ -20573,9 +20613,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -20584,7 +20623,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -20970,9 +21008,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -20981,7 +21018,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -21373,9 +21409,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -21384,7 +21419,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -21418,7 +21452,8 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 200,
-              "description": "limit must be an integer between 1 and 200"
+              "description": "limit must be an integer between 1 and 200. Defaults to 100; values above 200 are capped at 200.",
+              "default": 100
             }
           },
           {
@@ -21428,7 +21463,8 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "skip must be a non-negative integer"
+              "description": "skip must be a non-negative integer",
+              "default": 0
             }
           }
         ],
@@ -21681,6 +21717,18 @@
                 "required": [
                   "photos"
                 ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "site_id"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "device_id"
+                    ]
+                  }
+                ],
                 "description": "Provide at least one of: site_id, device_id."
               }
             }
@@ -21802,9 +21850,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -21813,7 +21860,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -22000,7 +22046,7 @@
                     "description": "should be an array"
                   },
                   "metadata": {
-                    "type": "string",
+                    "type": "object",
                     "description": "should be an object",
                     "properties": {
                       "url": {
@@ -22017,6 +22063,23 @@
                 },
                 "required": [
                   "image_url"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "site_id"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "device_id"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "device_name"
+                    ]
+                  }
                 ],
                 "description": "Provide at least one of: site_id, device_id, device_name."
               }
@@ -22094,7 +22157,7 @@
                     "description": "should be an array"
                   },
                   "metadata": {
-                    "type": "string",
+                    "type": "object",
                     "description": "should be an object",
                     "properties": {
                       "url": {
@@ -22207,6 +22270,8 @@
                 "properties": {
                   "device_names": {
                     "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
                     "description": "device_names must be an array with 1-50 device names",
                     "items": {}
                   },
@@ -22382,9 +22447,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -22393,7 +22457,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -22461,7 +22524,8 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 2000,
-              "description": "limit must be between 1 and 2000"
+              "description": "limit must be between 1 and 2000. Defaults to 30; values above 80 are capped at 80.",
+              "default": 30
             }
           },
           {
@@ -22471,7 +22535,8 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "skip must be a non-negative integer"
+              "description": "skip must be a non-negative integer",
+              "default": 0
             }
           }
         ],
@@ -22545,6 +22610,8 @@
                 "properties": {
                   "site_ids": {
                     "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
                     "description": "site_ids must contain between 1 and 100 entries",
                     "items": {
                       "type": "string",
@@ -22576,9 +22643,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -22587,7 +22653,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -22744,7 +22809,8 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 10,
-              "description": "Limit must be between 1 and 10"
+              "description": "Limit must be between 1 and 10. Defaults to 30; values above 80 are capped at 80.",
+              "default": 30
             }
           },
           {
@@ -22753,7 +22819,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -22932,6 +22997,7 @@
         ],
         "summary": "GET /api/v2/devices/readings/recent",
         "operationId": "get__api_v2_devices_readings_recent",
+        "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
         "parameters": [
           {
             "name": "startTime",
@@ -23152,6 +23218,7 @@
         ],
         "summary": "POST /api/v2/devices/readings/recent",
         "operationId": "post__api_v2_devices_readings_recent",
+        "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
         "parameters": [
           {
             "name": "startTime",
@@ -23374,6 +23441,7 @@
                 "properties": {
                   "site_ids": {
                     "type": "array",
+                    "minItems": 1,
                     "description": "site_ids must be a non-empty array",
                     "items": {
                       "type": "string",
@@ -23517,9 +23585,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -23528,7 +23595,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -23593,7 +23659,7 @@
         ],
         "summary": "GET /api/v2/devices/readings/worst/devices",
         "operationId": "get__api_v2_devices_readings_worst_devices",
-        "description": "At least one of cohort_id or device_id is required.",
+        "description": "At least one of cohort_id or device_id is required. You cannot provide both cohort_id and device_id",
         "parameters": [
           {
             "name": "cohort_id",
@@ -23632,7 +23698,7 @@
         ],
         "summary": "GET /api/v2/devices/readings/worst/sites",
         "operationId": "get__api_v2_devices_readings_worst_sites",
-        "description": "At least one of grid_id or site_id is required.",
+        "description": "At least one of grid_id or site_id is required. You cannot provide both grid_id and site_id",
         "parameters": [
           {
             "name": "grid_id",
@@ -23820,7 +23886,8 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 1000,
-              "description": "limit must be an integer between 1 and 1000"
+              "description": "limit must be an integer between 1 and 1000. Defaults to 100; values above 1000 are capped at 1000.",
+              "default": 100
             }
           },
           {
@@ -23830,7 +23897,8 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "skip must be a non-negative integer"
+              "description": "skip must be a non-negative integer",
+              "default": 0
             }
           },
           {
@@ -23938,7 +24006,8 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 1000,
-              "description": "limit must be an integer between 1 and 1000"
+              "description": "limit must be an integer between 1 and 1000. Defaults to 100; values above 1000 are capped at 1000.",
+              "default": 100
             }
           },
           {
@@ -23948,7 +24017,8 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "skip must be a non-negative integer"
+              "description": "skip must be a non-negative integer",
+              "default": 0
             }
           }
         ],
@@ -23981,7 +24051,8 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 1000,
-              "description": "limit must be an integer between 1 and 1000"
+              "description": "limit must be an integer between 1 and 1000. Defaults to 100; values above 1000 are capped at 1000.",
+              "default": 100
             }
           },
           {
@@ -23991,7 +24062,8 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "skip must be a non-negative integer"
+              "description": "skip must be a non-negative integer",
+              "default": 0
             }
           },
           {
@@ -24046,6 +24118,8 @@
                 "properties": {
                   "device_names": {
                     "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
                     "description": "device_names must be an array with 1-50 device names",
                     "items": {}
                   },
@@ -24084,9 +24158,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -24095,7 +24168,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -24183,8 +24255,11 @@
                 "type": "object",
                 "properties": {
                   "device_names": {
-                    "type": "string",
-                    "description": "device_names must be a non-empty array of strings with at most 50 items"
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "description": "device_names must be a non-empty array of strings with at most 50 items",
+                    "items": {}
                   }
                 },
                 "required": [
@@ -24276,7 +24351,8 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 2000,
-              "description": "limit must be between 1 and 2000"
+              "description": "limit must be between 1 and 2000. Defaults to 30; values above 80 are capped at 80.",
+              "default": 30
             }
           },
           {
@@ -24286,7 +24362,8 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "skip must be a non-negative integer"
+              "description": "skip must be a non-negative integer",
+              "default": 0
             }
           }
         ],
@@ -24317,9 +24394,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -24328,7 +24404,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -24415,7 +24490,8 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 10,
-              "description": "Limit must be between 1 and 10"
+              "description": "Limit must be between 1 and 10. Defaults to 30; values above 80 are capped at 80.",
+              "default": 30
             }
           },
           {
@@ -24424,7 +24500,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -24449,6 +24524,7 @@
         ],
         "summary": "GET /api/v2/devices/signals/recent",
         "operationId": "get__api_v2_devices_signals_recent",
+        "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
         "parameters": [
           {
             "name": "startTime",
@@ -24769,9 +24845,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -24780,7 +24855,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -24805,7 +24879,7 @@
         ],
         "summary": "GET /api/v2/devices/signals/worst/devices",
         "operationId": "get__api_v2_devices_signals_worst_devices",
-        "description": "At least one of cohort_id or device_id is required.",
+        "description": "At least one of cohort_id or device_id is required. You cannot provide both cohort_id and device_id",
         "parameters": [
           {
             "name": "cohort_id",
@@ -24844,7 +24918,7 @@
         ],
         "summary": "GET /api/v2/devices/signals/worst/sites",
         "operationId": "get__api_v2_devices_signals_worst_sites",
-        "description": "At least one of grid_id or site_id is required.",
+        "description": "At least one of grid_id or site_id is required. You cannot provide both grid_id and site_id",
         "parameters": [
           {
             "name": "grid_id",
@@ -25017,9 +25091,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -25028,7 +25101,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -25172,16 +25244,12 @@
           }
         },
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
-                  "network": {
-                    "type": "string",
-                    "description": "Cannot directly update network. The network field is set at site creation and cannot be changed."
-                  },
                   "name": {
                     "type": "string",
                     "description": "The name should be greater than 5 and less than 50 in length"
@@ -25219,10 +25287,7 @@
                     "type": "string",
                     "description": "Invalid site_category format, crosscheck the types or content of all the provided nested fields. latitude, longitude & search_radius should be numbers. tags should be an array of strings. category, search_tags & search_radius are required fields"
                   }
-                },
-                "required": [
-                  "network"
-                ]
+                }
               }
             }
           }
@@ -25360,9 +25425,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -25371,7 +25435,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -25422,10 +25485,6 @@
                   "updateData": {
                     "type": "string"
                   },
-                  "network": {
-                    "type": "string",
-                    "description": "Cannot directly update network. The network field is set at site creation and cannot be changed."
-                  },
                   "name": {
                     "type": "string",
                     "description": "The name should be greater than 5 and less than 50 in length"
@@ -25465,7 +25524,6 @@
                   }
                 },
                 "required": [
-                  "network",
                   "siteIds",
                   "updateData"
                 ]
@@ -25547,9 +25605,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -25558,7 +25615,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -25655,9 +25711,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -25666,7 +25721,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -25965,9 +26019,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -25976,7 +26029,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -26135,9 +26187,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -26146,7 +26197,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -26305,9 +26355,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -26316,7 +26365,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -26475,9 +26523,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -26486,7 +26533,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -26645,9 +26691,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -26656,7 +26701,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -26737,9 +26781,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -26748,7 +26791,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -26809,9 +26851,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -26820,7 +26861,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -26889,7 +26929,7 @@
           }
         },
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -27037,6 +27077,18 @@
                     "type": "string"
                   }
                 },
+                "anyOf": [
+                  {
+                    "required": [
+                      "name"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "long_name"
+                    ]
+                  }
+                ],
                 "description": "Provide at least one of: name, long_name."
               }
             }
@@ -27145,32 +27197,12 @@
           }
         },
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
-                  "network": {
-                    "type": "string",
-                    "description": "Cannot directly update network. The network field is set at device creation and cannot be changed."
-                  },
-                  "mobility": {
-                    "type": "string",
-                    "description": "Cannot directly update mobility. Use deployment activities."
-                  },
-                  "isActive": {
-                    "type": "string",
-                    "description": "Cannot directly update isActive. Use deployment/recall activities."
-                  },
-                  "status": {
-                    "type": "string",
-                    "description": "Cannot directly update status. Use deployment/recall activities."
-                  },
-                  "deployment_type": {
-                    "type": "string",
-                    "description": "Cannot directly update deployment_type. Use deployment activities."
-                  },
                   "visibility": {
                     "type": "boolean",
                     "description": "visibility must be Boolean"
@@ -27286,10 +27318,6 @@
                         "type": "string",
                         "format": "date-time",
                         "description": "collocation.end_date must be a valid ISO 8601 date"
-                      },
-                      "updated_at": {
-                        "type": "string",
-                        "description": "collocation.updated_at is a server-managed field"
                       }
                     }
                   },
@@ -27328,14 +27356,7 @@
                     "type": "string",
                     "description": "the category value is not among the expected ones which include: lowcost, bam and gas"
                   }
-                },
-                "required": [
-                  "deployment_type",
-                  "isActive",
-                  "mobility",
-                  "network",
-                  "status"
-                ]
+                }
               }
             }
           }
@@ -27381,6 +27402,8 @@
                   },
                   "devices": {
                     "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
                     "description": "devices must be an array of 1–500 items",
                     "items": {
                       "type": "object",
@@ -27415,7 +27438,12 @@
                           "type": "string",
                           "description": "category must be one of: lowcost, bam, gas"
                         }
-                      }
+                      },
+                      "required": [
+                        "long_name",
+                        "network",
+                        "serial_number"
+                      ]
                     }
                   }
                 },
@@ -27591,9 +27619,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -27602,7 +27629,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -27782,9 +27808,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -27793,7 +27818,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -27973,9 +27997,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -27984,7 +28007,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -28164,9 +28186,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -28175,7 +28196,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -28355,9 +28375,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -28366,7 +28385,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -28546,9 +28564,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -28557,7 +28574,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -28729,9 +28745,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -28740,7 +28755,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -28802,7 +28816,11 @@
                         "type": "number",
                         "description": "aqi_category.max must be a number"
                       }
-                    }
+                    },
+                    "required": [
+                      "max",
+                      "min"
+                    ]
                   },
                   "tag_line": {
                     "type": "string"
@@ -28960,9 +28978,14 @@
                             },
                             "max": {
                               "type": "number",
+                              "nullable": true,
                               "description": "aqi_category.max must be a number or null"
                             }
-                          }
+                          },
+                          "required": [
+                            "max",
+                            "min"
+                          ]
                         },
                         "tips": {
                           "type": "array",
@@ -28982,10 +29005,17 @@
                               "image": {
                                 "type": "string"
                               }
-                            }
+                            },
+                            "required": [
+                              "tag_line"
+                            ]
                           }
                         }
-                      }
+                      },
+                      "required": [
+                        "aqi_category",
+                        "tips"
+                      ]
                     }
                   }
                 },
@@ -29107,9 +29137,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -29118,7 +29147,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -29181,6 +29209,83 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "time": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "time must be a valid datetime."
+                    },
+                    "s1_pm10": {
+                      "type": "string"
+                    },
+                    "s1_pm2_5": {
+                      "type": "string"
+                    },
+                    "s2_pm2_5": {
+                      "type": "string"
+                    },
+                    "s2_pm10": {
+                      "type": "string"
+                    },
+                    "latitude": {
+                      "type": "string"
+                    },
+                    "longitude": {
+                      "type": "string"
+                    },
+                    "battery": {
+                      "type": "string"
+                    },
+                    "altitude": {
+                      "type": "string"
+                    },
+                    "wind_speed": {
+                      "type": "string"
+                    },
+                    "satellites": {
+                      "type": "string"
+                    },
+                    "hdop": {
+                      "type": "string"
+                    },
+                    "internal_temperature": {
+                      "type": "string"
+                    },
+                    "internal_humidity": {
+                      "type": "string"
+                    },
+                    "external_temperature": {
+                      "type": "string"
+                    },
+                    "external_humidity": {
+                      "type": "string"
+                    },
+                    "external_pressure": {
+                      "type": "string"
+                    },
+                    "external_altitude": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "time"
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -29300,24 +29405,7 @@
                   }
                 },
                 "required": [
-                  "altitude",
-                  "battery",
-                  "external_altitude",
-                  "external_humidity",
-                  "external_pressure",
-                  "external_temperature",
-                  "hdop",
-                  "internal_humidity",
-                  "internal_temperature",
-                  "latitude",
-                  "longitude",
-                  "s1_pm10",
-                  "s1_pm2_5",
-                  "s2_pm10",
-                  "s2_pm2_5",
-                  "satellites",
-                  "time",
-                  "wind_speed"
+                  "time"
                 ]
               }
             }
@@ -29341,6 +29429,69 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "device_id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "device_id must be an object ID"
+                    },
+                    "is_device_primary": {
+                      "type": "boolean",
+                      "description": "is_device_primary should be Boolean"
+                    },
+                    "site_id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$",
+                      "description": "site_id must be an object ID"
+                    },
+                    "time": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "time must be a valid datetime."
+                    },
+                    "frequency": {
+                      "enum": [
+                        "raw",
+                        "hourly",
+                        "daily"
+                      ],
+                      "type": "string",
+                      "description": "the frequency value is not among the expected ones which include: raw, hourly and daily"
+                    },
+                    "is_test_data": {
+                      "type": "boolean",
+                      "description": "is_test_data should be boolean"
+                    },
+                    "device": {
+                      "type": "string"
+                    },
+                    "site": {
+                      "type": "string"
+                    },
+                    "device_number": {
+                      "type": "integer",
+                      "description": "the device_number should be an integer value"
+                    }
+                  },
+                  "required": [
+                    "device_id",
+                    "frequency",
+                    "site_id",
+                    "time"
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -29400,9 +29551,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -29411,7 +29561,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -29481,7 +29630,8 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Limit must be a non-negative integer"
+              "description": "Limit must be a non-negative integer. Defaults to 30; values above 80 are capped at 80.",
+              "default": 30
             }
           },
           {
@@ -29490,7 +29640,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -29542,9 +29691,8 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 1,
-              "maximum": 80,
-              "default": 30
+              "default": 30,
+              "description": "Defaults to 30; values above 80 are capped at 80."
             }
           },
           {
@@ -29553,7 +29701,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -29623,7 +29770,8 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Limit must be a non-negative integer"
+              "description": "Limit must be a non-negative integer. Defaults to 30; values above 80 are capped at 80.",
+              "default": 30
             }
           },
           {
@@ -29632,7 +29780,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
@@ -29702,7 +29849,8 @@
             "schema": {
               "type": "integer",
               "minimum": 0,
-              "description": "Limit must be a non-negative integer"
+              "description": "Limit must be a non-negative integer. Defaults to 30; values above 80 are capped at 80.",
+              "default": 30
             }
           },
           {
@@ -29711,7 +29859,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0
             }
           }
