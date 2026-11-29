@@ -189,6 +189,18 @@ All active endpoints are served under `/api/v2/devices`. Key resource groups:
 | `/locations` | Location registry |
 | `/metadata` | Cross-resource metadata lookups |
 
+### API documentation (OpenAPI)
+
+The full API reference is generated from the code into [`docs/openapi.json`](docs/openapi.json) (OpenAPI 3.0). Never edit that file by hand: request parameters and bodies come from the express-validator rules, and success responses come from the controllers and the models.
+
+**Adding or changing an endpoint:**
+
+1. Write the route, validators and controller as usual. The docs are only as good as the validators, so validate every input. For responses, use the usual `{ success: true, message, <key>: data }` shape.
+2. Run `npm run openapi:generate` and commit `docs/openapi.json`. If you skip this, the **OpenAPI spec (device-registry)** check does it for you on PRs from branches in this repository by pushing a regeneration commit (pull before pushing again). On PRs from forks it fails and tells you to run the command.
+3. If the check reports that a new endpoint has an undocumented response or input, either make the code readable to the generator (add validators, return the usual JSON shape) or describe it in [`docs/openapi.overrides.json`](docs/openapi.overrides.json). Use overrides for things like file uploads or CSV downloads.
+
+`npm run openapi:check` tells you locally whether the committed spec is current.
+
 ## Contributing
 
 We welcome contributions. Please see our [Contributing Guide](CONTRIBUTING.md) for details.
