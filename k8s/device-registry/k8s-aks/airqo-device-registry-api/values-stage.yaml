@@ -6,7 +6,7 @@ app:
 replicaCount: 1
 image:
   repository: airqoacr.azurecr.io/airqo-stage-device-registry-api
-  tag: stage-44ba3beb-1795950317
+  tag: stage-a7832cda-1795950802
 resources:
   limits:
     cpu: 300m
