@@ -19,6 +19,9 @@ const espree = require(require.resolve("espree", {
 }));
 
 const MONGO_ID = { type: "string", pattern: "^[0-9a-fA-F]{24}$" };
+
+// Locale-independent ordering, so every machine and CI produce the same file.
+const byCodePoint = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // Credential-like stored fields are never documented, even where an endpoint
 // returns them (encrypted), so the docs don't advertise them.
 const SENSITIVE_FIELD = /^(readKey|writeKey)$|token|secret|password|auth_key/i;
@@ -567,7 +570,7 @@ function createResponseAnalyzer({ serviceRoot, envLists }) {
     const responses = {};
     for (const code of [...byCode.keys()].sort()) {
       const props = Object.fromEntries(
-        [...byCode.get(code).entries()].sort(([a], [b]) => a.localeCompare(b))
+        [...byCode.get(code).entries()].sort(([a], [b]) => byCodePoint(a, b))
       );
       if (code === 204) {
         responses[code] = { description: "No Content." }; // a 204 has no body
@@ -590,7 +593,7 @@ function createResponseAnalyzer({ serviceRoot, envLists }) {
     return Object.fromEntries(
       [...modelSchemas.entries()]
         .filter(([, s]) => s)
-        .sort(([a], [b]) => a.localeCompare(b))
+        .sort(([a], [b]) => byCodePoint(a, b))
     );
   }
 
