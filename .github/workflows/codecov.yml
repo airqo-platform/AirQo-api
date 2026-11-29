@@ -23,6 +23,19 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      # auth-service tests start an in-memory MongoDB pinned to 4.4 (mongoose 5
+      # needs a 4.4 server). On ubuntu-latest that resolves to MongoDB's Ubuntu
+      # 20.04 build, which is linked against OpenSSL 1.1, but the runner only
+      # ships OpenSSL 3, so MongoDB fails to start with "libcrypto.so.1.1"
+      # missing. Install just libssl1.1 from the Ubuntu 20.04 security archive.
+      - name: Install OpenSSL 1.1 for in-memory MongoDB 4.4
+        if: matrix.service == 'auth-service'
+        run: |
+          echo "deb http://security.ubuntu.com/ubuntu focal-security main" | sudo tee /etc/apt/sources.list.d/focal-security.list
+          sudo apt-get update -o Dir::Etc::sourcelist=sources.list.d/focal-security.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
+          sudo apt-get install -y --no-install-recommends libssl1.1
+          sudo rm /etc/apt/sources.list.d/focal-security.list
+
       - name: Run tests and collect coverage
         # No continue-on-error: fail the step when tests fail, so a crashed run
         # is visible and load-only coverage is not uploaded as if tests ran.
