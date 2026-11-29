@@ -59,6 +59,22 @@ process.chdir(SERVICE_ROOT);
 // this checkout's routes.
 require("module-alias")(SERVICE_ROOT);
 
+// --- never read local env files ----------------------------------------------
+// config/constants.js loads .env.<NODE_ENV>.json through env-loader. On a
+// developer machine that file holds real settings (and CI has none), so the
+// spec would differ between them, and the generator would hold real
+// credentials. Make loading a no-op: the spec depends only on the code.
+require(path.join(SERVICE_ROOT, "config", "env-loader")).loadEnvironment = () => {};
+
+// Settings that modules check when they load (they throw if missing). The
+// generator never calls these services, so harmless placeholders suffice.
+const LOAD_TIME_PLACEHOLDERS = {
+  CLOUD_NAME: "openapi-generator",
+  CLOUDINARY_API_KEY: "openapi-generator",
+  CLOUDINARY_API_SECRET: "openapi-generator",
+};
+for (const [key, value] of Object.entries(LOAD_TIME_PLACEHOLDERS)) process.env[key] = value;
+
 const OUTPUT = path.join(SERVICE_ROOT, "docs", "openapi.json");
 const OVERRIDES = path.join(SERVICE_ROOT, "docs", "openapi.overrides.json");
 // Mount tables, in the order the service mounts them. v3 operation IDs get a
