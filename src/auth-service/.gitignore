@@ -15,6 +15,10 @@ config/firebase-admin-sdk.json
 log
 airqo-250220-*
 scripts/*
+# ...except the OpenAPI generator and its tests (npm run openapi:generate)
+!scripts/generate-openapi.js
+!scripts/openapi-responses.js
+!scripts/test/
 coverage/
 .nyc_output
 utils/scripts/csv.txt
