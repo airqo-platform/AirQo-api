@@ -43,7 +43,7 @@ from app.utils.networks import AIRQO_NETWORK, normalize_network
 logger = logging.getLogger(__name__)
 
 # Bump when evidence rules or scoring change, so stored days can be told apart and re-run with force=True.
-ENGINE_VERSION = "2.2.0"
+ENGINE_VERSION = "2.3.0"
 SECONDS_PER_DAY = 86400.0
 DEFAULT_LOOKBACK_DAYS = 3
 # Raw readings are kept for 14 days by the sync retention cleanup; older days cannot be evaluated.

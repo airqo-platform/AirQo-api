@@ -272,9 +272,17 @@ def seed_default_templates(db: Session) -> Dict[str, Any]:
 
         m1 = MetricDefinition(component_id=c_power.id, key="battery_voltage", unit="V", expected_min=11.5, expected_max=14.6)
         m2 = MetricDefinition(component_id=c_power.id, key="solar_voltage", unit="V", expected_min=0.0, expected_max=22.0)
-        m3 = MetricDefinition(component_id=c_pm1.id, key="pm2_5", unit="ug/m3", expected_min=0.0, expected_max=500.0)
-        m4 = MetricDefinition(component_id=c_pm2.id, key="pm2_5_sensor_2", unit="ug/m3", expected_min=0.0, expected_max=500.0)
+        # PM keys must match LOWCOST_TELEMETRY_MAPPINGS, or the engine treats the sensors as unmapped and skips them.
+        m3 = MetricDefinition(component_id=c_pm1.id, key="pm2_5_sensor1", unit="ug/m3", expected_min=0.0, expected_max=500.0)
+        m4 = MetricDefinition(component_id=c_pm2.id, key="pm2_5_sensor2", unit="ug/m3", expected_min=0.0, expected_max=500.0)
         db.add_all([m1, m2, m3, m4])
+        db.add(ComponentRelationship(
+            profile_id=lowcost_profile.id,
+            source_component_id=c_pm1.id,
+            target_component_id=c_pm2.id,
+            relationship_type="MEASURES_SAME_AS",
+            meta_data={"tolerance": {"absolute": 5, "relative": 0.2}},
+        ))
     else:
         if not lowcost_profile.vendor_id:
             lowcost_profile.vendor_id = airqo_vendor.id

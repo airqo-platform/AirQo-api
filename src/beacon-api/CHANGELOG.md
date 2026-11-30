@@ -6,6 +6,14 @@
 
 ## [Unreleased]
 
+### Fix: Dual-sensor PM checks never ran on the seeded lowcost profile
+
+The seeded `lowcost` profile named its PM metrics `pm2_5` and `pm2_5_sensor_2`, but its telemetry mappings call those readings `pm2_5_sensor1` and `pm2_5_sensor2`. The engine skips metrics no telemetry field maps to, so neither PM sensor was range, stuck or missing checked, and with no `MEASURES_SAME_AS` relationship SENSOR_DISAGREEMENT and SENSOR_ERROR_MARGIN never ran.
+
+- Seeds use the mapped keys and pair the two PM sensors (tolerance ±5 ug/m3 or ±20%).
+- Migration `b4e8d2a6c1f9_fix_lowcost_profile_pm_metric_keys` renames the keys on existing `lowcost` / `AirQo-v5-DualPM` profiles that still carry the old ones (and map the new ones), and adds the relationship where it is missing. Downgrade restores the old keys only.
+- `ENGINE_VERSION` 2.3.0: re-run daily diagnostics with `force=true` to replace stored days.
+
 ### Feature: Next steps and data impact on diagnosed issues
 
 Fleet Health and Network Health in Beacon now read as a care plan: what to do next and what a finding means for the data, rather than a list of faults. The state and severity codes are unchanged.
