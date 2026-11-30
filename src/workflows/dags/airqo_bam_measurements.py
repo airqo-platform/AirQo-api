@@ -32,6 +32,7 @@ def airqo_bam_historical_measurements():
             device_category=DeviceCategory.BAM,
             device_network=DeviceNetwork.AIRQO,
             resolution=Frequency.HISTORICAL,
+            date_frequency="1H",
         )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
@@ -94,6 +95,7 @@ def airqo_bam_realtime_measurements():
             device_category=DeviceCategory.BAM,
             device_network=DeviceNetwork.AIRQO,
             resolution=Frequency.RAW,
+            date_frequency="1H",
         )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))

@@ -284,6 +284,7 @@ class AirQoDataUtils:
                 device_numbers=[value.get("device_number")],
                 resolution=resolution,
                 device_category=DeviceCategory.LOWCOST,
+                date_frequency="1H",
             )
             if measurements.empty:
                 continue
@@ -1219,6 +1220,7 @@ class AirQoDataUtils:
                 device_category=DeviceCategory.LOWCOST,
                 resolution=Frequency.RAW_LOW_COST,
                 device_ids=device_ids,
+                date_frequency="1H",
             )
             if raw_device_data.empty:
                 return pd.DataFrame()

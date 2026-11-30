@@ -36,6 +36,12 @@ class ThingSpeakAdapter(DataSourceAdapter):
             requests.exceptions.RequestException: For HTTP request issues via the shared `HttpClient`.
             ValueError: If response data cannot be parsed as JSON.
             Exception: For any other unexpected errors.
+
+        Note:
+            ThingSpeak returns at most 8000 entries per `feeds.json` request. Each (start, end)
+            tuple in `dates` is one request, so a range that holds more than 8000 entries for a
+            channel comes back trimmed. Keep each range narrow enough to stay under that limit,
+            for example with `date_frequency="1H"` in `DataUtils.extract_devices_data`.
         """
         device_number = device.get("device_number")
         key = device.get("key")

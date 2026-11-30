@@ -203,7 +203,7 @@ class CalibrationPipeline:
             end_date_time=self.end_date,
             device_category=DeviceCategory.LOWCOST,
             resolution=Frequency.RAW,
-            date_frequency="48H",  # chunk into daily ranges to avoid API timeouts
+            date_frequency="1H",
         )
 
         bam_df = DataUtils.extract_devices_data(
@@ -212,7 +212,7 @@ class CalibrationPipeline:
             end_date_time=self.end_date,
             device_category=DeviceCategory.BAM,
             resolution=Frequency.RAW,
-            date_frequency="48H",  # chunk into daily ranges to avoid API timeouts
+            date_frequency="1H",
         )
 
         if not lcs_df.empty:
