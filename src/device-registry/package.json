@@ -19,6 +19,8 @@
     "prod": "cross-env NODE_ENV=production node --max-old-space-size=4096 ./bin",
     "prettier": "prettier --single-quote --print-width 80 --trailing-comma all --write 'src/**/*.js'",
     "test": "nyc --reporter=lcov mocha --require config/tests-config.js \"./**/test/ut_*.js\" --exit",
+    "openapi:generate": "node scripts/generate-openapi.js",
+    "openapi:check": "node scripts/generate-openapi.js --check",
     "kill": "node scripts/kill-app.js",
     "kill:force": "node scripts/kill-app.js --force",
     "kill:help": "node scripts/kill-app.js --help",

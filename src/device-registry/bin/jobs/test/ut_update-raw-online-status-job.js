@@ -8,34 +8,23 @@ const {
 const constants = require("@config/constants");
 const DeviceModel = require("@models/Device");
 const DeviceUptimeModel = require("@models/DeviceUptime");
+const SiteModel = require("@models/Site");
 const createDeviceUtil = require("@utils/device.util");
 const createFeedUtil = require("@utils/feed.util");
 
-// Global hook: establish the query DB connection so DeviceModel("airqo") can
-// resolve a model to stub. No real queries ever execute — every DB-touching
-// method used below (bulkWrite, find, estimatedDocumentCount) is stubbed in
-// beforeEach — but getQueryTenantDB() throws unless a live connection object
-// exists first. Same pattern as bin/test/ut_index.js.
-before(function(done) {
-  this.timeout(15000);
+// Global hook: create the query DB connection object so DeviceModel("airqo")
+// can resolve a model to stub. No real queries ever execute — every
+// DB-touching method used below (bulkWrite, find, estimatedDocumentCount) is
+// stubbed in beforeEach — and getQueryTenantDB() only needs the connection
+// object to exist, not to be open. So this deliberately does not wait for the
+// connection to open: in CI there is no reachable MongoDB, the connection
+// never opens or errors, and waiting would time out the whole suite.
+before(function() {
   const { connectToMongoDB } = require("@config/database");
   try {
-    const { queryDB } = connectToMongoDB();
-    if (!queryDB || queryDB.readyState === 0 || queryDB.readyState === 1)
-      return done();
-    // Share one completion callback across both listeners so a connection
-    // that errors and later reconnects (emitting "open" after "error") can't
-    // call done() a second time.
-    let finished = false;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      done();
-    };
-    queryDB.once("open", finish);
-    queryDB.once("error", finish);
+    connectToMongoDB();
   } catch (_) {
-    done();
+    // Connection setup failures are irrelevant here; all DB calls are stubbed.
   }
 });
 
@@ -54,6 +43,10 @@ describe("updateRawOnlineStatusJob", () => {
     // samples (see flushUptimeSamples) — stub it so tests never issue a
     // real insertMany, matching the pattern for every other model call above.
     sinon.stub(DeviceUptimeModel("airqo"), "insertMany").resolves([]);
+    // The end-of-run stale-site cleanup queries active site ids and then
+    // clears stale sites — stub both so tests never read or write a real DB.
+    sinon.stub(DeviceModel("airqo"), "distinct").resolves([]);
+    sinon.stub(SiteModel("airqo"), "updateMany").resolves({ modifiedCount: 0 });
   });
 
   afterEach(() => {

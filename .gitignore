@@ -29,3 +29,6 @@ src/data-mgt/java/measurements-consumer/src/main/resources/application.propertie
 
 # GitGaurdian pre-commit cache
 .cache_ggshield
+
+# Local PR description drafts (written next to each service; never commit)
+PR_DESCRIPTION*.md
