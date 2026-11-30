@@ -55,10 +55,13 @@ async def reference_monitors(
     radius_km: float = Query(10.0, gt=0, le=200),
     limit: int = Query(20, ge=1, le=100),
     search: Optional[str] = None,
+    scope: str = Query("near", pattern="^(near|all)$", description="near: within radius_km; all: every one, nearest first"),
+    with_data: bool = Query(False, description="Only monitors with a plausible reading in the last 7 days"),
     ctx: OrgContext = Depends(org_member),
     db: Session = Depends(get_db),
 ):
-    data = refs.list_reference_monitors(db, ctx, latitude, longitude, site_id, _csv(device_ids), radius_km, limit, search)
+    data = refs.list_reference_monitors(db, ctx, latitude, longitude, site_id, _csv(device_ids), radius_km, limit, search,
+                                        scope=scope, with_data=with_data)
     return _ok("Reference monitors", **data)
 
 

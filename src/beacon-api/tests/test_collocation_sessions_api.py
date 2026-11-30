@@ -310,6 +310,25 @@ class TestSetupEndpoints(ApiCase):
         point = self.call("GET", "/reference-monitors", params={"latitude": 1.5, "longitude": 33.5, "radius_km": 1}).json()
         self.assertEqual([m["device_name"] for m in point["monitors"]], ["bam_far"])
 
+    def test_every_reference_with_data(self):
+        self.db.add(SyncHourlyDeviceData(id=uuid.uuid4(), channel_id="201", field3_avg=21.0, field6_avg=0,
+                                         hour_start=datetime.now(timezone.utc) - timedelta(hours=2), record_count=1,
+                                         complete=True))
+        self.db.add(SyncHourlyDeviceData(id=uuid.uuid4(), channel_id="201", field3_avg=99999.0, field6_avg=1,
+                                         hour_start=datetime.now(timezone.utc) - timedelta(hours=3), record_count=1,
+                                         complete=True))
+        self.db.commit()
+        everyone = self.call("GET", "/reference-monitors", params={"site_id": "s-1", "radius_km": 5, "scope": "all"}).json()
+        names = [m["device_name"] for m in everyone["monitors"]]
+        self.assertEqual(names[:2], ["bam_own", "bam_pub"])        # nearest first
+        self.assertEqual(names[-1], "bam_far")                     # out of the radius, still listed
+        self.assertIsNotNone(everyone["monitors"][-1]["distance_m"])
+        with_data = self.call("GET", "/reference-monitors", params={"site_id": "s-1", "scope": "all", "with_data": "true"}).json()
+        self.assertEqual([m["device_name"] for m in with_data["monitors"]], ["bam_own"])
+        self.assertGreater(with_data["monitors"][0]["completeness_7d"], 0)
+        bad = self.call("GET", "/reference-monitors", params={"scope": "everywhere"})
+        self.assertEqual(bad.status_code, 422)
+
     def test_candidates(self):
         self.create(device_ids=["d1"])
         devices = self.call("GET", "/sessions/candidates", user="member").json()["devices"]

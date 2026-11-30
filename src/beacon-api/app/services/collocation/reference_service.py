@@ -185,8 +185,16 @@ def list_reference_monitors(
     limit: int = 20,
     search: Optional[str] = None,
     now: Optional[datetime] = None,
+    scope: str = "near",
+    with_data: bool = False,
 ) -> Dict[str, Any]:
-    """Eligible reference monitors, nearest first when there is an origin."""
+    """Eligible reference monitors, nearest first when there is an origin.
+
+    ``scope`` "near" keeps those within ``radius_km`` of the origin (all of
+    them when there is no origin); "all" keeps every one, with its distance
+    when both ends are known. ``with_data`` keeps only monitors with a
+    plausible reading in the last 7 days.
+    """
     now = now or datetime.now(UTC)
     query = db.query(SyncDevice).filter(SyncDevice.category == "bam")
     if search:
@@ -206,17 +214,17 @@ def list_reference_monitors(
         distance_m = None
         if origin and c:
             distance_m = round(haversine_distance(origin["latitude"], origin["longitude"], c[0], c[1]) * 1000.0, 1)
-            if distance_m > radius_km * 1000.0:
-                continue
-        elif origin:
-            continue      # nothing to measure from; only shown when there's no origin
+        if scope != "all" and origin and (distance_m is None or distance_m > radius_km * 1000.0):
+            continue      # out of range, or nothing to measure from
         listed.append((device, c, distance_m))
-    if origin:
-        listed.sort(key=lambda x: (x[2], x[0].device_name or ""))
-    else:
-        listed.sort(key=lambda x: x[0].device_name or x[0].device_id)
+    health = None
+    if with_data:
+        health = _health(db, [x[0] for x in listed], now)
+        listed = [x for x in listed if (health.get(x[0].device_id) or {}).get("completeness_7d", 0) > 0]
+    listed.sort(key=lambda x: (x[2] is None, x[2] or 0.0, (x[0].device_name or x[0].device_id).lower()))
     listed = listed[: max(1, min(int(limit), 100))]
-    health = _health(db, [x[0] for x in listed], now)
+    if health is None:
+        health = _health(db, [x[0] for x in listed], now)
     monitors = []
     for device, c, distance_m in listed:
         monitors.append({
@@ -229,4 +237,4 @@ def list_reference_monitors(
             "default_time_offset_hours": default_time_offset(device),
             **health.get(device.device_id, {"last_reading_at": None, "completeness_7d": 0.0, "status_ok_rate_7d": None}),
         })
-    return {"origin": origin, "radius_km": radius_km, "monitors": monitors}
+    return {"origin": origin, "radius_km": radius_km, "scope": scope, "with_data": with_data, "monitors": monitors}
