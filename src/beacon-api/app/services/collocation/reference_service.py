@@ -69,34 +69,43 @@ def require_references(db: Session, ctx: OrgContext, device_ids: List[str]) -> D
     return access
 
 
-def device_coordinates(db: Session, device_ids: Iterable[str]) -> Dict[str, Tuple[float, float, Optional[str], Optional[str]]]:
-    """{device_id: (lat, lon, site_id, site_name)} from the device's deployed
-    site, or its active site link."""
+def device_sites(db: Session, device_ids: Iterable[str]) -> Dict[str, Dict[str, Any]]:
+    """{device_id: {site_id, name, city, region, latitude, longitude}} from the
+    device's deployed site, or its active site link. Devices without a site
+    with coordinates are left out."""
     ids = list(dict.fromkeys(device_ids))
     if not ids:
         return {}
-    out: Dict[str, Tuple[float, float, Optional[str], Optional[str]]] = {}
-    rows = (
-        db.query(SyncDevice.device_id, SyncSite.site_id, SyncSite.name, SyncSite.latitude, SyncSite.longitude)
+    out: Dict[str, Dict[str, Any]] = {}
+
+    def keep(rows) -> None:
+        for device_id, site_id, name, city, region, lat, lon in rows:
+            if lat is not None and lon is not None and device_id not in out:
+                out[device_id] = {"site_id": site_id, "name": name, "city": city, "region": region,
+                                  "latitude": lat, "longitude": lon}
+
+    keep(
+        db.query(SyncDevice.device_id, SyncSite.site_id, SyncSite.name, SyncSite.city, SyncSite.region, SyncSite.latitude,
+                 SyncSite.longitude)
         .join(SyncSite, SyncSite.site_id == SyncDevice.site_id)
         .filter(SyncDevice.device_id.in_(ids))
         .all()
     )
-    for device_id, site_id, name, lat, lon in rows:
-        if lat is not None and lon is not None:
-            out[device_id] = (lat, lon, site_id, name)
     missing = [d for d in ids if d not in out]
     if missing:
-        rows = (
-            db.query(SyncSiteDevice.device_id, SyncSite.site_id, SyncSite.name, SyncSite.latitude, SyncSite.longitude)
+        keep(
+            db.query(SyncSiteDevice.device_id, SyncSite.site_id, SyncSite.name, SyncSite.city, SyncSite.region,
+                     SyncSite.latitude, SyncSite.longitude)
             .join(SyncSite, SyncSite.site_id == SyncSiteDevice.site_id)
             .filter(SyncSiteDevice.device_id.in_(missing), SyncSiteDevice.is_active.is_(True))
             .all()
         )
-        for device_id, site_id, name, lat, lon in rows:
-            if lat is not None and lon is not None and device_id not in out:
-                out[device_id] = (lat, lon, site_id, name)
     return out
+
+
+def device_coordinates(db: Session, device_ids: Iterable[str]) -> Dict[str, Tuple[float, float, Optional[str], Optional[str]]]:
+    """{device_id: (lat, lon, site_id, site_name)}: see device_sites."""
+    return {d: (s["latitude"], s["longitude"], s["site_id"], s["name"]) for d, s in device_sites(db, device_ids).items()}
 
 
 def resolve_origin(db: Session, latitude: Optional[float], longitude: Optional[float], site_id: Optional[str],

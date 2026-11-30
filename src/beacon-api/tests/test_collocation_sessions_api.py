@@ -211,6 +211,8 @@ class TestCreate(ApiCase):
         s = resp.json()["session"]
         self.assertEqual(s["status"], "draft")
         self.assertEqual(sorted(d["device_id"] for d in s["devices"]), ["d1", "d2", "d3", "d4"])
+        site = s["devices"][0]["site"]
+        self.assertEqual((site["site_id"], site["name"], site["latitude"], site["longitude"]), ("s-1", "Bench site", 0.3, 32.5))
         self.assertEqual(self.updates, [])
         none = self.create(name="None", device_ids=[], all_devices=True, device_filter={"network": "airgradient"})
         self.assertEqual(none.status_code, 400)

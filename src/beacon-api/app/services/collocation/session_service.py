@@ -41,6 +41,7 @@ from app.services.collocation.reference_service import (
     access_for,
     default_time_offset,
     device_coordinates,
+    device_sites,
     require_references,
 )
 from app.services.collocation.screening import flag_names
@@ -567,6 +568,7 @@ def session_detail(db: Session, ctx: OrgContext, session: CollocationSession, no
     latest: Dict[str, CollocationSessionDevice] = {}
     for m in sorted(memberships, key=lambda m: (m.left_at is None, as_utc(m.joined_at))):
         latest[m.device_id] = m
+    sites = device_sites(db, latest.keys())
     devices = []
     for device_id, m in latest.items():
         r = device_results.get(device_id)
@@ -576,6 +578,7 @@ def session_detail(db: Session, ctx: OrgContext, session: CollocationSession, no
             "device_id": device_id, "device_name": m.device_name, "category": m.category, "network_id": m.network_id,
             "sensor_layout": m.sensor_layout, "firmware_version": m.firmware_version,
             "joined_at": _iso(m.joined_at), "left_at": _iso(m.left_at), "is_active": m.left_at is None,
+            "site": sites.get(device_id),
             "result": {
                 "verdict": r.verdict, "reasons": r.reasons or [], "completeness": metrics.get("completeness"),
                 "intra": metrics.get("intra"), "peer": metrics.get("peer"), "reference": metrics.get("reference"),
