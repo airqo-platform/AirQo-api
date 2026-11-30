@@ -297,6 +297,16 @@ class TestFindingsShapes(unittest.TestCase):
         self.assertIn("Inspect both PM sensors", found[0]["recommended_action"])
         self.assertIn(found[0]["severity"], ("LOW", "MEDIUM", "HIGH"))
 
+    def test_sensor_fault_evidence_names_the_failed_check(self):
+        reasons = [{"code": "intra_sensor_r", "group": "intra_sensor", "status": C.PASS, "message": "r fine"},
+                   {"code": "intra_sensor_tolerance", "group": "intra_sensor", "status": C.FAIL,
+                    "message": "Share of hours the two sensors agree 0.56 is below the target of 0.7."}]
+        found = F.device_findings("aq_8", {"intra": {"correlation": 0.99, "bias": 9.1}}, reasons, {"layout": "dual"})
+        evidence = [e["evidence"] for e in found[0]["supporting_evidence"]]
+        self.assertIn("Share of hours the two sensors agree 0.56 is below the target of 0.7.", evidence)
+        self.assertIn("Sensor 1 reads +9.1 µg/m³ against sensor 2 on average.", evidence)
+        self.assertNotIn("r fine", " ".join(evidence))
+
     def test_decorrelated_device(self):
         reasons = [{"code": "inter_device_r2", "group": "inter_device", "status": C.FAIL},
                    {"code": "reference_r2", "group": "reference", "status": C.FAIL}]

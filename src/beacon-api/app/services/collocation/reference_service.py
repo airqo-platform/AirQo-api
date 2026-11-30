@@ -20,6 +20,8 @@ from app.utils.geo import haversine_distance
 from app.utils.networks import AIRQO_NETWORK, device_source_key, normalize_network
 
 UTC = timezone.utc
+REFERENCE_MIN = C.DEFAULT_OPTIONS["reference_value_min"]
+REFERENCE_MAX = C.DEFAULT_OPTIONS["reference_value_max"]
 
 
 def _public_clause():
@@ -141,8 +143,10 @@ def _health(db: Session, devices: List[SyncDevice], now: datetime) -> Dict[str, 
     )
     counts: Dict[str, List[int]] = {}
     for channel, value, status in recent:
-        c = counts.setdefault(channel, [0, 0, 0])   # hours with a value, hours with a status, hours with status 0
-        if value is not None:
+        c = counts.setdefault(channel, [0, 0, 0])   # hours with a plausible value, with a status, with status 0
+        # BAMs report 99999 (and similar) when a reading is invalid, so only
+        # values a reference can really measure count.
+        if value is not None and REFERENCE_MIN <= value <= REFERENCE_MAX:
             c[0] += 1
         if status is not None:
             c[1] += 1

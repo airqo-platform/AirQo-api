@@ -48,8 +48,11 @@ def device_findings(name: str, metrics: Dict[str, Any], reasons: List[Dict[str, 
     if intra_failed:
         suspect = metrics.get("suspect_sensor") or {}
         which = suspect.get("sensor")
-        evidence = [(f"Sensor 1 and sensor 2 correlate at r={intra.get('correlation')} with a relative error of "
-                     f"{intra.get('relative_error')}.", 0.6)]
+        failed = [r.get("message", "") for r in reasons if r["group"] == "intra_sensor" and r["status"] == C.FAIL]
+        evidence = [(" ".join(failed) or "Sensor 1 and sensor 2 disagree.", 0.6)]
+        bias = intra.get("bias")
+        if isinstance(bias, (int, float)) and abs(bias) >= 1:
+            evidence.append((f"Sensor 1 reads {bias:+.1f} µg/m³ against sensor 2 on average.", 0.2))
         if suspect:
             other = 1 if which == 2 else 2
             evidence.append((f"Sensor {which} is {suspect.get('mae_suspect')} µg/m³ from the {suspect.get('against')} on "
