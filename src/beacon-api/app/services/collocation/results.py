@@ -6,6 +6,7 @@ judges them against the session's targets, adds findings, and writes one
 result row for the session and one per device.
 """
 import logging
+import warnings
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
@@ -235,10 +236,10 @@ def compute_session_results(
     group_lag = None
     group_correction = None
     if has_reference and work.reference is not None and D:
-        with np.errstate(all="ignore"):
-            group_median = np.nanmedian(np.where(work.in_window, work.values, np.nan), axis=0) if D else None
-        if group_median is not None:
-            group_lag = ST.lag_scan(group_median, work.reference)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", category=RuntimeWarning)   # hours nobody reported in
+            group_median = np.nanmedian(np.where(work.in_window, work.values, np.nan), axis=0)
+        group_lag = ST.lag_scan(group_median, work.reference)
         fits = [d["metrics"].get("correction") for d in device_results if d["metrics"].get("correction")]
         if fits:
             group_correction = {"a": _median([f["a"] for f in fits]), "b": _median([f["b"] for f in fits]),
