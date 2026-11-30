@@ -102,9 +102,12 @@ async def create_session(
 ):
     session = svc.create_session(db, ctx, body)
     db.commit()
-    if session.status == "running":
-        _schedule_update(background_tasks, session)
-    return _ok("Collocation session created", status_code=201, session=svc.session_detail(db, ctx, session))
+    if session.status in ("running", "completed"):
+        # A period that has already ended gets its final result straight away.
+        _schedule_update(background_tasks, session, final=session.status == "completed")
+    message = ("Collocation session created for a past period; its final results are being worked out"
+               if session.status == "completed" else "Collocation session created")
+    return _ok(message, status_code=201, session=svc.session_detail(db, ctx, session))
 
 
 @router.get("/sessions/{session_id}")

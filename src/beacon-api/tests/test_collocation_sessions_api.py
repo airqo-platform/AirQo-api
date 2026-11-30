@@ -182,6 +182,20 @@ class TestCreate(ApiCase):
         self.assertEqual(self.create(name="many", device_ids=["d1"], reference_device_ids=["bam-own", "bam-pub", "bam-far", "bam-loose"]).status_code, 400)
         self.assertEqual(self.create(name="both", device_ids=["d1"], reference_device_ids=["d1"]).status_code, 422)
 
+    def test_a_period_that_has_ended_is_analysed_straight_away(self):
+        start = datetime.now(UTC) - timedelta(days=20)
+        resp = self.create(name="Last fortnight", start_at=start.isoformat(), end_at=(start + timedelta(days=14)).isoformat())
+        self.assertEqual(resp.status_code, 201, resp.text)
+        s = resp.json()["session"]
+        self.assertEqual(s["status"], "completed")
+        self.assertIsNotNone(s["ended_at"])
+        self.assertIn("past period", resp.json()["message"])
+        self.assertEqual(self.updates[-1][1], True)                       # final results
+        self.assertEqual(self.create(name="Now", device_ids=["d1"]).status_code, 201)   # devices stay free
+        draft = self.create(name="Old draft", start_now=False, start_at=start.isoformat(),
+                            end_at=(start + timedelta(days=1)).isoformat())
+        self.assertEqual(draft.status_code, 400)
+
     def test_busy_devices(self):
         self.create(device_ids=["d1", "d2"])
         busy = self.create(name="Second", device_ids=["d1", "d3"])

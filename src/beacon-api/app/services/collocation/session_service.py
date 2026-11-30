@@ -270,8 +270,12 @@ def create_session(db: Session, ctx: OrgContext, body: CollocationSessionCreate,
         raise HTTPException(status_code=400, detail=f"A session can start at most {BACKFILL_DAYS} days ago, while hourly data is still kept.")
     if end_at is not None and start_at is not None and end_at <= start_at:
         raise HTTPException(status_code=400, detail="The end must be after the start.")
-    if end_at is not None and end_at <= now and body.start_now:
-        raise HTTPException(status_code=400, detail="The end date has already passed.")
+    # A period that has already ended (a backfill of devices collocated last
+    # week, say) is analysed and completed straight away; its devices stay free.
+    ended_already = end_at is not None and end_at <= now
+    if ended_already and not body.start_now:
+        raise HTTPException(status_code=400, detail="That period has already ended; start the session to analyse it.")
+    status = ("completed" if ended_already else "running") if body.start_now else "draft"
 
     devices = _resolve_members(db, ctx, body.device_ids, body.all_devices, body.device_filter)
     if not devices:
@@ -289,7 +293,8 @@ def create_session(db: Session, ctx: OrgContext, body: CollocationSessionCreate,
 
     session = CollocationSession(
         id=uuid.uuid4(), owner_group_id=ctx.group_id, owner_group_title=ctx.group_title, name=body.name,
-        notes=body.notes, status="running" if body.start_now else "draft", start_at=start_at, end_at=end_at,
+        notes=body.notes, status=status, start_at=start_at, end_at=end_at,
+        ended_at=end_at if status == "completed" else None,
         same_location=body.same_location, timezone=_valid_timezone(body.timezone) or _group_timezone(db, ctx.group_id),
         targets=targets, options=options, created_by=ctx.user_id, created_by_name=ctx.user_name, updated_by=ctx.user_id,
     )
