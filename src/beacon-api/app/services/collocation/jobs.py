@@ -2,14 +2,16 @@
 session (after a change, a refresh or completion), and the nightly pass
 over every running session."""
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, Optional
+
+from sqlalchemy import or_
 
 from app.db.session import SessionLocal
 from app.models.collocation import CollocationSession
 from app.services.collocation.reference_service import access_for
 from app.services.collocation.results import compute_session_results
-from app.services.collocation.snapshot import snapshot_session
+from app.services.collocation.snapshot import latest_snapshot_hour, snapshot_session
 from app.services.group_filter import SUPERGROUP_TITLES
 from app.services.org_access import OrgContext
 
@@ -64,3 +66,94 @@ def update_session(session_id, final: bool = False, now: Optional[datetime] = No
         return {"error": str(exc)}
     finally:
         db.close()
+
+
+# ── Nightly ───────────────────────────────────────────────────────────────────
+
+# PostgreSQL advisory lock for the nightly collocation pass, so only one
+# replica runs it.
+NIGHTLY_LOCK_KEY = 820261130001
+SNAPSHOT_LAG_WARNING = timedelta(hours=48)
+
+
+def _sessions_to_update(db) -> list:
+    from app.models.collocation import CollocationSessionResult
+    running = db.query(CollocationSession.id).filter(
+        CollocationSession.is_deleted.is_(False), CollocationSession.status == "running").all()
+    unfinished = (
+        db.query(CollocationSession.id)
+        .outerjoin(CollocationSessionResult, CollocationSessionResult.session_id == CollocationSession.id)
+        .filter(
+            CollocationSession.is_deleted.is_(False),
+            CollocationSession.status == "completed",
+            or_(CollocationSessionResult.session_id.is_(None), CollocationSessionResult.is_final.is_(False)),
+        )
+        .all()
+    )
+    return [r.id for r in running] + [r.id for r in unfinished]
+
+
+def purge_deleted(db, now: datetime) -> int:
+    """Drop the hourly copies and results of sessions deleted long ago."""
+    from app.core.config import settings
+    from app.models.collocation import CollocationDeviceResult, CollocationHourly, CollocationSessionResult
+    cutoff = now - timedelta(days=settings.COLLOCATION_SOFT_DELETE_PURGE_DAYS)
+    ids = [r.id for r in db.query(CollocationSession.id).filter(
+        CollocationSession.is_deleted.is_(True), CollocationSession.deleted_at < cutoff).all()]
+    if not ids:
+        return 0
+    removed = db.query(CollocationHourly).filter(CollocationHourly.session_id.in_(ids)).delete(synchronize_session=False)
+    db.query(CollocationDeviceResult).filter(CollocationDeviceResult.session_id.in_(ids)).delete(synchronize_session=False)
+    db.query(CollocationSessionResult).filter(CollocationSessionResult.session_id.in_(ids)).delete(synchronize_session=False)
+    db.commit()
+    return int(removed or 0)
+
+
+def run_nightly(now: Optional[datetime] = None, db_factory: Callable = SessionLocal, bind=None) -> Dict[str, Any]:
+    """Snapshot and recompute every running session, complete the ones whose
+    end has passed, finish completed ones whose final result is missing, and
+    purge sessions deleted long ago. One failing session never stops the rest."""
+    from app.db.locks import advisory_lock
+    from app.db.session import engine
+    from app.services.collocation.alignment import as_utc
+    from app.services.collocation.session_service import end_session
+
+    now = as_utc(now or datetime.now(UTC))
+    summary: Dict[str, Any] = {"updated": 0, "completed": 0, "failed": 0, "purged_rows": 0, "lagging": 0}
+    with advisory_lock(bind or engine, NIGHTLY_LOCK_KEY) as acquired:
+        if not acquired:
+            summary["skipped_locked"] = True
+            return summary
+        db = db_factory()
+        try:
+            for session_id in _sessions_to_update(db):
+                final = False
+                try:
+                    session = db.get(CollocationSession, session_id)
+                    if session.status == "running" and session.end_at is not None and as_utc(session.end_at) <= now:
+                        end_session(db, session, "completed", now=now)
+                        db.commit()
+                        summary["completed"] += 1
+                    final = session.status == "completed"
+                except Exception:
+                    db.rollback()
+                    logger.exception("Collocation session %s could not be completed", session_id)
+                    summary["failed"] += 1
+                    continue
+                outcome = update_session(session_id, final=final, now=now, db_factory=db_factory)
+                if "error" in outcome:
+                    summary["failed"] += 1
+                else:
+                    summary["updated"] += 1
+                db.expire_all()
+                session = db.get(CollocationSession, session_id)
+                if session is not None and session.status == "running" and session.start_at is not None \
+                        and as_utc(session.start_at) < now - SNAPSHOT_LAG_WARNING:
+                    newest = latest_snapshot_hour(db, session_id)
+                    if newest is None or now - newest > SNAPSHOT_LAG_WARNING:
+                        summary["lagging"] += 1
+                        logger.warning("Collocation session %s has no data after %s", session_id, newest)
+            summary["purged_rows"] = purge_deleted(db, now)
+        finally:
+            db.close()
+    return summary
