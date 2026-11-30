@@ -142,6 +142,19 @@ def session_findings(device_results: List[Dict[str, Any]], session_ctx: Dict[str
             f"Set the reference time offset to {offset + int(lag['best_lag'])} h, or check the device and reference clocks.",
             category="CONFIGURATION")))
 
+    place = session_ctx.get("placement")
+    if place:
+        evidence = [(f"The devices are registered at {len(place['sites'])} sites up to {place['max_km']:.0f} km apart.", 0.6)]
+        checked, failed = session_ctx.get("peer_checked") or 0, session_ctx.get("peer_failures") or 0
+        if checked and failed:
+            evidence.append((f"{failed} of {checked} devices don't follow the other devices.", min(0.35, 0.35 * failed / checked)))
+        findings.append(_finish(build_diagnosis(
+            "COLLOCATION_NOT_TOGETHER:group", f"group (placement) devices are registered {place['max_km']:.0f} km apart",
+            "group", [n for s in place["sites"] for n in s["devices"]], evidence,
+            "If the devices are side by side, update their registered sites. If they aren't, collocate them again "
+            "with 'in different places' chosen, so they aren't judged against each other.",
+            category="CONFIGURATION")))
+
     members = [d for d in device_results if (d.get("metrics") or {}).get("reference")]
     precision_ok = session_ctx.get("precision_status") in (C.PASS, C.WARN)
     if session_ctx.get("has_reference") and session_ctx.get("same_location") and precision_ok and len(members) >= 3:

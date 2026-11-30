@@ -7,6 +7,7 @@ import numpy as np
 from app.services.collocation import constants as C
 from app.services.collocation import alignment as A
 from app.services.collocation import evaluate as E
+from app.services.collocation import explain as X
 from app.services.collocation import screening as S
 from app.services.collocation import stats as ST
 from app.services.collocation.targets import TargetsError, merge_options, merge_targets
@@ -434,6 +435,125 @@ class TestEvaluateSession(unittest.TestCase):
         hourly = merge_targets({"averaging": "1h"})
         self.assertEqual(self.session([C.PASS] * 4, precision={"sd": 1, "cv_pct": 1, "n_points": 30}, targets=hourly)["verdict"],
                          C.INSUFFICIENT)
+
+
+
+class TestReasonsReadPlainly(unittest.TestCase):
+    def reasons(self, **over):
+        return {r["code"]: r for r in E.evaluate_device(good_metrics(**over), CTX, TARGETS)["reasons"]}
+
+    def test_every_reason_has_a_title_short_and_message(self):
+        for r in E.evaluate_device(good_metrics(), CTX, TARGETS)["reasons"]:
+            for key in ("label", "title", "short", "message"):
+                self.assertTrue(r.get(key), msg=f"{r['code']} has no {key}")
+
+    def test_failures_say_what_they_mean(self):
+        comp = self.reasons(completeness={"elapsed_hours": 215, "valid_hours": 142, "pct": 66.05})["completeness"]
+        self.assertEqual(comp["title"], "Too little data")
+        self.assertEqual(comp["short"], "66% of hours, needs 75%")
+        self.assertIn("142 of 215 hours", comp["message"])
+        self.assertIn("power or network outages", comp["message"])
+
+        peer = self.reasons(peer={"n": 700, "r2": 0.0018, "relative_bias": -0.45})
+        self.assertEqual(peer["inter_device_r2"]["title"], "Doesn't follow the other devices")
+        self.assertEqual(peer["inter_device_r2"]["short"], "R² 0.002, needs 0.7")
+        self.assertIn("isn't at the same place", peer["inter_device_r2"]["message"])
+        self.assertEqual(peer["inter_device_bias"]["title"], "Reads lower than the other devices")
+        self.assertTrue(peer["inter_device_bias"]["short"].startswith("−45%"))
+
+        intra = self.reasons(intra={"paired_count": 700, "correlation": 0.41, "relative_error": 0.5,
+                                    "within_tolerance_rate": 0.3})
+        self.assertEqual(intra["intra_sensor_r"]["title"], "Its two sensors disagree")
+        self.assertIn("only 0.41", intra["intra_sensor_r"]["message"])
+        self.assertEqual(intra["intra_sensor_error"]["short"], "50% apart, at most 35%")
+
+        ref = self.reasons(reference={"n": 30, "r2": 0.9, "slope": 1.6, "intercept": -7.0, "rmse": 9.0, "nrmse_pct": 40.0})
+        self.assertEqual(ref["reference_slope"]["title"], "Over-reads as pollution rises")
+        self.assertIn("rises by 16", ref["reference_slope"]["message"])
+        self.assertEqual(ref["reference_intercept"]["title"], "Reads too low in clean air")
+        self.assertEqual(ref["reference_error"]["title"], "Too far from the reference")
+
+    def test_passes_and_warnings_are_named_plainly(self):
+        self.assertEqual(self.reasons()["completeness"]["title"], "Data completeness")
+        near = self.reasons(completeness={"elapsed_hours": 100, "valid_hours": 76, "pct": 76.0})["completeness"]
+        self.assertEqual(near["status"], C.WARN)
+        self.assertEqual(near["title"], "Data completeness close to the limit")
+
+    def test_session_says_how_many_devices_failed(self):
+        prec = {"sd": 2.0, "cv_pct": 26.6, "n_points": 30}
+        failed = E.evaluate_session([C.FAIL] * 5, prec, {"same_location": True}, TARGETS)
+        reasons = {r["code"]: r for r in failed["reasons"]}
+        self.assertEqual(reasons["failed_devices"]["status"], C.FAIL)
+        self.assertEqual(reasons["failed_devices"]["title"], "Too many devices failed")
+        self.assertIn("5 of 5 devices failed", reasons["failed_devices"]["message"])
+        self.assertEqual(reasons["precision"]["status"], C.PASS)
+        some = E.evaluate_session([C.PASS] * 4 + [C.FAIL], prec, {"same_location": True}, TARGETS)
+        self.assertEqual({r["code"]: r for r in some["reasons"]}["failed_devices"]["status"], C.WARN)
+
+
+class TestExplain(unittest.TestCase):
+    LAGOS = (6.62, 3.51)
+    PORT_HARCOURT = (4.85, 7.01)
+
+    def coords(self):
+        return {
+            "a": (*self.LAGOS, "s1", "Ikorodu"), "b": (*self.LAGOS, "s1", "Ikorodu"),
+            "c": (*self.PORT_HARCOURT, "s2", "Rumuchita"),
+        }
+
+    def test_placement_finds_devices_far_apart(self):
+        names = {"a": "dev_a", "b": "dev_b", "c": "dev_c"}
+        place = X.placement(self.coords(), names, ["a", "b", "c", "d"])
+        self.assertTrue(place["apart"])
+        self.assertGreater(place["max_km"], 400)
+        self.assertEqual([s["site_name"] for s in place["sites"]], ["Ikorodu", "Rumuchita"])
+        self.assertEqual(place["sites"][0]["devices"], ["dev_a", "dev_b"])
+        self.assertEqual(place["per_device"]["a"]["nearest_km"], 0)
+        reason = X.placement_reason(place)
+        self.assertEqual(reason["code"], "devices_apart")
+        self.assertIn("Ikorodu (dev_a, dev_b)", reason["message"])
+        self.assertIn("1 device has no registered site", reason["message"])
+
+        reasons = [{"code": "inter_device_r2", "group": "inter_device", "status": C.FAIL, "message": "Low R²."}]
+        X.note_placement(reasons, place["per_device"]["c"])
+        self.assertIn("registered at Rumuchita", reasons[0]["message"])
+
+    def test_placement_together_or_unknown(self):
+        same = {"a": (*self.LAGOS, "s1", "Ikorodu"), "b": (*self.LAGOS, "s1", "Ikorodu")}
+        self.assertFalse(X.placement(same, {}, ["a", "b"])["apart"])
+        self.assertIsNone(X.placement({"a": same["a"]}, {}, ["a", "b"]))
+
+    def test_why_groups_failures_by_cause(self):
+        def device(i, r2, pct=90.0):
+            m = good_metrics(peer={"n": 700, "r2": r2, "relative_bias": 0.05},
+                             completeness={"elapsed_hours": 200, "valid_hours": int(pct * 2), "pct": pct})
+            judged = E.evaluate_device(m, CTX, TARGETS)
+            return {"device_id": f"d{i}", "device_name": f"dev_{i}", **judged}
+
+        devices = [device(1, 0.21, 66.0), device(2, 0.09), device(3, 0.34, 55.0), device(4, 0.95)]
+        session = E.evaluate_session([d["verdict"] for d in devices], {"sd": 2.0, "cv_pct": 20.0, "n_points": 30},
+                                     {"same_location": True}, TARGETS)
+        place = X.placement(self.coords(), {}, ["a", "b", "c"])
+        why = X.why(session["verdict"], devices, session["reasons"], place)
+        self.assertEqual(session["verdict"], C.FAIL)
+        self.assertTrue(why["headline"].startswith("Failed because 3 of 4 devices failed their checks"))
+        self.assertIn("Most common cause: doesn't follow the other devices (3 of 4 devices)", why["headline"])
+        self.assertIn("up to", why["headline"])
+        keys = [c["key"] for c in why["causes"]]
+        self.assertEqual(keys, ["not_following_peers", "too_little_data"])
+        peers = why["causes"][0]
+        self.assertEqual([d["device_name"] for d in peers["devices"]], ["dev_1", "dev_2", "dev_3"])
+        self.assertEqual(peers["devices"][0]["short"], "R² 0.21, needs 0.7")
+        self.assertTrue(peers["meaning"] and peers["action"])
+        self.assertEqual([r["code"] for r in why["session_reasons"]], ["failed_devices"])
+
+    def test_why_for_passing_and_short_sessions(self):
+        self.assertEqual(X.why(C.PASS, [], [], None)["headline"], "Passed: every device met its targets.")
+        short = {"device_id": "d1", "device_name": "dev_1", "verdict": C.INSUFFICIENT,
+                 "reasons": [{"code": "reference", "status": C.NA, "title": "Not enough time alongside the reference",
+                              "short": "3 days, needs 7", "message": "m"}]}
+        why = X.why(C.INSUFFICIENT, [short], [], None)
+        self.assertIn("not enough time alongside the reference for 1 of 1 device", why["headline"])
 
 
 if __name__ == "__main__":

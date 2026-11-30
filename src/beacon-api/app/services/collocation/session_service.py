@@ -604,6 +604,7 @@ def session_detail(db: Session, ctx: OrgContext, session: CollocationSession, no
             "window": {"start": _iso(result.window_start), "end": _iso(result.window_end), "horizon": _iso(result.data_horizon)},
             "precision": summary.get("precision"), "precision_status": summary.get("precision_status"),
             "session_reasons": summary.get("session_reasons") or [],
+            "why": summary.get("why"), "placement": summary.get("placement"),
             "reference_health": summary.get("reference"), "group_correction": summary.get("group_correction"),
             "median_valid_days": summary.get("median_valid_days"),
             "pairwise": result.pairwise, "findings": result.findings or [], "data_notes": result.data_notes or [],

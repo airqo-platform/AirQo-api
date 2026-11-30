@@ -21,7 +21,7 @@ from app.services.collocation import diagnosis_link as DL
 from app.services.collocation import findings as F
 from app.services.collocation.results import compute_session_results
 from app.services.collocation.snapshot import device_layout, snapshot_range, snapshot_session
-from tests.collocation_fixtures import add_device, add_session, make_db
+from tests.collocation_fixtures import add_device, add_session, add_site, make_db
 
 UTC = timezone.utc
 START = datetime(2026, 11, 1, tzinfo=UTC)
@@ -228,6 +228,40 @@ class TestSnapshotAndResults(ResultsCase):
         result = self.run_all(session)
         self.assertIn("COLLOCATION_REFERENCE_UNRELIABLE:aq_bam", [f["cause_code"] for f in result["findings"]])
         self.assertFalse(result["summary"]["reference"]["reliable"])
+
+
+class TestPlacement(ResultsCase):
+    def place(self, sites):
+        for site_id, lat, lon in {(s, lat, lon) for s, lat, lon in sites.values()}:
+            add_site(self.db, site_id, lat, lon, name=site_id.title())
+        for device_id, (site_id, _, _) in sites.items():
+            self.db.get(SyncDevice, device_id).site_id = site_id
+        self.db.commit()
+
+    def test_devices_registered_far_apart_are_flagged(self):
+        self.place({"d1": ("kampala", 0.31, 32.58), "d2": ("kampala", 0.31, 32.58),
+                    "d3": ("mbarara", -0.61, 30.65), "d4": ("mbarara", -0.61, 30.65)})
+        self.seed_readings()
+        session = self.make_session(targets={"averaging": "1h"})
+        result = self.run_all(session)
+        summary = result["summary"]
+        self.assertTrue(summary["placement"]["apart"])
+        self.assertGreater(summary["placement"]["max_km"], 200)
+        self.assertIn("devices_apart", [r["code"] for r in summary["session_reasons"]])
+        self.assertIn("COLLOCATION_NOT_TOGETHER:group", [f["cause_code"] for f in result["findings"]])
+        self.assertTrue(any("registered up to" in n for n in result["notes"]))
+        self.assertIn("sites up to", summary["why"]["headline"])
+        stored = self.db.get(CollocationSessionResult, session.id)
+        self.assertEqual(stored.summary["why"]["headline"], summary["why"]["headline"])
+
+    def test_devices_at_one_site_are_not_flagged(self):
+        self.place({f"d{n}": ("kampala", 0.31, 32.58) for n in range(1, 5)})
+        self.seed_readings()
+        result = self.run_all(self.make_session(targets={"averaging": "1h"}))
+        self.assertFalse(result["summary"]["placement"]["apart"])
+        self.assertEqual(result["summary"]["placement"]["max_km"], 0)
+        self.assertNotIn("devices_apart", [r["code"] for r in result["summary"]["session_reasons"]])
+        self.assertNotIn("COLLOCATION_NOT_TOGETHER:group", [f["cause_code"] for f in result["findings"]])
 
 
 class TestLayoutAndRange(ResultsCase):

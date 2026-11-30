@@ -25,6 +25,8 @@ from app.models.collocation import (
 )
 from app.services.collocation import constants as C
 from app.services.collocation import diagnosis_link as DL
+from app.services.collocation import explain as EX
+from app.services.collocation import reference_service as refs
 from app.services.collocation import stats as ST
 from app.services.collocation.alignment import (
     Window,
@@ -177,6 +179,11 @@ def compute_session_results(
         reference_reliable = (ref_health.get("pct") or 0) >= 75 and (ref_health.get("status_fault_rate") or 0) <= 0.10
     lo, hi = float(options["value_min"]), float(options["value_max"])
 
+    # Devices marked as together should be registered at the same place.
+    place = EX.placement(refs.device_coordinates(db, work.device_ids), names, work.device_ids) \
+        if same_location and D >= 2 else None
+    apart = bool(place and place["apart"])
+
     device_results: List[Dict[str, Any]] = []
     for i, device_id in enumerate(work.device_ids):
         layout = layouts.get(device_id, "dual")
@@ -213,6 +220,8 @@ def compute_session_results(
         ctx = {"layout": layout, "same_location": same_location, "has_reference": has_reference,
                "device_count": D, "reference_reliable": reference_reliable}
         judged = evaluate_device(metrics, ctx, targets)
+        if apart:
+            EX.note_placement(judged["reasons"], place["per_device"].get(device_id))
         metrics["diagnosis"] = {k: diag_summary[k] for k in ("sensor_fault_days", "data_loss_days", "top_causes")}
         findings = device_findings(names.get(device_id, device_id), metrics, judged["reasons"], ctx)
         metrics.pop("diagnosis", None)
@@ -232,6 +241,10 @@ def compute_session_results(
         precision = None
     session_eval = evaluate_session([d["verdict"] for d in device_results], precision,
                                     {"same_location": same_location}, targets)
+    if apart:
+        session_eval["reasons"].append(EX.placement_reason(place))
+        notes.append(f"The devices are registered up to {EX.km_text(place['max_km'])} apart; if they were side by side, "
+                     "update their registered sites.")
 
     group_lag = None
     group_correction = None
@@ -250,7 +263,10 @@ def compute_session_results(
         "reference_name": (primary.device_name or primary.device_id) if primary else None,
         "reference_health": ref_health, "reference_offset_hours": primary.time_offset_hours if primary else 0,
         "group_lag": group_lag, "precision_status": session_eval["precision_status"],
-        "group_correction": group_correction,
+        "group_correction": group_correction, "placement": place if apart else None,
+        "peer_failures": sum(1 for d in device_results
+                             if any(r["code"] == "inter_device_r2" and r["status"] == C.FAIL for r in d["reasons"])),
+        "peer_checked": sum(1 for d in device_results if any(r["code"] == "inter_device_r2" for r in d["reasons"])),
     }
     s_findings = session_findings(device_results, session_ctx, targets)
     pairwise = ST.pairwise_r(work.values, work.device_ids, max_devices=settings.COLLOCATION_MATRIX_MAX_DEVICES) if D else \
@@ -275,6 +291,8 @@ def compute_session_results(
         "provisional": (not final) or (has_reference and (_median(valid_days) or 0) < int(targets["min_data"]["recommended_days"])),
         "elapsed_hours": win.hours if window is not None else 0,
         "stuck_hours_set_aside": int(((frame.flags & C.STUCK) != 0).sum()),
+        "placement": {k: v for k, v in place.items() if k != "per_device"} if place else None,
+        "why": EX.why(session_eval["verdict"], device_results, session_eval["reasons"], place),
     }
 
     computed_at = datetime.now(UTC)
