@@ -43,6 +43,7 @@ def airqo_raw_data_measurements_mobile():
             start_date_time=start_date_time,
             end_date_time=end_date_time,
             device_category=DeviceCategory.MOBILE,
+            date_frequency="1H",
         )
 
     @task(

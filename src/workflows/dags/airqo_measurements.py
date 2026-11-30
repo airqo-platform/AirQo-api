@@ -175,6 +175,7 @@ def airqo_historical_raw_measurements():
             end_date_time=end_date_time,
             device_category=DeviceCategory.LOWCOST,
             resolution=Frequency.DAILY,
+            date_frequency="1H",
         )
 
     @task()
@@ -338,6 +339,7 @@ def airqo_realtime_measurements():
             end_date_time=end_date_time,
             device_category=DeviceCategory.LOWCOST,
             resolution=Frequency.RAW_LOW_COST,
+            date_frequency="1H",
         )
 
     @task()
@@ -514,6 +516,7 @@ def airqo_raw_data_measurements():
             start_date_time=start_date_time,
             end_date_time=end_date_time,
             device_category=DeviceCategory.LOWCOST,
+            date_frequency="1H",
         )
 
     @task(
@@ -572,6 +575,7 @@ def airqo_gaseous_realtime_measurements():
             end_date_time=end_date_time,
             device_category=DeviceCategory.GAS,
             device_network=DeviceNetwork.AIRQO,
+            date_frequency="1H",
         )
 
     @task(
