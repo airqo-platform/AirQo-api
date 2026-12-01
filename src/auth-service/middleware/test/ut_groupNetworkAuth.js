@@ -334,13 +334,20 @@ describe("Middleware: groupNetworkAuth", () => {
       expect(req.multiGroupContext.accessResults).to.have.length(2);
     });
 
-    it("denies with 403 and names the groups that failed", async () => {
-      rbac.isGroupMember.resolves(true);
-      rbac.hasPermission.withArgs(USER_ID, ["GROUP_VIEW"], false, GROUP_ID, "group").resolves(true);
-      rbac.hasPermission.withArgs(USER_ID, ["GROUP_VIEW"], false, OTHER_GROUP_ID, "group").resolves(false);
-      const err = await run(middleware(), request({ user: user() }));
-      expect(err.statusCode).to.equal(httpStatus.FORBIDDEN);
-    });
+    // Deny each group in turn, so a check that only looks at one of them fails.
+    for (const [denied, granted] of [
+      [GROUP_ID, OTHER_GROUP_ID],
+      [OTHER_GROUP_ID, GROUP_ID],
+    ]) {
+      it(`denies with 403 and names ${denied === GROUP_ID ? "the first" : "the second"} group when it fails`, async () => {
+        rbac.isGroupMember.resolves(true);
+        rbac.hasPermission.withArgs(USER_ID, ["GROUP_VIEW"], false, granted, "group").resolves(true);
+        rbac.hasPermission.withArgs(USER_ID, ["GROUP_VIEW"], false, denied, "group").resolves(false);
+        const err = await run(middleware(), request({ user: user() }));
+        expect(err.statusCode).to.equal(httpStatus.FORBIDDEN);
+        expect(err.errors.failedGroups).to.deep.equal([denied]);
+      });
+    }
 
     it("denies a non-member even when the permission check passes", async () => {
       rbac.hasPermission.resolves(true);
