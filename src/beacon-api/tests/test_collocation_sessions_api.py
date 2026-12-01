@@ -206,6 +206,29 @@ class TestCreate(ApiCase):
         self.assertEqual(skipped.status_code, 201)
         self.assertEqual([d["device_id"] for d in skipped.json()["session"]["devices"]], ["d3"])
 
+    def test_no_session_when_every_device_is_busy(self):
+        self.create(device_ids=["d1", "d2"])
+        everyone_busy = self.create(name="Third", device_ids=["d1", "d2"], skip_busy=True)
+        self.assertEqual(everyone_busy.status_code, 409)
+        self.assertEqual({b["device_id"] for b in everyone_busy.json()["detail"]["busy"]}, {"d1", "d2"})
+        self.assertEqual(self.call("GET", "/sessions", params={"search": "third"}).json()["meta"]["total"], 0)
+
+        draft = self.create(name="Draft", device_ids=["d1"], start_now=False).json()["session"]
+        started = self.call("POST", f"/sessions/{draft['id']}/start", json={"skip_busy": True})
+        self.assertEqual(started.status_code, 409)
+        after = self.call("GET", f"/sessions/{draft['id']}").json()["session"]
+        self.assertEqual((after["status"], len(after["devices"])), ("draft", 1))
+
+    def test_site_without_coordinates_is_still_shown(self):
+        add_site(self.db, "s-nocoords", None, 32.6, "Rooftop")
+        self.db.get(SyncDevice, "d4").site_id = "s-nocoords"
+        self.db.commit()
+        s = self.create(device_ids=["d3", "d4"]).json()["session"]
+        site = {d["device_id"]: d["site"] for d in s["devices"]}["d4"]
+        self.assertEqual((site["site_id"], site["name"], site["latitude"]), ("s-nocoords", "Rooftop", None))
+        from app.services.collocation.reference_service import device_coordinates
+        self.assertEqual(set(device_coordinates(self.db, ["d3", "d4"])), {"d3"})
+
     def test_all_devices_and_drafts(self):
         resp = self.create(name="Fleet", device_ids=[], all_devices=True, start_now=False, reference_device_ids=[])
         s = resp.json()["session"]
@@ -250,6 +273,28 @@ class TestLifecycle(ApiCase):
                          [("bam-pub", True, 0), ("bam-own", False, 0)])
         cleared = self.call("PATCH", f"/sessions/{self.sid}", json={"reference_device_ids": []}).json()["session"]
         self.assertEqual(cleared["references"], [])
+
+    def test_start_and_end_are_checked_together(self):
+        now = datetime.now(UTC)
+        draft = self.create(name="Later", device_ids=["d3"], start_now=False, start_at=(now + timedelta(days=1)).isoformat(),
+                            end_at=(now + timedelta(days=3)).isoformat()).json()["session"]
+        path = f"/sessions/{draft['id']}"
+        self.assertEqual(self.call("PATCH", path, json={"start_at": (now + timedelta(days=4)).isoformat()}).status_code, 400)
+        self.assertEqual(self.call("PATCH", path, json={"start_at": (now + timedelta(days=2)).isoformat()}).status_code, 200)
+
+        # Started after its end, a draft without a start would begin too late.
+        soon = self.create(name="Soon", device_ids=["d4"], start_now=False,
+                           end_at=(now + timedelta(hours=1)).isoformat()).json()["session"]
+        with patch("app.services.collocation.session_service._now", return_value=now + timedelta(hours=2)):
+            late = self.call("POST", f"/sessions/{soon['id']}/start")
+        self.assertEqual(late.status_code, 400)
+        self.assertEqual(self.call("GET", f"/sessions/{soon['id']}").json()["session"]["status"], "draft")
+
+    def test_device_limit_counts_the_whole_session(self):
+        with patch.object(settings, "COLLOCATION_MAX_DEVICES", 2):
+            self.assertEqual(self.call("PATCH", f"/sessions/{self.sid}", json={"add_device_ids": ["d3"]}).status_code, 400)
+            swap = self.call("PATCH", f"/sessions/{self.sid}", json={"add_device_ids": ["d3"], "remove_device_ids": ["d2"]})
+            self.assertEqual(swap.status_code, 200, swap.text)
 
     def test_new_screening_limits_rescreen_saved_hours(self):
         hour = datetime.now(UTC).replace(minute=0, second=0, microsecond=0) - timedelta(hours=1)
@@ -321,6 +366,26 @@ class TestSetupEndpoints(ApiCase):
         self.assertEqual(sorted(m["device_name"] for m in anywhere["monitors"]), ["bam_far", "bam_own", "bam_pub"])
         point = self.call("GET", "/reference-monitors", params={"latitude": 1.5, "longitude": 33.5, "radius_km": 1}).json()
         self.assertEqual([m["device_name"] for m in point["monitors"]], ["bam_far"])
+
+    def test_reference_health_reads_the_monitors_own_slots(self):
+        from types import SimpleNamespace
+        from app.services.collocation import reference_service, snapshot
+        device = add_device(self.db, "bam-f1", name="bam_f1", category="bam", device_number=207)
+        self.db.commit()
+        now = datetime.now(UTC)
+        for h in range(1, 4):
+            self.db.add(SyncHourlyDeviceData(id=uuid.uuid4(), channel_id="207", field1_avg=18.0, field3_avg=None,
+                                             field6_avg=5, hour_start=now - timedelta(hours=h), record_count=1,
+                                             complete=True))
+            self.db.commit()
+        field1_profile = SimpleNamespace(telemetry_mappings={"field1": {"key": "pm2_5"}})
+        real = snapshot._resolve_profile
+        with patch.object(snapshot, "_resolve_profile",
+                          lambda db, d: field1_profile if d.device_id == "bam-f1" else real(db, d)):
+            health = reference_service._health(self.db, [device, self.db.get(SyncDevice, "bam-own")], now)
+        self.assertEqual(health["bam-f1"]["completeness_7d"], round(100.0 * 3 / 168, 1))
+        self.assertIsNone(health["bam-f1"]["status_ok_rate_7d"])      # its profile has no status slot
+        self.assertEqual(health["bam-own"]["completeness_7d"], 0.0)
 
     def test_every_reference_with_data(self):
         self.db.add(SyncHourlyDeviceData(id=uuid.uuid4(), channel_id="201", field3_avg=21.0, field6_avg=0,
@@ -399,6 +464,32 @@ class TestResultEndpoints(ApiCase):
         self.assertTrue(lines[0].startswith("hour_start_utc,device_id"))
         self.assertEqual(len(lines), 1 + 5 * 8 * 24)
         self.assertIn('attachment; filename="Bench_run_hourly.csv"', csv_resp.headers["content-disposition"])
+        self.assertNotIn("filename*", csv_resp.headers["content-disposition"])
+
+    def test_export_leaves_out_a_reference_that_went_private(self):
+        sid = self.create(name="测试 run", reference_device_ids=["bam-pub"]).json()["session"]["id"]
+        hour = datetime(2026, 11, 20, tzinfo=UTC)
+        for device_id, role in (("d1", "member"), ("bam-pub", "reference")):
+            self.db.add(CollocationHourly(session_id=uuid.UUID(sid), device_id=device_id, hour_start=hour, role=role,
+                                          value=20.0, flags=0, valid=True))
+            self.db.commit()
+
+        def exported():
+            resp = self.call("GET", f"/sessions/{sid}/export.csv")
+            self.assertEqual(resp.status_code, 200)
+            return resp, [line.split(",")[1] for line in resp.text.strip().splitlines()[1:]]
+
+        resp, devices = exported()
+        self.assertEqual(sorted(devices), ["bam-pub", "d1"])
+        disposition = resp.headers["content-disposition"]
+        self.assertIn('filename="___run_hourly.csv"', disposition)
+        self.assertIn("filename*=UTF-8''%E6%B5%8B%E8%AF%95_run_hourly.csv", disposition)
+
+        from app.models.sync import SyncCohort
+        self.db.expire_all()
+        self.db.get(SyncCohort, "c-pub").visibility = False
+        self.db.commit()
+        self.assertEqual(exported()[1], ["d1"])
 
     def test_private_reference_stops_being_used(self):
         sid = self.create(reference_device_ids=["bam-pub"]).json()["session"]["id"]

@@ -6,6 +6,7 @@ admins and device maintainers create, change and end sessions.
 """
 from datetime import datetime
 from typing import List, Optional
+from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -240,6 +241,18 @@ async def session_report(session_id: str, ctx: OrgContext = Depends(org_member),
 @router.get("/sessions/{session_id}/export.csv")
 async def session_export(session_id: str, ctx: OrgContext = Depends(org_member), db: Session = Depends(get_db)):
     session = svc.get_session(db, ctx, session_id)
-    filename = "".join(c if c.isalnum() or c in "-_" else "_" for c in session.name)[:80] or "collocation"
-    return StreamingResponse(svc.export_csv(db, session), media_type="text/csv",
-                             headers={"Content-Disposition": f'attachment; filename="{filename}_hourly.csv"'})
+    return StreamingResponse(svc.export_csv(db, ctx, session), media_type="text/csv",
+                             headers={"Content-Disposition": _attachment(session.name)})
+
+
+def _attachment(name: str) -> str:
+    """A Content-Disposition header for the CSV. Headers must be Latin-1, so a
+    name with other letters gets an ASCII fallback plus a UTF-8 ``filename*``."""
+    safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in name)[:80] or "collocation"
+    plain = "".join(c if c.isascii() else "_" for c in safe)
+    if plain.strip("_") == "":
+        plain = "collocation"
+    header = f'attachment; filename="{plain}_hourly.csv"'
+    if plain != safe:
+        header += f"; filename*=UTF-8''{quote(safe + '_hourly.csv')}"
+    return header

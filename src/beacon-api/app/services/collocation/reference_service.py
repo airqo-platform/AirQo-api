@@ -9,12 +9,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from fastapi import HTTPException
-from sqlalchemy import and_, exists, func, select
+from sqlalchemy import and_, exists, func, literal, select
 from sqlalchemy.orm import Session
 
 from app.models.device_data import SyncHourlyDeviceData
 from app.models.sync import SyncCohort, SyncCohortDevice, SyncDevice, SyncSite, SyncSiteDevice
 from app.services.collocation import constants as C
+from app.services.collocation.snapshot import device_layout
 from app.services.org_access import OrgContext, owned_device_select
 from app.utils.geo import haversine_distance
 from app.utils.networks import AIRQO_NETWORK, device_source_key, normalize_network
@@ -69,10 +70,15 @@ def require_references(db: Session, ctx: OrgContext, device_ids: List[str]) -> D
     return access
 
 
+def _has_coordinates(site: Optional[Dict[str, Any]]) -> bool:
+    return site is not None and site["latitude"] is not None and site["longitude"] is not None
+
+
 def device_sites(db: Session, device_ids: Iterable[str]) -> Dict[str, Dict[str, Any]]:
     """{device_id: {site_id, name, city, region, latitude, longitude}} from the
-    device's deployed site, or its active site link. Devices without a site
-    with coordinates are left out."""
+    device's deployed site, or its active site link. A site with coordinates
+    is preferred; one without them is still given (its coordinates None).
+    Devices without a site are left out."""
     ids = list(dict.fromkeys(device_ids))
     if not ids:
         return {}
@@ -80,9 +86,9 @@ def device_sites(db: Session, device_ids: Iterable[str]) -> Dict[str, Dict[str, 
 
     def keep(rows) -> None:
         for device_id, site_id, name, city, region, lat, lon in rows:
-            if lat is not None and lon is not None and device_id not in out:
-                out[device_id] = {"site_id": site_id, "name": name, "city": city, "region": region,
-                                  "latitude": lat, "longitude": lon}
+            site = {"site_id": site_id, "name": name, "city": city, "region": region, "latitude": lat, "longitude": lon}
+            if device_id not in out or (not _has_coordinates(out[device_id]) and _has_coordinates(site)):
+                out[device_id] = site
 
     keep(
         db.query(SyncDevice.device_id, SyncSite.site_id, SyncSite.name, SyncSite.city, SyncSite.region, SyncSite.latitude,
@@ -91,7 +97,7 @@ def device_sites(db: Session, device_ids: Iterable[str]) -> Dict[str, Dict[str, 
         .filter(SyncDevice.device_id.in_(ids))
         .all()
     )
-    missing = [d for d in ids if d not in out]
+    missing = [d for d in ids if not _has_coordinates(out.get(d))]
     if missing:
         keep(
             db.query(SyncSiteDevice.device_id, SyncSite.site_id, SyncSite.name, SyncSite.city, SyncSite.region,
@@ -104,8 +110,10 @@ def device_sites(db: Session, device_ids: Iterable[str]) -> Dict[str, Dict[str, 
 
 
 def device_coordinates(db: Session, device_ids: Iterable[str]) -> Dict[str, Tuple[float, float, Optional[str], Optional[str]]]:
-    """{device_id: (lat, lon, site_id, site_name)}: see device_sites."""
-    return {d: (s["latitude"], s["longitude"], s["site_id"], s["name"]) for d, s in device_sites(db, device_ids).items()}
+    """{device_id: (lat, lon, site_id, site_name)} for devices whose site has
+    both coordinates: see device_sites."""
+    return {d: (s["latitude"], s["longitude"], s["site_id"], s["name"])
+            for d, s in device_sites(db, device_ids).items() if _has_coordinates(s)}
 
 
 def resolve_origin(db: Session, latitude: Optional[float], longitude: Optional[float], site_id: Optional[str],
@@ -134,8 +142,16 @@ def default_time_offset(device: SyncDevice) -> int:
 
 
 def _health(db: Session, devices: List[SyncDevice], now: datetime) -> Dict[str, Dict[str, Any]]:
-    keys = {device_source_key(d.network_id, d.device_id, d.device_number): d.device_id for d in devices}
-    keys = {k: v for k, v in keys.items() if k}
+    keys: Dict[str, str] = {}
+    slots: Dict[Tuple[str, Optional[str]], List[str]] = {}   # (PM2.5 slot, status slot) -> channels
+    for d in devices:
+        key = device_source_key(d.network_id, d.device_id, d.device_number)
+        if not key:
+            continue
+        keys[key] = d.device_id
+        # The same slots the analysis reads, from the monitor's profile.
+        layout = device_layout(db, d)
+        slots.setdefault((layout.s1_slot or "field3", layout.status_slot), []).append(key)
     if not keys:
         return {}
     since = now - timedelta(days=7)
@@ -145,11 +161,18 @@ def _health(db: Session, devices: List[SyncDevice], now: datetime) -> Dict[str, 
         .group_by(SyncHourlyDeviceData.channel_id)
         .all()
     )
-    recent = (
-        db.query(SyncHourlyDeviceData.channel_id, SyncHourlyDeviceData.field3_avg, SyncHourlyDeviceData.field6_avg)
-        .filter(SyncHourlyDeviceData.channel_id.in_(list(keys)), SyncHourlyDeviceData.hour_start >= since)
-        .all()
-    )
+    recent = []
+    for (value_slot, status_slot), channels in slots.items():
+        value_col = getattr(SyncHourlyDeviceData, f"{value_slot}_avg", None)
+        if value_col is None:
+            continue
+        status_col = getattr(SyncHourlyDeviceData, f"{status_slot}_avg", None) if status_slot else None
+        recent += (
+            db.query(SyncHourlyDeviceData.channel_id, value_col,
+                     status_col if status_col is not None else literal(None))
+            .filter(SyncHourlyDeviceData.channel_id.in_(channels), SyncHourlyDeviceData.hour_start >= since)
+            .all()
+        )
     counts: Dict[str, List[int]] = {}
     for channel, value, status in recent:
         c = counts.setdefault(channel, [0, 0, 0])   # hours with a plausible value, with a status, with status 0

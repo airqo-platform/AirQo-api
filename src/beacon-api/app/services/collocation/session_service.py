@@ -302,7 +302,12 @@ def create_session(db: Session, ctx: OrgContext, body: CollocationSessionCreate,
     _apply_location(session, body.location)
     db.add(session)
     db.flush()
-    _add_members(db, ctx, session, devices, start_at or now, body.skip_busy)
+    skipped = _add_members(db, ctx, session, devices, start_at or now, body.skip_busy)
+    if len(set(skipped)) >= len(devices):
+        raise HTTPException(status_code=409, detail={
+            "message": "Every chosen device is already running in another collocation session.",
+            "busy": [{"device_id": d} for d in skipped],
+        })
     _set_references(db, ctx, session, body.reference_device_ids, body.primary_reference_id,
                     body.reference_time_offsets, [d.device_id for d in devices])
     return session
@@ -334,11 +339,12 @@ def update_session(db: Session, ctx: OrgContext, session: CollocationSession, bo
         session.end_at = None
         recompute = True
     elif "end_at" in fields and body.end_at is not None:
-        end_at = as_utc(body.end_at)
-        if session.start_at is not None and end_at <= as_utc(session.start_at):
-            raise HTTPException(status_code=400, detail="The end must be after the start.")
-        session.end_at = end_at
+        session.end_at = as_utc(body.end_at)
         recompute = True
+    # Check the start and end together, whichever of them changed.
+    if fields & {"start_at", "end_at"} and session.start_at is not None and session.end_at is not None \
+            and as_utc(session.end_at) <= as_utc(session.start_at):
+        raise HTTPException(status_code=400, detail="The end must be after the start.")
     if "same_location" in fields and body.same_location is not None:
         session.same_location = body.same_location
         recompute = True
@@ -376,6 +382,13 @@ def update_session(db: Session, ctx: OrgContext, session: CollocationSession, bo
         recompute = True
     if body.add_device_ids:
         devices = _resolve_members(db, ctx, body.add_device_ids, False, None)
+        # The limit is on the session as it will be, after this change's removals.
+        db.flush()
+        current = {r.device_id for r in db.query(CollocationSessionDevice.device_id).filter(
+            CollocationSessionDevice.session_id == session.id, CollocationSessionDevice.left_at.is_(None))}
+        if len(current | {d.device_id for d in devices}) > settings.COLLOCATION_MAX_DEVICES:
+            raise HTTPException(status_code=400,
+                                detail=f"A session can have at most {settings.COLLOCATION_MAX_DEVICES} devices.")
         joined = now if session.status == "running" else (session.start_at or now)
         _add_members(db, ctx, session, devices, joined, body.skip_busy)
         recompute = True
@@ -402,20 +415,24 @@ def start_session(db: Session, ctx: OrgContext, session: CollocationSession, ski
     now = as_utc(now or _now())
     if session.status != "draft":
         raise HTTPException(status_code=409, detail="Only a draft session can be started.")
-    if session.start_at is None:
-        session.start_at = now
-    if as_utc(session.start_at) < now - timedelta(days=BACKFILL_DAYS):
+    start = as_utc(session.start_at) if session.start_at is not None else now
+    if start < now - timedelta(days=BACKFILL_DAYS):
         raise HTTPException(status_code=400, detail=f"A session can start at most {BACKFILL_DAYS} days ago.")
+    if session.end_at is not None and as_utc(session.end_at) <= start:
+        raise HTTPException(status_code=400, detail="The session's end is before its start; change the end first.")
     rows = db.query(CollocationSessionDevice).filter(
         CollocationSessionDevice.session_id == session.id, CollocationSessionDevice.left_at.is_(None)).all()
     if not rows:
         raise HTTPException(status_code=400, detail="Add at least one device before starting.")
     busy = _busy(db, [r.device_id for r in rows], ctx, exclude_session=session.id)
-    if busy and not skip_busy:
+    if busy and (not skip_busy or all(r.device_id in busy for r in rows)):
+        message = ("Every device is already running in another collocation session." if skip_busy
+                   else "Some devices are already running in another collocation session.")
         raise HTTPException(status_code=409, detail={
-            "message": "Some devices are already running in another collocation session.",
+            "message": message,
             "busy": [{"device_id": d, **info} for d, info in busy.items()],
         })
+    session.start_at = start
     session.status = "running"
     for row in rows:
         if row.device_id in busy:
@@ -770,18 +787,23 @@ def report(db: Session, ctx: OrgContext, session: CollocationSession) -> Dict[st
     return {"report": detail}
 
 
-def export_csv(db: Session, session: CollocationSession) -> Iterable[str]:
+def export_csv(db: Session, ctx: OrgContext, session: CollocationSession) -> Iterable[str]:
+    """The session's saved hours as CSV. A reference's readings are left out
+    once the organisation can no longer use it, as in the series."""
     names = {m.device_id: m.device_name for m in db.query(CollocationSessionDevice).filter(
         CollocationSessionDevice.session_id == session.id)}
-    names.update({r.device_id: r.device_name for r in db.query(CollocationSessionReference).filter(
-        CollocationSessionReference.session_id == session.id)})
+    references = db.query(CollocationSessionReference).filter(CollocationSessionReference.session_id == session.id).all()
+    names.update({r.device_id: r.device_name for r in references})
+    allowed = list(access_for(db, ctx, [r.device_id for r in references]))
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow(["hour_start_utc", "device_id", "device_name", "role", "pm2_5_sensor1", "pm2_5_sensor2",
                      "pm2_5", "valid", "flags"])
     yield buffer.getvalue()
-    q = db.query(CollocationHourly).filter(CollocationHourly.session_id == session.id).order_by(
-        CollocationHourly.hour_start, CollocationHourly.role, CollocationHourly.device_id)
+    q = db.query(CollocationHourly).filter(
+        CollocationHourly.session_id == session.id,
+        or_(CollocationHourly.role != "reference", CollocationHourly.device_id.in_(allowed or [""])),
+    ).order_by(CollocationHourly.hour_start, CollocationHourly.role, CollocationHourly.device_id)
     for row in q.yield_per(2000):
         buffer.seek(0)
         buffer.truncate(0)
