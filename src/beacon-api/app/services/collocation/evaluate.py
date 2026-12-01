@@ -37,8 +37,18 @@ def _share(fraction: Any) -> str:
     return "?" if fraction is None else f"{float(fraction) * 100:.0f}%"
 
 
-def _pct(value: Any) -> str:
-    return "?" if value is None else f"{_num(value, 1)}%"
+def _beside(value: Any, limit: Any, places: int = 1) -> str:
+    """A value with enough decimals that it doesn't read as the limit it misses: 30.05 beside 30, not 30."""
+    if value is None or limit is None or float(value) == float(limit):
+        return _num(value, places)
+    for p in range(places, 4):
+        if _num(value, p) != _num(limit, p):
+            return _num(value, p)
+    return _num(value, 4)
+
+
+def _pct(value: Any, limit: Any = None) -> str:
+    return "?" if value is None else f"{_beside(value, limit)}%"
 
 
 def _reason(code: str, group: str, status: str, label: str, title: str, short: str, message: str,
@@ -97,7 +107,7 @@ def _completeness(comp: Dict[str, Any], limit: float, margin: float) -> Dict[str
     label = "Data completeness"
     pct, valid, elapsed = comp.get("pct"), comp.get("valid_hours"), comp.get("elapsed_hours")
     status = _status_min(pct, limit, margin)
-    said = f"It sent usable readings in {valid} of {elapsed} hours ({_pct(pct)})"
+    said = f"It sent usable readings in {valid} of {elapsed} hours ({_pct(pct, limit)})"
     if status == C.FAIL:
         message = (f"{said}; at least {limit:g}% is needed to judge it fairly. Missing hours usually mean power or "
                    "network outages; hours with faulty readings, or on days the diagnosis found a sensor fault, "
@@ -107,7 +117,7 @@ def _completeness(comp: Dict[str, Any], limit: float, margin: float) -> Dict[str
     else:
         message = f"{said}; the target is at least {limit:g}%."
     return _reason("completeness", "completeness", status, label, _title(status, label, "Too little data"),
-                   f"{_pct(pct)} of hours, needs {limit:g}%", message, "pct", pct, limit)
+                   f"{_pct(pct, limit)} of hours, needs {limit:g}%", message, "pct", pct, limit)
 
 
 def _intra(intra: Dict[str, Any], lim: Dict[str, Any], margin: float) -> List[Dict[str, Any]]:
@@ -248,12 +258,12 @@ def _reference(ref: Dict[str, Any], lim: Dict[str, Any], margin: float, averagin
     if status == C.NA:
         message = "The error against the reference couldn't be worked out."
     else:
-        message = (f"Its {avg} averages are {_num(rmse, 1)} µg/m³ from the reference (RMSE), {_pct(nrmse)} of the "
+        message = (f"Its {avg} averages are {_beside(rmse, rmse_max)} µg/m³ from the reference (RMSE), {_pct(nrmse, nrmse_max)} of the "
                    f"reference level (NRMSE). It passes if RMSE is at most {rmse_max:g} µg/m³ or NRMSE at most "
                    f"{nrmse_max:g}%.")
     use_nrmse = status in (C.PASS, C.WARN) and s_nrmse == status and s_rmse != status
     out.append(_reason("reference_error", "reference", status, label, _title(status, label, "Too far from the reference"),
-                       f"RMSE {_num(rmse, 1)} µg/m³ / NRMSE {_pct(nrmse)}, at most {rmse_max:g} or {nrmse_max:g}%",
+                       f"RMSE {_beside(rmse, rmse_max)} µg/m³ / NRMSE {_pct(nrmse, nrmse_max)}, at most {rmse_max:g} or {nrmse_max:g}%",
                        message, "nrmse_pct" if use_nrmse else "rmse", nrmse if use_nrmse else rmse,
                        nrmse_max if use_nrmse else rmse_max))
     return out
@@ -387,13 +397,13 @@ def _precision(precision: Optional[Dict[str, Any]], targets: Dict[str, Any], mar
     s_sd, s_cv = _status_max(sd, sd_max, margin), _status_max(cv, cv_max, margin)
     status = _either_status(s_sd, s_cv)
     when = "day" if averaging == "24h" else "hour"
-    message = (f"In the same {when} the devices' readings spread by {_num(sd, 1)} µg/m³ (SD), {_pct(cv)} of the "
+    message = (f"In the same {when} the devices' readings spread by {_beside(sd, sd_max)} µg/m³ (SD), {_pct(cv, cv_max)} of the "
                f"group's level (CV). It passes if SD is at most {sd_max:g} µg/m³ or CV at most {cv_max:g}%.")
     if status == C.FAIL:
         message += " Devices side by side should read alike, so some of them read differently from the rest."
     use_cv = status in (C.PASS, C.WARN) and s_cv == status and s_sd != status
     return _reason("precision", "precision", status, label, _title(status, label, "Devices read too differently"),
-                   f"SD {_num(sd, 1)} µg/m³ / CV {_pct(cv)}, at most {sd_max:g} or {cv_max:g}%", message,
+                   f"SD {_beside(sd, sd_max)} µg/m³ / CV {_pct(cv, cv_max)}, at most {sd_max:g} or {cv_max:g}%", message,
                    "cv_pct" if use_cv else "sd", cv if use_cv else sd, cv_max if use_cv else sd_max)
 
 

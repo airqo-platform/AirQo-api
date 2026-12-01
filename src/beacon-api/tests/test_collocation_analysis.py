@@ -485,6 +485,16 @@ class TestReasonsReadPlainly(unittest.TestCase):
         self.assertEqual(near["status"], C.WARN)
         self.assertEqual(near["title"], "Data completeness close to the limit")
 
+    def test_values_near_a_limit_keep_their_decimals(self):
+        result = E.evaluate_session([C.FAIL] * 5, {"sd": 10.2399, "cv_pct": 30.0455, "n_points": 135},
+                                    {"same_location": True}, merge_targets({"averaging": "1h"}))
+        precision = {r["code"]: r for r in result["reasons"]}["precision"]
+        self.assertEqual(precision["status"], C.FAIL)
+        self.assertIn("CV 30.05%", precision["short"])
+        self.assertIn("SD 10.2 µg/m³", precision["short"])
+        comp = self.reasons(completeness={"elapsed_hours": 1000, "valid_hours": 749, "pct": 74.98})["completeness"]
+        self.assertEqual(comp["short"], "74.98% of hours, needs 75%")
+
     def test_session_says_how_many_devices_failed(self):
         prec = {"sd": 2.0, "cv_pct": 26.6, "n_points": 30}
         failed = E.evaluate_session([C.FAIL] * 5, prec, {"same_location": True}, TARGETS)
