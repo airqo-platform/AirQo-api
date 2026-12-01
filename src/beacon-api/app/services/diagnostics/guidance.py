@@ -45,7 +45,7 @@ _ACTIONS = {
 
 # Any component type, by check.
 _CHECK_ACTIONS = {
-    "DEGRADING_TREND": "Getting worse over the last days but still within limits: plan a check of the {part} before it reaches its limit.",
+    "DEGRADING_TREND": "Getting worse over the last few days: plan a check of the {part} on the next visit.",
     "DATA_GAPS": "Check power and the network at the site; the device was offline for part of the day.",
     "LOW_CHARGE_OUTAGE": "Check the charging so the battery lasts the night.",
     "METRIC_MISSING": "Check the {part}'s connection; the device is reporting without this reading.",

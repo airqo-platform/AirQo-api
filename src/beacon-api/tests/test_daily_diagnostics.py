@@ -387,7 +387,9 @@ class TestDailyTrends(DailyDiagnosticsDBTestCase):
         trending = self.client.get("/api/v1/diagnostics/fleet/issues?check_type=degrading_trend").json()
         self.assertIn(TREND_ISSUE, [i["issue_code"] for i in trending])
         trend = next(i for i in trending if i["issue_code"] == TREND_ISSUE)
-        self.assertTrue(trend["action"].startswith("Getting worse over the last days but still within limits"))
+        self.assertTrue(trend["action"].startswith("Getting worse over the last few days"))
+        # A trend can continue past the limit, so the step makes no claim about where the value stands
+        self.assertNotIn("limit", trend["action"])
         self.assertEqual(trend["impact"], "gaps")
 
 

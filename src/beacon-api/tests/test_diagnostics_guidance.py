@@ -35,7 +35,10 @@ class TestIssueAction(unittest.TestCase):
 
     def test_check_wide_action_names_the_part(self):
         self.assertIn("the cooling unit's connection", issue_action("METRIC_STUCK", "cooling_unit"))
-        self.assertIn("plan a check of the sensor", issue_action("DEGRADING_TREND", "sensor"))
+        self.assertEqual(
+            issue_action("DEGRADING_TREND", "sensor"),
+            "Getting worse over the last few days: plan a check of the sensor on the next visit.",
+        )
 
     def test_general_action_never_fails(self):
         self.assertEqual(
