@@ -72,10 +72,6 @@ describe("LocationHistoryModel", () => {
     });
   });
 
-  describe.skip("list method", () => {
-    // Skipped: list() calls countDocuments() then aggregate().match().sort()...
-    // Complex builder chain + countDocuments require DB-free setup beyond simple stubs.
-  });
 
   describe("modify method", () => {
     it("should modify a Location History and return a success response", async () => {

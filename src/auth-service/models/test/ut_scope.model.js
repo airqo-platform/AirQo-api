@@ -43,10 +43,6 @@ describe("ScopeSchema static methods", () => {
     });
   });
 
-  describe.skip("list method", () => {
-    // Skipped: list() calls this.countDocuments() then this.aggregate().match().sort()...
-    // Aggregate builder chain + countDocuments require DB-free setup beyond simple .resolves().
-  });
 
   describe("modify method", () => {
     it("should modify an existing scope", async () => {

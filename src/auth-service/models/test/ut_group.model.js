@@ -122,10 +122,6 @@ describe("GroupSchema statics", () => {
     });
   });
 
-  describe.skip("list method", () => {
-    // Skipped: list() calls countDocuments() then aggregate().match().lookup()...
-    // Complex builder chain + countDocuments require DB-free setup beyond simple stubs.
-  });
 
   describe("modify method", () => {
     it("should modify the group and return the updated group", async () => {
