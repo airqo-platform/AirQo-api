@@ -251,6 +251,18 @@ class TestLifecycle(ApiCase):
         cleared = self.call("PATCH", f"/sessions/{self.sid}", json={"reference_device_ids": []}).json()["session"]
         self.assertEqual(cleared["references"], [])
 
+    def test_new_screening_limits_rescreen_saved_hours(self):
+        hour = datetime.now(UTC).replace(minute=0, second=0, microsecond=0) - timedelta(hours=1)
+        self.db.add(CollocationHourly(session_id=uuid.UUID(self.sid), device_id="d1", hour_start=hour, role="member",
+                                      s1=50.0, s2=52.0, value=51.0, flags=0, valid=True))
+        self.db.commit()
+        resp = self.call("PATCH", f"/sessions/{self.sid}", json={"options": {"value_max": 40}})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.db.expire_all()
+        row = self.db.query(CollocationHourly).filter_by(session_id=uuid.UUID(self.sid), device_id="d1").one()
+        self.assertFalse(row.valid)
+        self.assertIsNone(row.value)
+
     def test_complete_frees_devices_and_freezes(self):
         resp = self.call("POST", f"/sessions/{self.sid}/complete")
         self.assertEqual(resp.status_code, 202)

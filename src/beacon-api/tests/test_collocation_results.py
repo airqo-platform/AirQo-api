@@ -20,7 +20,9 @@ from app.services.collocation import constants as C
 from app.services.collocation import diagnosis_link as DL
 from app.services.collocation import findings as F
 from app.services.collocation.results import compute_session_results
-from app.services.collocation.snapshot import device_layout, snapshot_range, snapshot_session
+from app.core.config import settings
+from app.services.collocation.snapshot import device_layout, rescreen_session, snapshot_range, snapshot_session
+from app.services.collocation.targets import merge_options
 from tests.collocation_fixtures import add_device, add_session, add_site, make_db
 
 UTC = timezone.utc
@@ -122,6 +124,91 @@ class TestSnapshotAndResults(ResultsCase):
         ok = self.db.query(CollocationHourly).filter_by(device_id="bam", hour_start=START + timedelta(hours=7)).one()
         self.assertTrue(ok.valid)
         self.assertEqual(session.snapshot_through, START + timedelta(days=DAYS))
+
+    def reference_hours(self, session):
+        return sorted(r.hour_start.replace(tzinfo=UTC) for r in self.db.query(CollocationHourly).filter_by(
+            session_id=session.id, device_id="bam"))
+
+    def test_a_reference_added_later_is_copied_for_the_whole_window(self):
+        self.seed_readings()
+        session = self.make_session()
+        reference = self.db.query(CollocationSessionReference).filter_by(session_id=session.id).one()
+        self.db.delete(reference)
+        self.db.commit()
+        snapshot_session(self.db, session, now=NOW)
+        self.db.commit()
+        self.assertEqual(self.reference_hours(session), [])
+
+        self.db.add(CollocationSessionReference(session_id=session.id, device_id="bam", device_name="aq_bam",
+                                                is_primary=True, access="own", time_offset_hours=0))
+        self.db.commit()
+        snapshot_session(self.db, session, now=NOW)
+        self.db.commit()
+        hours = self.reference_hours(session)
+        self.assertEqual((len(hours), hours[0]), (DAYS * 24, START))
+        # Once copied, it is revisited like the others.
+        third = snapshot_session(self.db, session, now=NOW)
+        self.assertEqual(third["rows"], 5 * settings.COLLOCATION_SNAPSHOT_REVISIT_HOURS)
+
+    def test_reference_hours_follow_its_offset(self):
+        self.seed_readings()
+        self.hourly(2000, DAYS * 24, f3=30.0, f6=0)     # the last hour's reading, stamped when it ended
+        self.db.commit()
+        session = self.make_session(offset=-1)
+        snapshot_session(self.db, session, now=NOW)
+        self.db.commit()
+        end = START + timedelta(days=DAYS)
+        self.assertEqual(self.reference_hours(session)[-1], end)
+        self.assertEqual(self.db.query(CollocationHourly).filter_by(session_id=session.id, hour_start=end).count(), 1)
+        result = compute_session_results(self.db, session, now=NOW)
+        self.assertEqual(result["summary"]["reference"]["health"]["valid_hours"], DAYS * 24)
+
+        # An hour still in progress is never copied, even when shifted into the window.
+        open_ended = add_session(self.db, name="Open", status="running", start_at=START)
+        self.db.add(CollocationSessionReference(session_id=open_ended.id, device_id="bam", is_primary=True,
+                                                access="own", time_offset_hours=-1))
+        self.db.commit()
+        snapshot_session(self.db, open_ended, now=START + timedelta(days=2, minutes=30))
+        self.assertEqual(self.reference_hours(open_ended)[-1], START + timedelta(days=2) - timedelta(hours=1))
+
+    def test_new_screening_limits_apply_to_saved_hours(self):
+        self.seed_readings()
+        self.db.add(SyncRawDeviceData(id=uuid.uuid4(), channel_id="2000", entry_id=5,
+                                      created_at_ts=START + timedelta(hours=5, minutes=10), field6=2))
+        self.db.commit()
+        session = self.make_session()
+        snapshot_session(self.db, session, now=NOW)
+        self.db.commit()
+
+        def invalid(role):
+            return self.db.query(CollocationHourly).filter_by(session_id=session.id, role=role, valid=False).count()
+
+        self.assertEqual((invalid("member"), invalid("reference")), (0, 1))
+        self.db.query(SyncHourlyDeviceData).delete()            # source rows are long gone
+        self.db.commit()
+        session.options = merge_options({"value_max": 30.0, "reference_value_max": 30.0})
+        self.assertGreater(rescreen_session(self.db, session), 0)
+        self.db.commit()
+        both_high = self.db.query(CollocationHourly).filter(
+            CollocationHourly.session_id == session.id, CollocationHourly.s1 > 30, CollocationHourly.s2 > 30).first()
+        self.assertFalse(both_high.valid)
+        self.assertIsNone(both_high.value)
+        one_high = self.db.query(CollocationHourly).filter(
+            CollocationHourly.session_id == session.id, CollocationHourly.s1 > 30, CollocationHourly.s2 <= 30).first()
+        if one_high is not None:
+            self.assertAlmostEqual(one_high.value, one_high.s2)
+        high_ref = self.db.query(CollocationHourly).filter(
+            CollocationHourly.session_id == session.id, CollocationHourly.role == "reference",
+            CollocationHourly.value > 30).first()
+        self.assertTrue(high_ref.flags & C.REF_RANGE)
+        self.assertFalse(high_ref.valid)
+        fault = self.db.query(CollocationHourly).filter_by(device_id="bam", hour_start=START + timedelta(hours=5)).one()
+        self.assertTrue(fault.flags & C.REF_STATUS_FAULT)               # the decoded status is kept
+
+        session.options = merge_options({})
+        rescreen_session(self.db, session)
+        self.db.commit()
+        self.assertEqual((invalid("member"), invalid("reference")), (0, 1))
 
     def test_good_group_with_one_faulty_sensor(self):
         self.seed_readings(device={4: lambda h, x: (1.1 * x + 2, 2.4 * x + 15 + 8 * math.sin(h))})

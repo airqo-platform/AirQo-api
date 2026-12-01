@@ -45,7 +45,7 @@ from app.services.collocation.reference_service import (
     require_references,
 )
 from app.services.collocation.screening import flag_names
-from app.services.collocation.snapshot import device_layout
+from app.services.collocation.snapshot import SCREENING_OPTIONS, device_layout, rescreen_session
 from app.services.collocation.targets import TargetsError, merge_options, merge_targets
 from app.services.org_access import OrgContext, devices_not_owned, owned_device_select
 from app.utils.geo import haversine_distance
@@ -350,9 +350,13 @@ def update_session(db: Session, ctx: OrgContext, session: CollocationSession, bo
         session.timezone = _valid_timezone(body.timezone)
         recompute = True
     if "targets" in fields or "options" in fields:
+        before = merge_options(session.options or {})
         session.targets, session.options = _merge_settings(
             body.targets if "targets" in fields else None, body.options if "options" in fields else None,
             base_targets=session.targets or None, base_options=session.options or None)
+        if any(before[k] != session.options[k] for k in SCREENING_OPTIONS):
+            # Hours already saved were screened with the old limits.
+            rescreen_session(db, session)
         recompute = True
 
     if body.remove_device_ids:
