@@ -53,6 +53,12 @@ async def _run_nightly_sync():
     if settings.DAILY_DIAGNOSTICS_ENABLED:
         await scheduled_daily_diagnostics()
 
+    # Collocation sessions read the hours the sync just stored and the days
+    # the diagnosis just evaluated, so they go last. They don't depend on the
+    # diagnostics being enabled.
+    if settings.COLLOCATION_JOBS_ENABLED:
+        await scheduled_collocation_update()
+
 async def scheduled_daily_diagnostics():
     logger.info("Starting scheduled daily device diagnostics...")
     try:
@@ -63,6 +69,15 @@ async def scheduled_daily_diagnostics():
             logger.info(f"Removed {deleted} expired daily diagnostics.")
     except Exception as exc:
         logger.exception(f"Daily diagnostics failed: {exc}")
+
+async def scheduled_collocation_update():
+    logger.info("Starting scheduled collocation session update...")
+    try:
+        from app.services.collocation.jobs import run_nightly
+        summary = await asyncio.to_thread(run_nightly)
+        logger.info(f"Scheduled collocation update completed: {summary}")
+    except Exception as exc:
+        logger.exception(f"Collocation update failed: {exc}")
 
 async def scheduled_external_feed_poll():
     """Latest reading for every external device, straight from the manufacturer via the registry feed."""

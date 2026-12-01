@@ -13,22 +13,12 @@ from app.crud.crud_sync_device_data import (
 from app.utils.networks import source_key_for_platform_device
 from app.db.session import SessionLocal
 from app.models.sync import SyncGrid, SyncGridSite, SyncDevice, SyncSite
+from app.utils.geo import haversine_distance  # noqa: F401  (re-exported for existing callers)
 
 logger = logging.getLogger(__name__)
 
 
 # --- Helpers ---
-
-def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    """Great circle distance between two points in km."""
-    R = 6371
-    d_lat = math.radians(lat2 - lat1)
-    d_lon = math.radians(lon2 - lon1)
-    a = (math.sin(d_lat / 2) ** 2 +
-         math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) *
-         math.sin(d_lon / 2) ** 2)
-    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-    return R * c
 
 
 def sanitize_metric(value: Optional[float], ndigits: int = 4) -> float:
