@@ -3,7 +3,7 @@ import contextlib
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.core.config import settings
 from app.models.collocation import (
@@ -109,6 +109,123 @@ class TestNightly(unittest.TestCase):
 
         with patch("app.db.locks.advisory_lock", held):
             self.assertTrue(self.nightly()["skipped_locked"])
+
+    def test_a_failure_after_the_update_counts_once_and_the_rest_go_on(self):
+        a = self.session("A", "d1")
+        self.session("B", "d2")
+        gone = self.session("Gone", "d3", status="cancelled", is_deleted=True, deleted_at=NOW - timedelta(days=40))
+        self.db.add(CollocationHourly(session_id=gone, device_id="d3", hour_start=START, value=1.0))
+        self.db.commit()
+        real_update, real_newest = jobs.update_session, jobs.latest_snapshot_hour
+
+        def update(session_id, **kw):
+            return {"error": "boom"} if session_id == a else real_update(session_id, **kw)
+
+        def newest(db, session_id):
+            if session_id == a:
+                raise RuntimeError("lag lookup failed")
+            return real_newest(db, session_id)
+
+        with patch.object(jobs, "update_session", update), patch.object(jobs, "latest_snapshot_hour", newest):
+            summary = self.nightly()
+        self.assertEqual((summary["failed"], summary["updated"], summary["purged_rows"]), (1, 1, 1))
+
+    def test_a_skipped_session_is_not_counted_as_updated(self):
+        self.session("A", "d1")
+        with patch.object(jobs, "update_session", return_value={"skipped": True}):
+            summary = self.nightly()
+        self.assertEqual((summary["updated"], summary["skipped"], summary["failed"]), (0, 1, 0))
+
+    def test_recording_a_failure_never_raises(self):
+        db = MagicMock()
+        db.commit.side_effect = RuntimeError("database gone")
+        jobs._record_failure(db, uuid.uuid4(), RuntimeError("bad data"))
+        self.assertEqual(db.rollback.call_count, 2)
+
+    def test_final_result_is_redone_while_data_catches_up(self):
+        end = START + timedelta(days=5)
+        sid = self.session("Late", "d1", status="completed", end_at=end, ended_at=end)
+        last_day = self.db.query(SyncHourlyDeviceData).filter(
+            SyncHourlyDeviceData.channel_id == "1", SyncHourlyDeviceData.hour_start >= START + timedelta(days=4))
+        saved = [(r.hour_start, r.field1_avg, r.field3_avg) for r in last_day]
+        last_day.delete(synchronize_session=False)
+        self.db.commit()
+
+        def window_end():
+            self.db.expire_all()
+            result = self.db.get(CollocationSessionResult, sid)
+            self.assertTrue(result.is_final)
+            return result.window_end.replace(tzinfo=UTC)
+
+        self.assertEqual(self.nightly()["updated"], 1)
+        self.assertEqual(window_end(), START + timedelta(days=4))
+        self.assertEqual(self.nightly()["updated"], 1)            # its last day is still missing: tried again
+
+        for hour, f1, f3 in saved:                                # the last day syncs
+            self.db.add(SyncHourlyDeviceData(id=uuid.uuid4(), channel_id="1", hour_start=hour, field1_avg=f1,
+                                             field3_avg=f3, record_count=30, complete=True))
+        self.db.commit()
+        self.assertEqual(self.nightly()["updated"], 1)
+        self.assertEqual(window_end(), end)
+        self.assertEqual(self.nightly()["updated"], 0)            # complete: left alone
+
+        # A gap that never fills is retried only until the grace period ends.
+        self.db.query(SyncHourlyDeviceData).filter(
+            SyncHourlyDeviceData.channel_id == "2", SyncHourlyDeviceData.hour_start >= START + timedelta(days=4),
+        ).delete(synchronize_session=False)
+        self.session("Gap", "d2", status="completed", end_at=end, ended_at=end)
+        self.assertEqual(self.nightly()["updated"], 1)
+        self.assertEqual(self.nightly()["updated"], 1)
+        later = end + jobs.FINAL_DATA_GRACE + timedelta(hours=1)
+        self.assertEqual(jobs.run_nightly(now=later, db_factory=self.Session, bind=self.engine)["updated"], 0)
+
+    def test_a_refresh_never_replaces_the_final_result(self):
+        sid = self.session("Done", "d1", status="completed", end_at=START + timedelta(days=3),
+                           ended_at=START + timedelta(days=3))
+        self.assertNotIn("error", jobs.update_session(sid, final=True, now=NOW, db_factory=self.Session))
+        self.db.expire_all()
+        computed = self.db.get(CollocationSessionResult, sid).computed_at
+        late = jobs.update_session(sid, final=False, now=NOW, db_factory=self.Session)
+        self.assertTrue(late["skipped"])
+        self.db.expire_all()
+        stored = self.db.get(CollocationSessionResult, sid)
+        self.assertTrue(stored.is_final)
+        self.assertEqual(stored.computed_at, computed)
+        self.assertEqual(self.db.get(CollocationSession, sid).compute_state, "idle")
+
+    def test_each_update_holds_its_sessions_lock(self):
+        sid = self.session("A", "d1")
+        taken = []
+
+        @contextlib.contextmanager
+        def lock(bind, key, wait=False):
+            taken.append((key, wait))
+            yield True
+
+        with patch("app.db.locks.advisory_lock", lock):
+            jobs.update_session(sid, now=NOW, db_factory=self.Session)
+        self.assertEqual(taken, [(jobs.session_lock_key(sid), True)])
+        self.assertEqual(jobs.session_lock_key(str(sid)), jobs.session_lock_key(sid))
+        self.assertLess(abs(jobs.session_lock_key(sid)), 2 ** 63)
+
+    def test_only_the_primary_reference_decides_access(self):
+        from tests.collocation_fixtures import add_org
+        from app.models.collocation import CollocationSessionReference
+        add_device(self.db, "bam-pub", category="bam")
+        add_device(self.db, "bam-gone", category="bam")
+        add_org(self.db, "g-pub", "public", {"c-pub": (True, ["bam-pub"]), "c-hidden": (False, ["bam-gone"])})
+        sid = self.session("Refs", "d1")
+        self.db.add_all([
+            CollocationSessionReference(session_id=sid, device_id="bam-pub", is_primary=True),
+            CollocationSessionReference(session_id=sid, device_id="bam-gone", is_primary=False),
+        ])
+        self.db.commit()
+        session = self.db.get(CollocationSession, sid)
+        self.assertTrue(jobs._primary_reference_allowed(self.db, session))   # a secondary going private doesn't matter
+        self.db.query(CollocationSessionReference).filter_by(session_id=sid).update({"is_primary": False})
+        self.db.query(CollocationSessionReference).filter_by(session_id=sid, device_id="bam-gone").update({"is_primary": True})
+        self.db.commit()
+        self.assertFalse(jobs._primary_reference_allowed(self.db, session))
 
 
 class TestScheduler(unittest.TestCase):

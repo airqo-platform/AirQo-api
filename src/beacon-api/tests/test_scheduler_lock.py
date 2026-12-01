@@ -44,6 +44,16 @@ class AdvisoryLockTests(unittest.TestCase):
         self.assertEqual(_executed_sql(conn), ["SELECT pg_try_advisory_lock(:key)"])
         conn.close.assert_called_once()
 
+    def test_waiting_lock_blocks_until_free_then_releases(self):
+        bind, conn = _postgres_bind(acquired=False)      # the try-result is ignored when waiting
+        with advisory_lock(bind, 42, wait=True) as acquired:
+            self.assertTrue(acquired)
+        self.assertEqual(
+            _executed_sql(conn),
+            ["SELECT pg_advisory_lock(:key)", "SELECT pg_advisory_unlock(:key)"],
+        )
+        conn.close.assert_called_once()
+
     def test_lock_is_released_when_the_block_raises(self):
         bind, conn = _postgres_bind(acquired=True)
         with self.assertRaises(RuntimeError):
