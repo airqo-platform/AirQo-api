@@ -1,5 +1,7 @@
+import json
 from unittest.mock import MagicMock, patch
 import pytest
+import requests
 from airqo_etl_utils.data_api import DataApi
 from airqo_etl_utils.constants import (
     DeviceCategory,
@@ -297,3 +299,68 @@ class TestDataApi:
             mock_request.assert_called_once_with(
                 "users/networks", {"net_status": "inactive"}
             )
+
+
+_REQUEST_INTEGRATION = {
+    "airqo": {
+        "url": "https://api.example.com/v2/",
+        "auth": {"Authorization": "JWT jwt_key"},
+        "secret": {"token": "api_token"},
+        "endpoints": {},
+    },
+}
+
+
+class TestRequest:
+    """DataApi._request against a mocked HttpClient."""
+
+    def _api(self):
+        with patch("airqo_etl_utils.data_api.configuration") as mock_config:
+            mock_config.API_CACHE_ENABLED = False
+            return DataApi()
+
+    @patch("airqo_etl_utils.data_api.configuration")
+    def test_get_sends_airqo_auth_header_and_token(self, mock_config):
+        mock_config.INTEGRATION_DETAILS = _REQUEST_INTEGRATION
+        api = self._api()
+        with patch.object(
+            api.client, "get_json", return_value={"networks": []}
+        ) as mock_get:
+            result = api._request("users/networks", {"net_status": "inactive"})
+
+        assert result == {"networks": []}
+        args, kwargs = mock_get.call_args
+        assert args[0] == "https://api.example.com/v2/users/networks"
+        assert kwargs["params"] == {"net_status": "inactive", "token": "api_token"}
+        assert kwargs["headers"] == {"Authorization": "JWT jwt_key"}
+
+    @patch("airqo_etl_utils.data_api.configuration")
+    def test_post_sends_events_body_with_missing_values_as_null(self, mock_config):
+        mock_config.INTEGRATION_DETAILS = _REQUEST_INTEGRATION
+        api = self._api()
+        with patch.object(api.client, "post", return_value={"success": True}) as mock_post:
+            api._request(
+                endpoint="devices/events",
+                method="post",
+                body=[{"device_id": "aq_g5_01", "pm2_5": {"value": float("nan")}}],
+            )
+
+        args, kwargs = mock_post.call_args
+        assert args[0] == "https://api.example.com/v2/devices/events"
+        assert json.loads(kwargs["data"]) == [
+            {"device_id": "aq_g5_01", "pm2_5": {"value": None}}
+        ]
+        assert kwargs["params"] == {"token": "api_token"}
+        assert kwargs["headers"] == {
+            "Authorization": "JWT jwt_key",
+            "Content-Type": "application/json",
+        }
+
+    @patch("airqo_etl_utils.data_api.configuration")
+    def test_failed_request_returns_none(self, mock_config):
+        mock_config.INTEGRATION_DETAILS = _REQUEST_INTEGRATION
+        api = self._api()
+        with patch.object(
+            api.client, "get_json", side_effect=requests.ConnectionError()
+        ):
+            assert api._request("users/networks", {"net_status": "inactive"}) is None

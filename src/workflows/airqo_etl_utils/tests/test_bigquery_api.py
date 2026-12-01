@@ -66,6 +66,8 @@ def mock_bigquery_client(monkeypatch):
     import airqo_etl_utils.bigquery_api as bq_mod
 
     monkeypatch.setattr(bq_mod, "get_configured_storage", lambda: FakeStorageAdapter())
+    # BigQueryApi() builds its client in __init__.
+    monkeypatch.setattr(bq_mod.bigquery, "Client", lambda *args, **kwargs: fake_client)
 
     return fake_client
 

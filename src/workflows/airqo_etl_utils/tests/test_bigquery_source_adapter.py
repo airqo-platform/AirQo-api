@@ -55,11 +55,17 @@ class TestAdapterRegistry:
             def fetch(self, device, dates=None, resolution=None):
                 return Result(data={"records": [], "meta": {}})
 
+        from airqo_etl_utils.sources.registry import _ADAPTER_REGISTRY
+
         register_adapter("custom_test", CustomAdapter)
-        adapter = get_adapter("custom_test")
-        assert isinstance(adapter, CustomAdapter)
-        result = adapter.fetch({})
-        assert result.data == {"records": [], "meta": {}}
+        try:
+            adapter = get_adapter("custom_test")
+            assert isinstance(adapter, CustomAdapter)
+            result = adapter.fetch({})
+            assert result.data == {"records": [], "meta": {}}
+        finally:
+            # The registry is shared by every test in the session.
+            _ADAPTER_REGISTRY.pop("custom_test", None)
 
 
 # ---------------------------------------------------------------------------
