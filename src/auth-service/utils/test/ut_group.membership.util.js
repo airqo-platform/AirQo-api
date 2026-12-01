@@ -10,6 +10,9 @@ const httpStatus = require("http-status");
 
 const TENANT = "airqo";
 const UNKNOWN_ID = "64b7f0f0f0f0f0f0f0f0f0f0";
+// Generated per run so no credential-like literal lives in the repo. The
+// prefix covers the User model's complexity rules (upper, lower, digit, symbol).
+const testUserPassword = () => `Aa1!${require("crypto").randomBytes(9).toString("base64url")}`;
 
 describe("group util: creation and membership (in-memory MongoDB)", function () {
   this.timeout(30000);
@@ -63,7 +66,7 @@ describe("group util: creation and membership (in-memory MongoDB)", function () 
       firstName: name,
       lastName: "Tester",
       userName: `${name}.${runId}.${Date.now()}`,
-      password: "Passw0rd!x",
+      password: testUserPassword(),
       verified: true,
     });
 
