@@ -2,8 +2,9 @@ import json
 from typing import Optional, List, Dict, Any
 from uuid import UUID
 from datetime import date, datetime
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 from app.schemas.device_schema import DeviceProfileUpdateSchema, DeviceProfileUpdate
+from app.services.diagnostics.guidance import issue_action, issue_impact
 
 
 class DiagnosticHypothesisRuleBase(BaseModel):
@@ -234,6 +235,16 @@ class DailyIssueResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+    @computed_field(description="The maintenance step that usually clears this issue")
+    @property
+    def action(self) -> str:
+        return issue_action(self.check_type, self.subsystem, self.component_name)
+
+    @computed_field(description="What the issue can mean for the data: accuracy, gaps or other")
+    @property
+    def impact(self) -> str:
+        return issue_impact(self.check_type, self.subsystem)
+
 
 class FleetIssueResponse(DailyIssueResponse):
     device_id: str
@@ -357,6 +368,13 @@ class FleetDailySummaryResponse(BaseModel):
     max_severity_counts: Dict[str, int] = {}
     new_issue_count: int
     resolved_issue_count: int
+    devices_running_well: int = Field(default=0, description="Devices that reported and passed every check: no issues and not NO_DATA")
+    devices_with_new_issues: int = Field(default=0, description="Devices with at least one issue first found on this day")
+    devices_recovered: int = Field(default=0, description="Devices with no issues this day that had some on their previous diagnosed day")
+    devices_by_impact: Dict[str, int] = Field(
+        default_factory=dict,
+        description="Devices with at least one issue of each impact (accuracy, gaps, other); a device can count under several",
+    )
     top_issues: List[FleetTopIssue] = []
     worst_devices: List[FleetDeviceHealth] = []
 

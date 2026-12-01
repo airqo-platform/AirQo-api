@@ -6,6 +6,18 @@
 
 ## [Unreleased]
 
+### Feature: Next steps and data impact on diagnosed issues
+
+Fleet Health and Network Health in Beacon now read as a care plan: what to do next and what a finding means for the data, rather than a list of faults. The state and severity codes are unchanged.
+
+- **`action` and `impact` on every issue** in `GET /diagnostics/devices/{id}/daily/{date}` and `GET /diagnostics/fleet/issues` (`app/services/diagnostics/guidance.py`). `action` is the maintenance step that usually clears the finding. `impact` is `accuracy` (sensor findings, paired-reading checks), `gaps` (power, charging, connection, readings that never arrived) or `other`. Both are worked out from the check type and component type when the response is built, so stored issues get them too and no migration is needed.
+- **`GET /diagnostics/fleet/daily-summary`** gains:
+  - `devices_running_well`: diagnosed devices with no issues, leaving out those that weren't reporting;
+  - `devices_with_new_issues`;
+  - `devices_recovered`: devices with issues the day before and none now;
+  - `devices_by_impact`: devices per impact.
+- **Headlines and summaries use care-plan words**: Early signs, Needs a check, Needs a visit, Needs repair, Recovering, Not reporting. A headline names where to start, e.g. "Needs a visit (47/100): start with the battery (device_battery), 92% likely". Headlines are stored, so earlier days keep their old wording until they are re-run.
+
 ### Feature: Collocation sessions for any organisation
 
 An organisation collocates some or all of its devices for a period, says whether they share a location and which reference monitors (BAMs) sit beside them, and gets agreement, accuracy and a verdict per device judged against the US EPA PM2.5 sensor targets (editable per session, frozen when it ends). Sessions replace the in-lab batches.
