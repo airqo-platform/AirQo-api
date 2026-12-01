@@ -266,8 +266,9 @@ class TestStats(unittest.TestCase):
     def test_precision_by_hand(self):
         values = np.array([[10.0, 20.0], [12.0, 20.0], [14.0, 23.0]])
         p = ST.precision(values)
-        self.assertAlmostEqual(p["sd"], math.sqrt(14 / 5), places=4)
-        self.assertAlmostEqual(p["cv_pct"], 100 * math.sqrt(14 / 5) / 16.5, places=3)
+        # 6 readings around 2 time-point means leave 4 degrees of freedom.
+        self.assertAlmostEqual(p["sd"], math.sqrt(14 / 4), places=4)
+        self.assertAlmostEqual(p["cv_pct"], 100 * math.sqrt(14 / 4) / 16.5, places=3)
         self.assertEqual(p["n_points"], 2)
         sparse = values.copy()
         sparse[0, 0] = np.nan
@@ -388,6 +389,11 @@ class TestEvaluateDevice(unittest.TestCase):
         self.assertEqual(ref_statuses, {C.INFO})
         thin = self.verdict(good_metrics(reference=None), same_location=False)
         self.assertEqual(thin["verdict"], C.PASS)
+
+    def test_reference_without_a_fit_is_insufficient_when_it_decides(self):
+        flat = {"n": 30, "r2": None, "slope": None, "intercept": None, "rmse": 2.0, "nrmse_pct": 8.0}
+        self.assertEqual(self.verdict(good_metrics(reference=flat))["verdict"], C.INSUFFICIENT)
+        self.assertEqual(self.verdict(good_metrics(reference=flat), same_location=False)["verdict"], C.PASS)
 
     def test_missing_values_are_na(self):
         ref = {"n": 30, "r2": None, "slope": None, "intercept": None, "rmse": None, "nrmse_pct": None}

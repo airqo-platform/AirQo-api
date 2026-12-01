@@ -167,7 +167,8 @@ def precision(values: np.ndarray, min_devices: int = 3, coverage: float = 0.75) 
     sub = values[:, cols]
     means = np.nanmean(sub, axis=0)
     dev2 = np.nansum((sub - means[None, :]) ** 2)
-    dof = float(counts[cols].sum() - 1)
+    # One degree of freedom is spent on each time point's mean.
+    dof = float(counts[cols].sum() - len(cols))
     if dof <= 0:
         return None
     sd = math.sqrt(dev2 / dof)

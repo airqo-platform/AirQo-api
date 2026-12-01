@@ -42,7 +42,9 @@ def device_findings(name: str, metrics: Dict[str, Any], reasons: List[Dict[str, 
     ref = metrics.get("reference") or {}
     diag = metrics.get("diagnosis") or {}
     intra_failed = _group_failed(reasons, "intra_sensor")
-    intra_ok = ctx.get("layout") == "dual" and intra and not intra_failed
+    # The two sensors only "agree" when their comparison actually ran.
+    intra_checked = any(r["group"] == "intra_sensor" and r["status"] in (C.PASS, C.WARN) for r in reasons)
+    intra_ok = ctx.get("layout") == "dual" and intra_checked and not intra_failed
     single = ctx.get("layout") != "dual"
 
     if intra_failed:
@@ -159,14 +161,23 @@ def session_findings(device_results: List[Dict[str, Any]], session_ctx: Dict[str
     precision_ok = session_ctx.get("precision_status") in (C.PASS, C.WARN)
     if session_ctx.get("has_reference") and session_ctx.get("same_location") and precision_ok and len(members) >= 3:
         lim = targets["reference"]
-        slopes = [d["metrics"]["reference"].get("slope") for d in members]
-        intercepts = [d["metrics"]["reference"].get("intercept") for d in members]
-        high = sum(1 for s, b in zip(slopes, intercepts) if (s is not None and s > lim["slope_max"]) or (b is not None and b > lim["intercept_abs_max"]))
-        low = sum(1 for s, b in zip(slopes, intercepts) if (s is not None and s < lim["slope_min"]) or (b is not None and b < -lim["intercept_abs_max"]))
+        # A device fails the fit when its slope or intercept is out of range;
+        # which way it is off comes from its measured bias, since a steep slope
+        # and a negative intercept can point opposite ways.
+        high = low = 0
+        for d in members:
+            ref = d["metrics"]["reference"]
+            s, b, bias = ref.get("slope"), ref.get("intercept"), ref.get("bias")
+            off = (s is not None and not (lim["slope_min"] <= s <= lim["slope_max"])) or \
+                (b is not None and abs(b) > lim["intercept_abs_max"])
+            if off and bias is not None and bias > 0:
+                high += 1
+            elif off and bias is not None and bias < 0:
+                low += 1
         share = max(high, low) / len(members)
         if share >= 0.75:
             correction = session_ctx.get("group_correction") or {}
-            direction = "above" if high >= low else "below"
+            direction = "above" if high > low else "below"
             findings.append(_finish(build_diagnosis(
                 "COLLOCATION_GROUP_REFERENCE_BIAS:group", f"group (group) reads {direction} the reference",
                 "group", [d["device_name"] for d in members],

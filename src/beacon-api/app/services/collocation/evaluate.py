@@ -324,6 +324,9 @@ def evaluate_device(metrics: Dict[str, Any], ctx: Dict[str, Any], targets: Dict[
                 required_na = True
         else:
             group_reasons.extend(_reference(ref, targets["reference"], margin, averaging))
+            # A reference without variation gives no fit to judge the device on.
+            if decides and any(ref.get(k) is None for k in ("r2", "slope", "intercept")):
+                required_na = True
         if not decides:
             group_reasons = [_as_info(r) for r in group_reasons]
             group_reasons.append(_reason("reference_not_together", "reference", C.INFO, "Reference comparison",

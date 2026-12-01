@@ -29,12 +29,16 @@ POWER_HINTS = ("power", "battery", "charge", "solar")
 
 
 def load_diagnoses(db: Session, device_ids: Iterable[str], start: date, end: date) -> Dict[str, Dict[date, Dict[str, Any]]]:
-    """{device_id: {date: day}} for the engine's daily diagnoses in [start, end]."""
+    """{device_id: {date: day}} for the engine's daily diagnoses in [start, end].
+
+    Each day and its issues come from one query, so a diagnosis rewritten
+    while this runs is never mixed with the issues of another run."""
     ids = list(device_ids)
     if not ids:
         return {}
-    days = (
-        db.query(DeviceDailyDiagnostic)
+    rows = (
+        db.query(DeviceDailyDiagnostic, DeviceDailyIssue)
+        .outerjoin(DeviceDailyIssue, DeviceDailyIssue.daily_diagnostic_id == DeviceDailyDiagnostic.id)
         .filter(
             DeviceDailyDiagnostic.device_id.in_(ids),
             DeviceDailyDiagnostic.diagnosis_date >= start,
@@ -42,34 +46,26 @@ def load_diagnoses(db: Session, device_ids: Iterable[str], start: date, end: dat
         )
         .all()
     )
-    issues = (
-        db.query(DeviceDailyIssue)
-        .filter(
-            DeviceDailyIssue.device_id.in_(ids),
-            DeviceDailyIssue.diagnosis_date >= start,
-            DeviceDailyIssue.diagnosis_date <= end,
-        )
-        .all()
-    )
-    by_day: Dict[tuple, List[Dict[str, Any]]] = {}
-    for issue in issues:
-        by_day.setdefault((issue.device_id, issue.diagnosis_date), []).append({
-            "issue_code": issue.issue_code, "check_type": issue.check_type, "metric_key": issue.metric_key,
-            "component_name": issue.component_name, "severity": issue.severity, "title": issue.title,
-        })
     out: Dict[str, Dict[date, Dict[str, Any]]] = {}
-    for d in days:
-        top = (d.top_diagnoses or [None])[0] if isinstance(d.top_diagnoses, list) and d.top_diagnoses else None
-        out.setdefault(d.device_id, {})[d.diagnosis_date] = {
-            "date": d.diagnosis_date,
-            "score": d.overall_health_score,
-            "state": d.lifecycle_state,
-            "top_cause_code": d.top_cause_code,
-            "max_severity": d.max_severity,
-            "headline": d.headline,
-            "top_diagnosis": top,
-            "issues": by_day.get((d.device_id, d.diagnosis_date), []),
-        }
+    for d, issue in rows:
+        day = out.setdefault(d.device_id, {}).get(d.diagnosis_date)
+        if day is None:
+            top = (d.top_diagnoses or [None])[0] if isinstance(d.top_diagnoses, list) and d.top_diagnoses else None
+            day = out[d.device_id][d.diagnosis_date] = {
+                "date": d.diagnosis_date,
+                "score": d.overall_health_score,
+                "state": d.lifecycle_state,
+                "top_cause_code": d.top_cause_code,
+                "max_severity": d.max_severity,
+                "headline": d.headline,
+                "top_diagnosis": top,
+                "issues": [],
+            }
+        if issue is not None:
+            day["issues"].append({
+                "issue_code": issue.issue_code, "check_type": issue.check_type, "metric_key": issue.metric_key,
+                "component_name": issue.component_name, "severity": issue.severity, "title": issue.title,
+            })
     return out
 
 
@@ -81,9 +77,12 @@ def _is_pm_issue(issue: Dict[str, Any]) -> bool:
 
 
 def classify_day(day: Dict[str, Any]) -> str:
-    """sensor_fault, data_loss or ok for one diagnosed device-day."""
+    """sensor_fault, data_loss or ok for one diagnosed device-day.
+
+    Only a serious PM issue makes a sensor fault. A FAILED day without one
+    (a flat battery, say) is judged by its other issues like any other day."""
     issues = day.get("issues") or []
-    if day.get("state") == "FAILED" or any(_is_pm_issue(i) and i.get("severity") in SERIOUS for i in issues):
+    if any(_is_pm_issue(i) and i.get("severity") in SERIOUS for i in issues):
         return SENSOR_FAULT
     if any(i.get("check_type") in DATA_LOSS_CHECKS for i in issues):
         return DATA_LOSS
@@ -110,12 +109,15 @@ def summarize(days: Dict[date, Dict[str, Any]], excluded: bool) -> Dict[str, Any
     rows = []
     classes = Counter()
     causes = Counter()
+    loss_causes = Counter()
     worst_state, worst_score = None, None
     for day in sorted(days.values(), key=lambda d: d["date"]):
         cls = classify_day(day)
         classes[cls] += 1
         if day.get("top_cause_code"):
             causes[day["top_cause_code"]] += 1
+            if cls == DATA_LOSS:
+                loss_causes[day["top_cause_code"]] += 1
         score = day.get("score")
         if score is not None and (worst_score is None or score < worst_score):
             worst_score, worst_state = score, day.get("state")
@@ -141,15 +143,20 @@ def summarize(days: Dict[date, Dict[str, Any]], excluded: bool) -> Dict[str, Any
         "worst_state": worst_state,
         "worst_score": worst_score,
         "top_causes": [{"cause_code": c, "days": n} for c, n in causes.most_common(3)],
+        "data_loss_causes": [{"cause_code": c, "days": n} for c, n in loss_causes.most_common()],
         "latest_top_diagnosis": latest,
     }
 
 
 def data_loss_kind(summary: Optional[Dict[str, Any]]) -> str:
-    """"power" when the engine mostly blamed power for the device's bad days,
-    else "connectivity"."""
-    for cause in (summary or {}).get("top_causes") or []:
+    """"power" when the engine blamed power for most of the device's
+    data-loss days, else "connectivity"."""
+    power = other = 0
+    for cause in (summary or {}).get("data_loss_causes") or []:
         code = str(cause.get("cause_code") or "").lower()
+        days = int(cause.get("days") or 0)
         if any(h in code for h in POWER_HINTS):
-            return "power"
-    return "connectivity"
+            power += days
+        else:
+            other += days
+    return "power" if power > other else "connectivity"

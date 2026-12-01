@@ -62,8 +62,11 @@ def _in_range(row: np.ndarray, lo: float, hi: float) -> np.ndarray:
 def _suspect_sensor(s1: np.ndarray, s2: np.ndarray, truth: Optional[np.ndarray], against: str) -> Optional[Dict[str, Any]]:
     if truth is None:
         return None
-    e1 = ST.error_metrics(s1, truth)
-    e2 = ST.error_metrics(s2, truth)
+    # Both sensors are compared over the same hours, so neither is blamed for
+    # hours only it reported in.
+    shared = ~(np.isnan(s1) | np.isnan(s2) | np.isnan(truth))
+    e1 = ST.error_metrics(s1[shared], truth[shared])
+    e2 = ST.error_metrics(s2[shared], truth[shared])
     if not e1 or not e2 or e1["n"] < 10 or e2["n"] < 10:
         return None
     if abs(e1["mae"] - e2["mae"]) < 0.2 * max(e1["mae"], e2["mae"], 1e-9):
@@ -79,6 +82,16 @@ def _suspect_sensor(s1: np.ndarray, s2: np.ndarray, truth: Optional[np.ndarray],
 def _median(values: List[float]) -> Optional[float]:
     vals = [v for v in values if v is not None]
     return round(float(np.median(vals)), 4) if vals else None
+
+
+def primary_reference(db: Session, session_id) -> Optional[CollocationSessionReference]:
+    """The reference a session's results use: the primary, else the first added."""
+    return (
+        db.query(CollocationSessionReference)
+        .filter(CollocationSessionReference.session_id == session_id)
+        .order_by(CollocationSessionReference.is_primary.desc(), CollocationSessionReference.added_at)
+        .first()
+    )
 
 
 def compute_session_results(
@@ -108,12 +121,7 @@ def compute_session_results(
         layouts[m.device_id] = m.sensor_layout or "dual"
         names[m.device_id] = m.device_name or m.device_id
 
-    primary = (
-        db.query(CollocationSessionReference)
-        .filter(CollocationSessionReference.session_id == session.id)
-        .order_by(CollocationSessionReference.is_primary.desc(), CollocationSessionReference.added_at)
-        .first()
-    )
+    primary = primary_reference(db, session.id)
     if primary is not None and not reference_allowed:
         notes.append("The reference monitor is no longer shared with this organisation, so it isn't used.")
         primary = None
@@ -213,7 +221,10 @@ def compute_session_results(
             truth, against = (peers[i], "other devices") if peers is not None else (
                 (work.reference, "reference") if work.reference is not None else (None, ""))
             metrics["suspect_sensor"] = _suspect_sensor(s1, s2, truth, against)
-        diag_summary = DL.summarize(diagnoses.get(device_id, {}), exclude)
+        # Only the (UTC) days the device was in the session.
+        member_dates = {h.date() for h, member in zip(work.hours, in_win) if member}
+        own_days = {day: v for day, v in diagnoses.get(device_id, {}).items() if day in member_dates}
+        diag_summary = DL.summarize(own_days, exclude)
         metrics["diagnosed_days"] = diag_summary["days_diagnosed"]
         metrics["excluded_days"] = diag_summary["days_excluded"]
 
@@ -222,7 +233,8 @@ def compute_session_results(
         judged = evaluate_device(metrics, ctx, targets)
         if apart:
             EX.note_placement(judged["reasons"], place["per_device"].get(device_id))
-        metrics["diagnosis"] = {k: diag_summary[k] for k in ("sensor_fault_days", "data_loss_days", "top_causes")}
+        metrics["diagnosis"] = {k: diag_summary[k] for k in ("sensor_fault_days", "data_loss_days", "top_causes",
+                                                             "data_loss_causes")}
         findings = device_findings(names.get(device_id, device_id), metrics, judged["reasons"], ctx)
         metrics.pop("diagnosis", None)
         device_results.append({
@@ -273,6 +285,10 @@ def compute_session_results(
         {"device_ids": [], "r": [], "n": [], "truncated": False}
 
     valid_days = [d["metrics"]["completeness"].get("valid_days") or 0 for d in device_results]
+    short_of_days = has_reference and (_median(valid_days) or 0) < int(targets["min_data"]["recommended_days"])
+    # When the reference decides, an unreliable one makes the results provisional,
+    # as the device reasons already say.
+    reference_doubtful = has_reference and same_location and reference_reliable is False
     summary = {
         "devices": D,
         "verdict_counts": session_eval["counts"],
@@ -288,7 +304,7 @@ def compute_session_results(
         } if has_reference else None,
         "group_correction": group_correction,
         "median_valid_days": _median(valid_days),
-        "provisional": (not final) or (has_reference and (_median(valid_days) or 0) < int(targets["min_data"]["recommended_days"])),
+        "provisional": (not final) or bool(short_of_days) or bool(reference_doubtful),
         "elapsed_hours": win.hours if window is not None else 0,
         "stuck_hours_set_aside": int(((frame.flags & C.STUCK) != 0).sum()),
         "placement": {k: v for k, v in place.items() if k != "per_device"} if place else None,

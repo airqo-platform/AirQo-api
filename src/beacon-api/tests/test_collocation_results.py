@@ -165,6 +165,10 @@ class TestSnapshotAndResults(ResultsCase):
                                      overall_health_score=20.0, lifecycle_state="FAILED", subsystem_scores={},
                                      top_cause_code="COMPONENT_FAULT:pm_sensor_secondary")
         self.db.add(diag)
+        self.db.add(DeviceDailyIssue(id=uuid.uuid4(), daily_diagnostic_id=diag.id, device_id="d2",
+                                     diagnosis_date=date(2026, 11, 3), issue_code="METRIC_STUCK:pm_sensor_secondary",
+                                     check_type="METRIC_STUCK", metric_key="pm2_5_sensor2", title="Sensor 2 stuck",
+                                     subsystem="sensor", severity="HIGH", streak_start_date=date(2026, 11, 3)))
         self.db.add(DeviceDailyDiagnostic(id=uuid.uuid4(), device_id="d2", diagnosis_date=date(2026, 11, 4),
                                           overall_health_score=95.0, lifecycle_state="HEALTHY", subsystem_scores={}))
         self.db.commit()
@@ -176,6 +180,38 @@ class TestSnapshotAndResults(ResultsCase):
         self.assertEqual(d2["diagnosis"]["days_excluded"], 1)
         self.assertEqual([day["class"] for day in d2["diagnosis"]["days"]], [DL.SENSOR_FAULT, DL.OK])
         self.assertIn("diagnosis_excluded", [r["code"] for r in d2["reasons"]])
+
+    def test_diagnoses_only_count_days_the_device_was_in(self):
+        self.seed_readings()
+        session = self.make_session(targets={"averaging": "1h"})
+        late = self.db.query(CollocationSessionDevice).filter_by(session_id=session.id, device_id="d2").one()
+        late.joined_at = START + timedelta(days=3)
+        diag = DeviceDailyDiagnostic(id=uuid.uuid4(), device_id="d2", diagnosis_date=date(2026, 11, 2),
+                                     overall_health_score=20.0, lifecycle_state="FAILED", subsystem_scores={})
+        self.db.add(diag)
+        self.db.add(DeviceDailyIssue(id=uuid.uuid4(), daily_diagnostic_id=diag.id, device_id="d2",
+                                     diagnosis_date=date(2026, 11, 2), issue_code="METRIC_STUCK:pm",
+                                     check_type="METRIC_STUCK", metric_key="pm2_5_sensor1", title="Stuck",
+                                     subsystem="sensor", severity="HIGH", streak_start_date=date(2026, 11, 2)))
+        self.db.commit()
+        d2 = self.by_name(self.run_all(session))["aq_2"]
+        self.assertEqual((d2["diagnosis"]["days_diagnosed"], d2["diagnosis"]["days_excluded"]), (0, 0))
+        self.assertNotIn("diagnosis_excluded", [r["code"] for r in d2["reasons"]])
+
+    def test_an_unreliable_reference_keeps_a_final_result_provisional(self):
+        self.seed_readings()
+        self.db.query(SyncHourlyDeviceData).filter(
+            SyncHourlyDeviceData.channel_id == "2000",
+            SyncHourlyDeviceData.hour_start < START + timedelta(days=6),
+        ).delete(synchronize_session=False)
+        self.db.commit()
+        session = self.make_session(targets={"averaging": "1h", "min_data": {"recommended_days": 1}})
+        result = self.run_all(session, final=True)
+        self.assertFalse(result["summary"]["reference"]["reliable"])
+        self.assertTrue(result["summary"]["provisional"])
+
+        session.same_location = False     # the reference only informs, so it can't make the result provisional
+        self.assertFalse(compute_session_results(self.db, session, now=NOW, final=True)["summary"]["provisional"])
 
         session.options = {"exclude_engine_failing_days": False}
         result = compute_session_results(self.db, session, now=NOW)
@@ -294,8 +330,14 @@ class TestLayoutAndRange(ResultsCase):
 
 class TestDiagnosisLink(unittest.TestCase):
     def test_classify_day(self):
-        self.assertEqual(DL.classify_day({"state": "FAILED", "issues": []}), DL.SENSOR_FAULT)
+        # FAILED is the whole device's state; only PM evidence makes a sensor fault.
+        self.assertEqual(DL.classify_day({"state": "FAILED", "issues": []}), DL.OK)
+        flat = {"check_type": "METRIC_BELOW_MIN", "metric_key": "battery_voltage", "severity": "CRITICAL"}
+        outage = {"check_type": "LOW_CHARGE_OUTAGE", "severity": "HIGH"}
+        self.assertEqual(DL.classify_day({"state": "FAILED", "issues": [flat]}), DL.OK)
+        self.assertEqual(DL.classify_day({"state": "FAILED", "issues": [flat, outage]}), DL.DATA_LOSS)
         pm = {"check_type": "METRIC_STUCK", "metric_key": "pm2_5_sensor2", "severity": "HIGH"}
+        self.assertEqual(DL.classify_day({"state": "FAILED", "issues": [pm]}), DL.SENSOR_FAULT)
         self.assertEqual(DL.classify_day({"state": "SUSPICIOUS", "issues": [pm]}), DL.SENSOR_FAULT)
         self.assertEqual(DL.classify_day({"state": "SUSPICIOUS", "issues": [{**pm, "severity": "LOW"}]}), DL.OK)
         battery = {"check_type": "METRIC_BELOW_MIN", "metric_key": "battery_voltage", "severity": "CRITICAL"}
@@ -322,6 +364,43 @@ class TestDiagnosisLink(unittest.TestCase):
         self.assertEqual(DL.data_loss_kind({}), "connectivity")
         self.assertEqual(DL.summarize({}, True)["days"], [])
 
+    def test_data_loss_advice_follows_the_gap_days(self):
+        def day(n, cause, issues):
+            return {"date": date(2026, 11, n), "score": 50, "state": "DEGRADING", "top_cause_code": cause, "issues": issues}
+        gaps = [{"issue_code": "DATA_GAPS:device", "check_type": "DATA_GAPS", "severity": "HIGH"}]
+        days = {date(2026, 11, n): day(n, "COMPONENT_FAULT:modem", gaps) for n in range(1, 9)}
+        days[date(2026, 11, 9)] = day(9, "COMPONENT_FAULT:device_battery", [])     # a battery day without gaps
+        summary = DL.summarize(days, excluded=True)
+        self.assertEqual(summary["data_loss_causes"], [{"cause_code": "COMPONENT_FAULT:modem", "days": 8}])
+        self.assertEqual(DL.data_loss_kind(summary), "connectivity")
+        for n in range(1, 6):
+            days[date(2026, 11, n)] = day(n, "COMPONENT_FAULT:device_battery", gaps)
+        self.assertEqual(DL.data_loss_kind(DL.summarize(days, excluded=True)), "power")
+
+    def test_a_day_and_its_issues_load_together(self):
+        engine, Session = make_db()
+        db = Session()
+        try:
+            add_device(db, "d1")
+            db.commit()
+            diag =DeviceDailyDiagnostic(id=uuid.uuid4(), device_id="d1", diagnosis_date=date(2026, 11, 3),
+                                         overall_health_score=30.0, lifecycle_state="FAILED", subsystem_scores={})
+            db.add(diag)
+            db.add(DeviceDailyIssue(id=uuid.uuid4(), daily_diagnostic_id=diag.id, device_id="d1",
+                                    diagnosis_date=date(2026, 11, 3), issue_code="METRIC_STUCK:pm",
+                                    check_type="METRIC_STUCK", metric_key="pm2_5_sensor1", title="Stuck",
+                                    subsystem="sensor", severity="HIGH", streak_start_date=date(2026, 11, 3)))
+            db.add(DeviceDailyDiagnostic(id=uuid.uuid4(), device_id="d1", diagnosis_date=date(2026, 11, 4),
+                                         overall_health_score=95.0, lifecycle_state="HEALTHY", subsystem_scores={}))
+            db.commit()
+            days = DL.load_diagnoses(db, ["d1"], date(2026, 11, 1), date(2026, 11, 5))["d1"]
+        finally:
+            db.close()
+            engine.dispose()
+        self.assertEqual([i["issue_code"] for i in days[date(2026, 11, 3)]["issues"]], ["METRIC_STUCK:pm"])
+        self.assertEqual(days[date(2026, 11, 4)]["issues"], [])
+        self.assertEqual(DL.classify_day(days[date(2026, 11, 3)]), DL.SENSOR_FAULT)
+
 
 class TestFindingsShapes(unittest.TestCase):
     def test_titles_read_well_in_beacon(self):
@@ -342,12 +421,51 @@ class TestFindingsShapes(unittest.TestCase):
         self.assertNotIn("r fine", " ".join(evidence))
 
     def test_decorrelated_device(self):
-        reasons = [{"code": "inter_device_r2", "group": "inter_device", "status": C.FAIL},
+        reasons = [{"code": "intra_sensor_r", "group": "intra_sensor", "status": C.PASS},
+                   {"code": "inter_device_r2", "group": "inter_device", "status": C.FAIL},
                    {"code": "reference_r2", "group": "reference", "status": C.FAIL}]
         found = F.device_findings("aq_7", {"intra": {"correlation": 0.99}, "peer": {"r2": 0.3}, "reference": {"r2": 0.2}},
                                   reasons, {"layout": "dual"})
         self.assertEqual(found[0]["cause_code"], "COLLOCATION_PEER_DECORRELATED:aq_7")
         self.assertEqual(len(found[0]["supporting_evidence"]), 2)
+
+    def test_sensors_agree_only_when_compared(self):
+        peer = {"relative_bias": 0.5, "r2": 0.9}
+        offset = [{"code": "inter_device_r2", "group": "inter_device", "status": C.PASS},
+                  {"code": "inter_device_bias", "group": "inter_device", "status": C.FAIL}]
+        compared = [{"code": "intra_sensor_r", "group": "intra_sensor", "status": C.PASS}] + offset
+        found = F.device_findings("aq_6", {"intra": {"paired_count": 400}, "peer": peer}, compared, {"layout": "dual"})
+        evidence = [e["evidence"] for e in found[0]["supporting_evidence"]]
+        self.assertIn("Its two sensors agree with each other, so both carry the same offset.", evidence)
+        # Too few paired hours: the sensor comparison didn't run, so it can't be cited.
+        too_few = [{"code": "intra_sensor", "group": "intra_sensor", "status": C.NA}] + offset
+        self.assertEqual(F.device_findings("aq_6", {"intra": {"paired_count": 4}, "peer": peer}, too_few,
+                                           {"layout": "dual"}), [])
+
+    def test_group_bias_direction_follows_the_measured_bias(self):
+        # device = 1.2 × reference − 5 over 10–20 µg/m³: a steep slope, a low
+        # intercept, and readings below the reference throughout.
+        members = [{"device_name": f"aq_{n}", "metrics": {"reference": {"slope": 1.2, "intercept": -5.0, "bias": -2.0}}}
+                   for n in range(4)]
+        targets = C.default_targets()
+        targets["reference"].update({"slope_max": 1.1, "intercept_abs_max": 4.0})
+        ctx = {"has_reference": True, "same_location": True, "precision_status": C.PASS}
+        found = F.session_findings(members, ctx, targets)
+        self.assertEqual([f["title"] for f in found], ["group (group) reads below the reference"])
+        for m in members[:2]:
+            m["metrics"]["reference"]["bias"] = 2.0                # no consistent direction
+        self.assertEqual(F.session_findings(members, ctx, targets), [])
+
+    def test_suspect_sensor_compares_the_same_hours(self):
+        from app.services.collocation.results import _suspect_sensor
+        truth = np.full(40, 20.0)
+        s1 = truth + 1.0
+        s2 = truth + 1.0
+        s1[20:] = np.nan                        # sensor 2 also reported in hours where it read badly
+        s2[20:] = 60.0
+        self.assertIsNone(_suspect_sensor(s1, s2, truth, "reference"))
+        s2[:20] = truth[:20] + 9.0
+        self.assertEqual(_suspect_sensor(s1, s2, truth, "reference")["sensor"], 2)
 
     def test_no_session_findings_without_cause(self):
         self.assertEqual(F.session_findings([], {"has_reference": False}, C.default_targets()), [])
