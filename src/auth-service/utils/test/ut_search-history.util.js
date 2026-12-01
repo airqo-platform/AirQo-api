@@ -32,14 +32,7 @@ describe("Search Histories Util", () => {
       expect(result).to.deep.equal({ some: "model" });
     });
 
-    it.skip("should return the model by tenant if the mongoose model does not exist", () => {
-      // Skipped: getModelByTenant is a function — cannot stub .returns/.throws as
-      // properties on it. Test was written for a different API.
-    });
 
-    it.skip("should handle errors when both mongoose model and getModelByTenant fail", () => {
-      // Skipped: same reason as above — invalid sinon stub targets.
-    });
   });
   describe("list", () => {
     // Mock the request object to be used in each test case

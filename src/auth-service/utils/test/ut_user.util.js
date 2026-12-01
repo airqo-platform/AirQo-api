@@ -2812,7 +2812,6 @@ describe("create-user-util", function () {
 
     // Skipped: requires a live Firestore instance — Firestore collection deletion
     // hangs in unit tests without proper Firebase emulator setup.
-    it.skip("should successfully delete the user account and associated Firestore documents", async () => {});
 
     it("should return failure response if the token is invalid", async () => {
       const userId = "user123";

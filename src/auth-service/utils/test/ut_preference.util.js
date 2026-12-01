@@ -280,198 +280,80 @@ describe("create preference UTIL", function () {
       expect(result).to.have.property("success", false);
     });
   });
-  describe.skip("selectedSites", () => {
-    let SelectedSiteModel;
+  describe("selected sites", () => {
+    let origSelectedSiteModel, model;
 
     beforeEach(() => {
-      // Mock the SelectedSiteModel
-      SelectedSiteModel = sinon.mock(mongoose.model("SelectedSite"));
+      model = { insertMany: sinon.stub(), modify: sinon.stub(), list: sinon.stub(), remove: sinon.stub() };
+      origSelectedSiteModel = rewirePreferenceUtil.__get__("SelectedSiteModel");
+      rewirePreferenceUtil.__set__("SelectedSiteModel", () => model);
     });
 
     afterEach(() => {
-      // Restore the original SelectedSiteModel
-      SelectedSiteModel.restore();
+      rewirePreferenceUtil.__set__("SelectedSiteModel", origSelectedSiteModel);
+      sinon.restore();
     });
 
-    describe("addSelectedSites", () => {
-      it("should add selected sites successfully", async () => {
-        const request = {
-          query: { tenant: "testTenant" },
-          body: { selected_sites: [{ id: "site1" }, { id: "site2" }] },
-        };
-        const next = sinon.spy();
-
-        SelectedSiteModel.insertMany.resolves([
-          { _id: "site1" },
-          { _id: "site2" },
-        ]);
-
-        const result =
-          await require("@utils/preference.util").addSelectedSites(
-            request,
-            next
-          );
-
-        expect(result).to.deep.equal({
-          success: true,
-          message: "Successfully added 2 selected sites. 0 failed.",
-          data: [{ _id: "site1" }, { _id: "site2" }],
-          status: 200,
-        });
-        expect(next).not.to.have.been.called;
-      });
-
-      it("should handle duplicate key errors", async () => {
-        const request = {
-          query: { tenant: "testTenant" },
-          body: { selected_sites: [{ id: "existingSite" }] },
-        };
-        const next = sinon.spy();
-
-        SelectedSiteModel.insertMany.rejects(
-          new mongoose.Error.ValidatorFailure()
-        );
-
-        const result =
-          await require("@utils/preference.util").addSelectedSites(
-            request,
-            next
-          );
-
-        expect(result).to.deep.equal({
-          success: false,
-          message: "One or more selected sites already exist.",
-          details: { message: "ValidatorFailure: Path 'id' is required." },
-          status: 409,
-        });
-        expect(next).not.to.have.been.called;
-      });
-
-      it("should handle other errors", async () => {
-        const request = {
-          query: { tenant: "testTenant" },
-          body: { selected_sites: [{ id: "newSite" }] },
-        };
-        const next = sinon.spy();
-
-        SelectedSiteModel.insertMany.rejects(new Error("MongoDB error"));
-
-        const result =
-          await require("@utils/preference.util").addSelectedSites(
-            request,
-            next
-          );
-
-        expect(result).to.deep.equal({
-          success: false,
-          message: "Internal Server Error",
-          errors: { message: "MongoDB error" },
-          status: 500,
-        });
-        expect(next).to.have.been.calledOnce;
-      });
+    it("addSelectedSites inserts all sites unordered and reports the count", async () => {
+      const sites = [{ site_id: "s1" }, { site_id: "s2" }];
+      model.insertMany.resolves(sites);
+      const result = await rewirePreferenceUtil.addSelectedSites(
+        { body: { selected_sites: sites }, query: { tenant: "airqo" }, params: {} },
+        sinon.spy()
+      );
+      expect(result.success).to.equal(true);
+      expect(result.message).to.equal("Successfully added 2 selected sites. 0 failed.");
+      expect(model.insertMany.firstCall.args).to.deep.equal([sites, { ordered: false }]);
     });
 
-    describe("updateSelectedSite", () => {
-      it("should update selected site successfully", async () => {
-        const request = {
-          query: { tenant: "testTenant", site_id: "site1" },
-          params: { site_id: "site1" },
-          body: { name: "Updated Name" },
-        };
-        const next = sinon.spy();
-
-        SelectedSiteModel.modify.resolves({ modifiedCount: 1 });
-
-        const result =
-          await require("@utils/preference.util").updateSelectedSite(
-            request,
-            next
-          );
-
-        expect(result).to.deep.equal({
-          success: true,
-          message: "Successfully updated 1 document(s)",
-          modifiedCount: 1,
-          status: 200,
-        });
-        expect(next).not.to.have.been.called;
-      });
-
-      it("should handle errors", async () => {
-        const request = {
-          query: { tenant: "testTenant", site_id: "site1" },
-          params: { site_id: "site1" },
-          body: { name: "Updated Name" },
-        };
-        const next = sinon.spy();
-
-        SelectedSiteModel.modify.rejects(new Error("MongoDB error"));
-
-        const result =
-          await require("@utils/preference.util").updateSelectedSite(
-            request,
-            next
-          );
-
-        expect(result).to.deep.equal({
-          success: false,
-          message: "Internal Server Error",
-          errors: { message: "MongoDB error" },
-          status: 500,
-        });
-        expect(next).to.have.been.calledOnce;
-      });
+    it("addSelectedSites turns duplicate keys into a 409", async () => {
+      model.insertMany.rejects(Object.assign(new Error("dup"), { code: 11000 }));
+      const next = sinon.spy();
+      await rewirePreferenceUtil.addSelectedSites(
+        { body: { selected_sites: [{ site_id: "s1" }] }, query: { tenant: "airqo" }, params: {} },
+        next
+      );
+      expect(next.firstCall.args[0].statusCode).to.equal(httpStatus.CONFLICT);
     });
 
-    describe("deleteSelectedSite", () => {
-      it("should delete selected site successfully", async () => {
-        const request = {
-          query: { tenant: "testTenant", site_id: "site1" },
-          params: { site_id: "site1" },
-        };
-        const next = sinon.spy();
+    it("addSelectedSites turns other failures into a 500", async () => {
+      model.insertMany.rejects(new Error("db down"));
+      const next = sinon.spy();
+      await rewirePreferenceUtil.addSelectedSites(
+        { body: { selected_sites: [{ site_id: "s1" }] }, query: { tenant: "airqo" }, params: {} },
+        next
+      );
+      expect(next.firstCall.args[0].statusCode).to.equal(httpStatus.INTERNAL_SERVER_ERROR);
+    });
 
-        SelectedSiteModel.remove.resolves({ removedCount: 1 });
+    it("updateSelectedSite modifies the site by site_id with the request body", async () => {
+      model.modify.resolves({ success: true });
+      const result = await rewirePreferenceUtil.updateSelectedSite(
+        { query: { tenant: "airqo" }, params: { site_id: "s1" }, body: { name: "New" } },
+        sinon.spy()
+      );
+      expect(result).to.deep.equal({ success: true });
+      expect(model.modify.firstCall.args[0]).to.deep.equal({ filter: { site_id: "s1" }, update: { name: "New" } });
+    });
 
-        const result =
-          await require("@utils/preference.util").deleteSelectedSite(
-            request,
-            next
-          );
+    it("deleteSelectedSite stays disabled (503) and never touches the database", async () => {
+      const result = await rewirePreferenceUtil.deleteSelectedSite(
+        { query: { tenant: "airqo" }, params: { site_id: "s1" }, body: {} },
+        sinon.spy()
+      );
+      expect(result.status).to.equal(httpStatus.SERVICE_UNAVAILABLE);
+      expect(model.remove.called).to.equal(false);
+    });
 
-        expect(result).to.deep.equal({
-          success: true,
-          message: "Successfully deleted 1 document(s)",
-          removedCount: 1,
-          status: 200,
-        });
-        expect(next).not.to.have.been.called;
-      });
-
-      it("should handle errors", async () => {
-        const request = {
-          query: { tenant: "testTenant", site_id: "site1" },
-          params: { site_id: "site1" },
-        };
-        const next = sinon.spy();
-
-        SelectedSiteModel.remove.rejects(new Error("MongoDB error"));
-
-        const result =
-          await require("@utils/preference.util").deleteSelectedSite(
-            request,
-            next
-          );
-
-        expect(result).to.deep.equal({
-          success: false,
-          message: "Service Temporarily Unavailable",
-          errors: { message: "Service Temporarily Unavailable" },
-          status: 503,
-        });
-        expect(next).to.have.been.calledOnce;
-      });
+    it("listSelectedSites lists with the generated filter, limit and skip", async () => {
+      sinon.stub(generateFilter, "selected_sites").returns({ site_id: "s1" });
+      model.list.resolves({ success: true, data: [] });
+      const result = await rewirePreferenceUtil.listSelectedSites(
+        { query: { tenant: "airqo", limit: 5, skip: 10 } },
+        sinon.spy()
+      );
+      expect(result.success).to.equal(true);
+      expect(model.list.firstCall.args[0]).to.deep.equal({ filter: { site_id: "s1" }, limit: 5, skip: 10 });
     });
   });
 });

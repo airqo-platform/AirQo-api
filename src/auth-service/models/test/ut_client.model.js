@@ -66,9 +66,6 @@ describe("ClientModel - Statics", () => {
     });
   });
 
-  describe.skip("list", () => {
-    // Skipped: list() uses aggregate chain with multiple lookups that cannot be simply mocked
-  });
 
   describe("modify", () => {
     it("should modify an existing client and return success response", async () => {

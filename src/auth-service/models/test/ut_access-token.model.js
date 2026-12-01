@@ -47,9 +47,6 @@ describe("AccessTokenModel", () => {
     });
   });
 
-  describe.skip("list", () => {
-    // Skipped: list() uses aggregate chain with multiple lookups that cannot be simply mocked
-  });
 
   describe("modify", () => {
     it("should modify an access token and return success response", async () => {
