@@ -162,6 +162,35 @@ describe("usage-recorder.util", () => {
       expect(entry.pages["/user/air-quality/analytics"].d).to.equal(30 + 4 * 60 * 60);
     });
 
+    it("drops replayed events that carry an already-seen event_id", () => {
+      const user = makeUser();
+      const batch = [
+        { path: "/user/home", duration_sec: 5, event_id: "evt-0001-aaaa" },
+        { path: "/user/map", duration_sec: 7, event_id: "evt-0002-bbbb" },
+      ];
+      const first = recorder.recordPageEventsDetailed({ user, events: batch });
+      expect(first).to.deep.equal({ accepted: 2, duplicates: 0 });
+      const replay = recorder.recordPageEventsDetailed({ user, events: batch });
+      expect(replay).to.deep.equal({ accepted: 0, duplicates: 2 });
+      const [entry] = [...recorder._getBuffer().values()];
+      expect(entry.page_views).to.equal(2);
+    });
+
+    it("never de-duplicates events without an event_id (previous behaviour)", () => {
+      const user = makeUser();
+      const batch = [{ path: "/user/home" }, { path: "/user/home" }];
+      expect(recorder.recordPageEvents({ user, events: batch })).to.equal(2);
+      expect(recorder.recordPageEvents({ user, events: batch })).to.equal(2);
+    });
+
+    it("scopes event_ids per user", () => {
+      const a = makeUser();
+      const b = makeUser();
+      const events = [{ path: "/user/home", event_id: "shared-id-1234" }];
+      expect(recorder.recordPageEventsDetailed({ user: a, events }).accepted).to.equal(1);
+      expect(recorder.recordPageEventsDetailed({ user: b, events }).accepted).to.equal(1);
+    });
+
     it("flags internal accounts by configured email domain", () => {
       const prev = constants.USAGE_INTERNAL_EMAIL_DOMAINS;
       constants.USAGE_INTERNAL_EMAIL_DOMAINS = ["staff.example"];

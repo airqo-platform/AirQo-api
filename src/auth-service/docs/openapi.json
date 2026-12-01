@@ -5945,6 +5945,65 @@
         }
       }
     },
+    "/api/v2/users/auth/token-exchange": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Users: exchange oauth code",
+        "operationId": "usersExchangeOAuthCode",
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "token": {}
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "description": "code must be a string"
+                  },
+                  "code_verifier": {
+                    "type": "string",
+                    "description": "code_verifier must be a string"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v2/users/auth/{provider}": {
       "get": {
         "tags": [
@@ -40205,6 +40264,10 @@
                         "session_start": {
                           "type": "boolean",
                           "description": "session_start must be a boolean"
+                        },
+                        "event_id": {
+                          "type": "string",
+                          "description": "event_id must be 8-64 characters of letters, digits, '_' or '-'"
                         }
                       },
                       "required": [

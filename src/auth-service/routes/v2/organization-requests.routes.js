@@ -8,12 +8,25 @@ const { validate, headers, pagination } = require("@validators/common");
 const { requireSystemAdmin } = require("@middleware/adminAccess");
 const rateLimit = require("express-rate-limit");
 const onboardingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100 });
+// Public, unauthenticated submissions: a handful per IP per hour is plenty
+// for a real organisation and stops scripted flooding of the review queue.
+const createRequestLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many organization requests from this IP. Please try again in an hour.",
+  },
+});
 
 router.use(headers); // Keep headers global
 
 // Create organization request (public endpoint)
 router.post(
   "/",
+  createRequestLimiter,
   organizationRequestValidations.create,
   validate,
   organizationRequestController.create
