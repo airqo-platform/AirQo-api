@@ -89,6 +89,59 @@ class TestMoveBatches(unittest.TestCase):
             script.main()
         self.assertIn("skipped", printed.call_args[0][0])
 
+    def running_elsewhere(self, device_id, start):
+        other = add_session(self.db, owner="g-9", name="Client run", status="running", start_at=start)
+        self.db.flush()
+        self.db.add(CollocationSessionDevice(id=uuid.uuid4(), session_id=other.id, device_id=device_id,
+                                             joined_at=start, is_running=True))
+        self.db.add(SyncGroup(group_id="sys", grp_title="AirQo"))
+        self.db.commit()
+        return other.id
+
+    def running(self, batch_id, device_id):
+        session = self.db.query(CollocationSession).filter_by(legacy_batch_id=batch_id).one()
+        return self.db.query(CollocationSessionDevice).filter_by(session_id=session.id, device_id=device_id).one().is_running
+
+    def test_a_device_running_elsewhere_stays_there(self):
+        other = self.running_elsewhere("d1", NOW - timedelta(days=2))
+        bench = self.batch("Bench", NOW - timedelta(days=5), NOW + timedelta(days=9), ["d1", "d2"])
+        later = self.batch("Later bench", NOW - timedelta(days=4), NOW + timedelta(days=9), ["d3"])
+        summary = self.move()
+        self.assertEqual((summary["sessions"], summary["memberships"], summary["busy_devices"]), (2, 3, ["d1"]))
+        self.db.expire_all()
+        self.assertFalse(self.running(bench, "d1"))
+        self.assertTrue(self.running(bench, "d2"))
+        self.assertTrue(self.running(later, "d3"))
+        kept = self.db.query(CollocationSessionDevice).filter_by(session_id=other, device_id="d1").one()
+        self.assertTrue(kept.is_running)
+
+    def test_the_migration_revision_runs_on_its_own(self):
+        import importlib.util
+        import os
+        path = os.path.join(os.path.dirname(__file__), "..", "alembic", "versions",
+                            "d6f2a8c1e947_move_inlab_batches_to_collocation_sessions.py")
+        spec = importlib.util.spec_from_file_location("move_inlab_batches_revision", path)
+        revision = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(revision)
+        with open(path) as source:
+            self.assertNotIn("from app.", source.read())
+
+        now = datetime.now(UTC)
+        self.running_elsewhere("d1", now - timedelta(days=2))
+        bench = self.batch("Bench", now - timedelta(days=5), now + timedelta(days=9), ["d1", "d2"])
+        ended = self.batch("Done", now - timedelta(days=15), now - timedelta(days=1), ["d3"])
+        with self.engine.begin() as conn:
+            revision._move_batches(conn)
+        self.db.expire_all()
+        s = self.db.query(CollocationSession).filter_by(legacy_batch_id=bench).one()
+        self.assertEqual((s.status, s.source, s.owner_group_id, s.targets["averaging"]), ("running", "inlab_batch", "sys", "24h"))
+        self.assertFalse(self.running(bench, "d1"))
+        self.assertTrue(self.running(bench, "d2"))
+        self.assertFalse(self.running(ended, "d3"))
+        with self.engine.begin() as conn:
+            revision._move_batches(conn)            # batches already moved are skipped
+        self.assertEqual(self.db.query(CollocationSession).filter_by(source="inlab_batch").count(), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
