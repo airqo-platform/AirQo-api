@@ -157,7 +157,7 @@ class TestNarrative(unittest.TestCase):
         self.assertIn("with no outages.", summary)
         self.assertIn("Sensor 1 PM2.5 and Sensor 2 PM2.5 agree (r=1, mean error 0.5 ug/m3", summary)
         self.assertIn("100% of readings within tolerance", summary)
-        self.assertIn("No issues detected.", summary)
+        self.assertIn("All checks passed.", summary)
         self.assertNotIn("Recommended:", summary)
 
     def test_power_related_outage_day(self):
@@ -172,10 +172,11 @@ class TestNarrative(unittest.TestCase):
             for i in range(60)
         ]
         result = self.evaluator.evaluate_telemetry("dev_out", records, profile=lowcost_profile())
-        self.assertIn("device_battery (battery) fault", result["headline"])
+        self.assertIn(": start with the battery (device_battery), ", result["headline"])
+        self.assertTrue(result["headline"].endswith("% likely"))
         summary = result["summary"]
         self.assertIn("1 outage totalling 4 h (longest 4 h), after battery voltage dropped below 3.39, which points to power", summary)
-        self.assertIn("Issues: ", summary)
+        self.assertIn("Noticed: ", summary)
         self.assertIn("Recommended: Inspect device_battery (battery)", summary)
 
     def test_link_related_outage_and_disagreement(self):
@@ -207,20 +208,20 @@ class TestNarrative(unittest.TestCase):
             resolved_titles=["Sensor 1 PM2.5 stuck at a constant value"],
             trends=trends,
         )
-        self.assertEqual(narrative["headline"], "Degrading (100/100)")
+        self.assertEqual(narrative["headline"], "Early signs (100/100)")
         summary = narrative["summary"]
-        self.assertIn("New today: Battery Voltage daily minimum falling.", summary)
-        self.assertIn("Persisting: Data gaps (day 4).", summary)
+        self.assertIn("Noticed today: Battery Voltage daily minimum falling.", summary)
+        self.assertIn("Ongoing: Data gaps (day 4).", summary)
         self.assertIn("Resolved since the previous diagnosis: Sensor 1 PM2.5 stuck at a constant value.", summary)
         self.assertIn("Trend: Battery Voltage daily minimum fell from 3.95 to 3.48 V over 7 diagnosed days", summary)
         self.assertIn("Improving over the last days: offline time.", summary)
 
     def test_no_data(self):
         result = self.evaluator.evaluate_telemetry("dev_none", [], profile=lowcost_profile())
-        self.assertEqual(result["headline"], "No data")
+        self.assertEqual(result["headline"], "Not reporting")
         self.assertEqual(result["summary"], "No readings were received in this window.")
         self.assertEqual(build_headline({"lifecycle_state": "FAILED", "overall_health_score": 12.4, "top_diagnoses": []}),
-                         "Failed (12/100)")
+                         "Needs repair (12/100)")
 
 
 if __name__ == "__main__":

@@ -111,7 +111,7 @@ The device's latest diagnosis from the **last 7 days**, or `null` when there is 
 | `issue_count` | Issues detected that day (all of them, not just those listed) |
 | `max_severity` | Worst issue severity: `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`, or `null` |
 | `top_cause_code` | Most likely root cause |
-| `headline` | One-line summary, e.g. `"Likely failure (47/100): device_battery (battery) fault (92%)"` |
+| `headline` | One-line summary, e.g. `"Needs a visit (47/100): start with the battery (device_battery), 92% likely"`. Stored with the diagnosis, so days diagnosed before the care-plan wording keep the old words |
 | `issues` | The **3 most severe** issues: `issue_code`, `title`, `severity`, `subsystem`, `component_name`, `streak_days` (consecutive days seen), `is_new` (first seen that day) |
 
 ### Per site, grid and cohort: `diagnostics_summary`

@@ -325,7 +325,7 @@ class TestDailyTrends(DailyDiagnosticsDBTestCase):
             self.assertAlmostEqual(issue.value["slope_per_day"], -0.08, places=2)
             self.assertIsNotNone(issue.value["days_to_limit"])
 
-            self.assertTrue(last.headline.startswith("Degrading (100/100)"))
+            self.assertTrue(last.headline.startswith("Early signs (100/100)"))
             self.assertIn("Battery Voltage daily minimum falling (day 2)", last.summary)
             self.assertIn("Trend: Battery Voltage daily minimum fell from 3.95 to 3.55 V over 6 diagnosed days", last.summary)
             self.assertIn("reaches the 3 V limit", last.summary)
@@ -372,7 +372,7 @@ class TestDailyTrends(DailyDiagnosticsDBTestCase):
         self.assertEqual(unknown["trends"], [])
 
         listing = self.client.get(f"/api/v1/diagnostics/devices/{TREND_DEVICE_ID}/daily").json()
-        self.assertTrue(listing[0]["headline"].startswith("Degrading"))
+        self.assertTrue(listing[0]["headline"].startswith("Early signs"))
         detail = self.client.get(
             f"/api/v1/diagnostics/devices/{TREND_DEVICE_ID}/daily/{TREND_DAYS[-1].isoformat()}"
         ).json()
@@ -380,12 +380,15 @@ class TestDailyTrends(DailyDiagnosticsDBTestCase):
         self.assertTrue(any(t["status"] == "degrading" for t in detail["trends"]))
 
         issues = self.client.get(f"/api/v1/diagnostics/devices/{TREND_DEVICE_ID}/issues").json()
-        self.assertTrue(issues["latest_headline"].startswith("Degrading"))
+        self.assertTrue(issues["latest_headline"].startswith("Early signs"))
         fleet = self.client.get("/api/v1/diagnostics/fleet/daily-summary").json()
         self.assertEqual(fleet["lifecycle_state_counts"], {"DEGRADING": 1})
-        self.assertTrue(fleet["worst_devices"][0]["headline"].startswith("Degrading"))
+        self.assertTrue(fleet["worst_devices"][0]["headline"].startswith("Early signs"))
         trending = self.client.get("/api/v1/diagnostics/fleet/issues?check_type=degrading_trend").json()
         self.assertIn(TREND_ISSUE, [i["issue_code"] for i in trending])
+        trend = next(i for i in trending if i["issue_code"] == TREND_ISSUE)
+        self.assertTrue(trend["action"].startswith("Getting worse over the last days but still within limits"))
+        self.assertEqual(trend["impact"], "gaps")
 
 
 class TestDailyDiagnosticsAPI(DailyDiagnosticsDBTestCase):
@@ -470,6 +473,11 @@ class TestDailyDiagnosticsAPI(DailyDiagnosticsDBTestCase):
         self.assertEqual(latest["diagnosis_date"], DAY_HEALTHY.isoformat())
         self.assertEqual(latest["devices_with_issues"], 0)
         self.assertGreater(latest["resolved_issue_count"], 0)
+        # Clear today after issues on its previous day
+        self.assertEqual(latest["devices_running_well"], 1)
+        self.assertEqual(latest["devices_recovered"], 1)
+        self.assertEqual(latest["devices_with_new_issues"], 0)
+        self.assertEqual(latest["devices_by_impact"], {})
 
         response = self.client.get(
             f"/api/v1/diagnostics/fleet/daily-summary?diagnosis_date={DAY_FAULT_2.isoformat()}"
@@ -480,6 +488,10 @@ class TestDailyDiagnosticsAPI(DailyDiagnosticsDBTestCase):
         self.assertEqual(body["devices_with_issues"], 1)
         self.assertEqual(body["max_severity_counts"], {"CRITICAL": 1})
         self.assertEqual(body["new_issue_count"], 0)
+        self.assertEqual(body["devices_running_well"], 0)
+        self.assertEqual(body["devices_recovered"], 0)
+        self.assertEqual(body["devices_with_new_issues"], 0)
+        self.assertEqual(body["devices_by_impact"].get("gaps"), 1)
         battery = next(i for i in body["top_issues"] if i["issue_code"] == BATTERY_LOW)
         self.assertEqual(battery["device_count"], 1)
         self.assertEqual(battery["new_device_count"], 0)
@@ -487,6 +499,19 @@ class TestDailyDiagnosticsAPI(DailyDiagnosticsDBTestCase):
         self.assertEqual(battery["check_type"], "METRIC_BELOW_MIN")
         self.assertEqual(body["worst_devices"][0]["device_id"], DEVICE_ID)
         self.assertEqual(body["worst_devices"][0]["device_name"], DEVICE_ID)
+
+    def test_a_silent_device_is_not_running_well(self):
+        db = self.Session()
+        db.add(DeviceDailyDiagnostic(
+            device_id="aq_silent", diagnosis_date=DAY_HEALTHY, overall_health_score=0.0,
+            lifecycle_state="NO_DATA", subsystem_scores={}, issue_count=0,
+        ))
+        db.commit()
+        db.close()
+        latest = self.client.get("/api/v1/diagnostics/fleet/daily-summary").json()
+        self.assertEqual(latest["devices_diagnosed"], 2)
+        self.assertEqual(latest["devices_with_issues"], 0)
+        self.assertEqual(latest["devices_running_well"], 1)
 
     def test_fleet_issue_search(self):
         persistent = self.client.get(
@@ -504,6 +529,8 @@ class TestDailyDiagnosticsAPI(DailyDiagnosticsDBTestCase):
         self.assertEqual(by_component[0]["diagnosis_date"], DAY_FAULT_2.isoformat())
         self.assertEqual(by_component[0]["device_id"], DEVICE_ID)
         self.assertEqual(by_component[0]["device_name"], DEVICE_ID)   # the fixture names the device after its id
+        self.assertTrue(by_component[0]["action"].startswith("Check the charging"))
+        self.assertEqual(by_component[0]["impact"], "gaps")
 
         # No date filter falls back to the latest diagnosed day, which had no issues.
         self.assertEqual(self.client.get("/api/v1/diagnostics/fleet/issues").json(), [])
