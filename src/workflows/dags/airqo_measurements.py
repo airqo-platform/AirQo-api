@@ -1,10 +1,10 @@
-from airflow.decorators import dag, task
+from airflow.sdk import dag, task
 import pandas as pd
 from typing import Tuple, Generator
 
 from airqo_etl_utils.config import configuration as Config
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
-from airflow.exceptions import AirflowFailException
+from airflow.sdk.exceptions import AirflowFailException
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.airqo_utils import AirQoDataUtils
 from airqo_etl_utils.bigquery_api import BigQueryApi

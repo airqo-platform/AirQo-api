@@ -1,5 +1,5 @@
 import pandas as pd
-from airflow.decorators import dag, task
+from airflow.sdk import dag, task
 from airqo_etl_utils.date import DateUtils
 from airqo_etl_utils.airnow_utils import AirnowDataUtils
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils

@@ -1,4 +1,4 @@
-from airflow.decorators import dag, task
+from airflow.sdk import dag, task
 import pandas as pd
 
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils

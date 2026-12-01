@@ -1,6 +1,6 @@
 from datetime import timedelta, datetime
 import pandas as pd
-from airflow.decorators import dag, task
+from airflow.sdk import dag, task
 
 from airqo_etl_utils.constants import DataType, Frequency
 from airqo_etl_utils.date import DateUtils

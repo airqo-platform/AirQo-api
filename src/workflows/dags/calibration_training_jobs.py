@@ -10,7 +10,7 @@ Schedule: monthly on the 1st at 03:00 UTC.
 
 from datetime import datetime
 
-from airflow.decorators import dag, task
+from airflow.sdk import dag, task
 from dateutil.relativedelta import relativedelta
 
 from airqo_etl_utils.calibration import CalibrationPipeline

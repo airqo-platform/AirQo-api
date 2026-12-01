@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 import pandas as pd
-from airflow.decorators import dag, task
+from airflow.sdk import dag, task
 from dateutil.relativedelta import relativedelta
 
 from airqo_etl_utils.bigquery_api import BigQueryApi

@@ -1,6 +1,5 @@
 ## This module contains DAGS for prediction/inference jobs of AirQo.
-from airflow.decorators import dag, task
-from airflow.utils.trigger_rule import TriggerRule
+from airflow.sdk import TriggerRule, dag, task
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 

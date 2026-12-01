@@ -6,7 +6,7 @@
 from typing import Dict
 from datetime import datetime, timedelta
 
-from airflow.decorators import dag, task
+from airflow.sdk import dag, task
 from dateutil.relativedelta import relativedelta
 
 import pandas as pd
