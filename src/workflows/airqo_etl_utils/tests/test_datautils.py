@@ -431,7 +431,7 @@ class Test_BigQuery:
 
 
 class TestComputeDeviceSiteMetadata(unittest.TestCase):
-    @patch("airqo_etl_utils.datautils.BigQueryApi")
+    @patch("airqo_etl_utils.datautils.metadata.BigQueryApi")
     def test_compute_device_site_metadata_success(self, MockBigQueryApi):
         """Test successful computation of device site metadata."""
         mock_bigquery_api = MockBigQueryApi.return_value
@@ -467,7 +467,7 @@ class TestComputeDeviceSiteMetadata(unittest.TestCase):
         self.assertIn("next_offset_date", result.columns)
         self.assertEqual(result.iloc[0]["pollutant"], "pm2_5")
 
-    @patch("airqo_etl_utils.datautils.BigQueryApi")
+    @patch("airqo_etl_utils.datautils.metadata.BigQueryApi")
     def test_compute_device_site_metadata_empty_data(self, MockBigQueryApi):
         """Test handling of empty data from BigQuery."""
         mock_bigquery_api = MockBigQueryApi.return_value
@@ -492,7 +492,7 @@ class TestComputeDeviceSiteMetadata(unittest.TestCase):
     @patch(
         "airqo_etl_utils.datautils.DataUtils.compute_device_site_metadata_per_device"
     )
-    @patch("airqo_etl_utils.datautils.BigQueryApi")
+    @patch("airqo_etl_utils.datautils.metadata.BigQueryApi")
     def test_compute_device_site_metadata_future_end_date(
         self, mock_bigquery_api, mock_compute_metadata
     ):
@@ -547,7 +547,7 @@ class TestComputeDeviceSiteMetadata(unittest.TestCase):
 
 
 class TestExtractMostRecentMetadataRecord(unittest.TestCase):
-    @patch("airqo_etl_utils.datautils.BigQueryApi")
+    @patch("airqo_etl_utils.datautils.extract.BigQueryApi")
     @patch("airqo_etl_utils.datautils.DataUtils._get_metadata_table")
     def test_extract_most_recent_metadata_record_success(
         self, mock_get_metadata_table, MockBigQueryApi
@@ -587,7 +587,7 @@ class TestExtractMostRecentMetadataRecord(unittest.TestCase):
             order="Desc",
         )
 
-    @patch("airqo_etl_utils.datautils.BigQueryApi")
+    @patch("airqo_etl_utils.datautils.extract.BigQueryApi")
     @patch("airqo_etl_utils.datautils.DataUtils._get_metadata_table")
     def test_extract_most_recent_metadata_record_empty_data(
         self, mock_get_metadata_table, MockBigQueryApi
@@ -625,7 +625,7 @@ class TestExtractMostRecentMetadataRecord(unittest.TestCase):
             order="Desc",
         )
 
-    @patch("airqo_etl_utils.datautils.BigQueryApi")
+    @patch("airqo_etl_utils.datautils.extract.BigQueryApi")
     @patch("airqo_etl_utils.datautils.DataUtils._get_metadata_table")
     def test_extract_most_recent_metadata_record_table_not_found(
         self, mock_get_metadata_table, MockBigQueryApi
@@ -661,7 +661,7 @@ class TestExtractMostRecentMetadataRecord(unittest.TestCase):
             order="Desc",
         )
 
-    @patch("airqo_etl_utils.datautils.BigQueryApi")
+    @patch("airqo_etl_utils.datautils.extract.BigQueryApi")
     @patch("airqo_etl_utils.datautils.DataUtils._get_metadata_table")
     def test_extract_most_recent_metadata_record_query_error(
         self, mock_get_metadata_table, MockBigQueryApi

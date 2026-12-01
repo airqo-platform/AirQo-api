@@ -644,25 +644,42 @@ def mock_fetch_sites_from_api(monkeypatch):
 # ----------------------------------------------------------------
 @pytest.fixture
 def mock_bigquery_api(monkeypatch):
-    """Fixture to mock the BigQueryApi class."""
+    """Fixture to mock the BigQueryApi class in the datautils modules that build it."""
     mock_api = MagicMock()
-    monkeypatch.setattr("airqo_etl_utils.datautils.BigQueryApi", lambda: mock_api)
+    for module in ("metadata", "extract", "formatting"):
+        monkeypatch.setattr(
+            f"airqo_etl_utils.datautils.{module}.BigQueryApi", lambda: mock_api
+        )
     return mock_api
+
+
+DATAUTILS_MODULES = (
+    "metadata",
+    "extract",
+    "weather",
+    "api_format",
+    "cleaning",
+    "formatting",
+    "quality",
+)
 
 
 @pytest.fixture
 def mock_data_utils(monkeypatch):
-    """Fixture to mock the DataUtils module."""
+    """Fixture to mock the DataUtils name each datautils module calls through."""
     mock_utils = MagicMock()
-    monkeypatch.setattr("airqo_etl_utils.datautils.DataUtils", mock_utils)
+    for module in DATAUTILS_MODULES:
+        monkeypatch.setattr(f"airqo_etl_utils.datautils.{module}.DataUtils", mock_utils)
     return mock_utils
 
 
 @pytest.fixture
 def mock_data_validation_utils(monkeypatch):
-    """Fixture to mock the DataValidationUtils module."""
+    """Fixture to mock DataValidationUtils in every datautils module."""
     mock_validation = MagicMock()
-    monkeypatch.setattr(
-        "airqo_etl_utils.datautils.DataValidationUtils", mock_validation
-    )
+    for module in DATAUTILS_MODULES:
+        monkeypatch.setattr(
+            f"airqo_etl_utils.datautils.{module}.DataValidationUtils",
+            mock_validation,
+        )
     return mock_validation
