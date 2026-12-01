@@ -1024,6 +1024,25 @@ module.exports = {
                             </tr>`;
     return constants.EMAIL_BODY({ email, content, name });
   },
+  password_set: (firstName, lastName, email) => {
+    const name = [firstName, lastName].filter(Boolean).join(" ") || email;
+    const content = `<tr>
+                                <td
+                                    style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
+                                A password has been added to your AirQo account. You can now sign in with your email and password as well as your social sign-in.
+                                <br />
+                                If you did not add this password, please reset your password and reach out to your organization's administrator immediately.
+                                    <br />
+                                    <br />
+                                    If you are using the AirQo web platform, follow this link to access <a href="${constants.LOGIN_PAGE}">AirQo Nexus:</a>
+                                    <br />
+                                    Or Paste this link into your browser: ${constants.LOGIN_PAGE}
+                                    <br />
+                                    <br />
+                                </td>
+                            </tr>`;
+    return constants.EMAIL_BODY({ email, content, name });
+  },
   known_password_updated: (firstName, lastName, email) => {
     const name = firstName + " " + lastName;
     const content = `<tr>

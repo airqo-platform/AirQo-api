@@ -1,4 +1,5 @@
 const UserModel = require("@models/User");
+const OAuthCodeModel = require("@models/OAuthCode");
 const SubscriptionModel = require("@models/Subscription");
 const DashboardAnalyticsModel = require("@models/DashboardAnalytics");
 const VerifyTokenModel = require("@models/VerifyToken");
@@ -473,6 +474,9 @@ const RATE_LIMIT_WINDOWS = {
  * Note: call this function while the password hash is still present on the
  * user object. Strip the hash from the API response separately.
  */
+const FORGOT_PASSWORD_GENERIC_MESSAGE =
+  "If an account with that email exists, you will receive password reset instructions shortly.";
+
 function buildAuthMethods(user) {
   const hasOAuthProvider = !!(
     user.google_id ||
@@ -5175,13 +5179,17 @@ const createUserModule = {
 
       const userExists = await UserModel(tenant).exists(filter);
 
+      // Same status and message whether or not the account exists, so this
+      // endpoint cannot be used to discover registered emails.
       if (!userExists) {
-        return next(
-          new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
-            message:
-              "Sorry, the provided email or username does not belong to a registered user. Please make sure you have entered the correct information or sign up for a new account.",
-          }),
+        logger.warn(
+          `Forgot-password requested for an unregistered account in tenant: ${tenant}`,
         );
+        return {
+          success: true,
+          message: FORGOT_PASSWORD_GENERIC_MESSAGE,
+          status: httpStatus.OK,
+        };
       }
 
       const responseFromGenerateResetToken =
@@ -5223,7 +5231,7 @@ const createUserModule = {
             if (responseFromSendEmail.success === true) {
               return {
                 success: true,
-                message: "forgot email successfully sent",
+                message: FORGOT_PASSWORD_GENERIC_MESSAGE,
                 status: httpStatus.OK,
               };
             } else if (responseFromSendEmail.success === false) {
@@ -5663,6 +5671,46 @@ const createUserModule = {
     }
   },
 
+  exchangeOAuthCode: async (request, next) => {
+    try {
+      const { code, code_verifier } = request.body || {};
+      const tenant = isEmpty(request.query && request.query.tenant)
+        ? constants.DEFAULT_TENANT || "airqo"
+        : request.query.tenant;
+
+      const result = await OAuthCodeModel(tenant).consume({
+        code,
+        codeVerifier: code_verifier,
+      });
+
+      if (!result.success) {
+        logger.warn(`OAuth code exchange rejected: ${result.reason}`);
+        return next(
+          new HttpError("Invalid authorization code", httpStatus.BAD_REQUEST, {
+            message:
+              "The authorization code is invalid, expired, already used, or the code_verifier does not match.",
+          }),
+        );
+      }
+
+      return {
+        success: true,
+        message: "Authorization code exchanged successfully",
+        token: result.token,
+        status: httpStatus.OK,
+      };
+    } catch (error) {
+      logger.error(`🐛🐛 Internal Server Error ${error.message}`);
+      next(
+        new HttpError(
+          "Internal Server Error",
+          httpStatus.INTERNAL_SERVER_ERROR,
+          { message: error.message },
+        ),
+      );
+    }
+  },
+
   setPassword: async (request, next) => {
     try {
       const { password, confirmPassword } = request.body;
@@ -5710,6 +5758,26 @@ const createUserModule = {
               "A password is already configured for this account. Use the change password flow instead.",
           }),
         );
+      }
+
+      // Audit and notify the owner: a password added through this path
+      // becomes a new sign-in method on the account.
+      logger.info("Password set on account without a prior password", {
+        userId: String(request.user._id),
+        tenant,
+      });
+      if (updated.email) {
+        mailer
+          .passwordSet({
+            email: updated.email,
+            firstName: updated.firstName,
+            lastName: updated.lastName,
+          })
+          .catch((mailError) => {
+            logger.error(
+              `Failed to send password-set notification for user ${request.user._id}: ${mailError.message}`,
+            );
+          });
       }
 
       return {

@@ -778,3 +778,155 @@ describe("setGoogleAuth — redirect_after custom-scheme validation", () => {
     });
   });
 });
+
+describe("verifyLocalCredentials — login enumeration resistance", () => {
+  let verifyLocalCredentials;
+  const bcrypt = require("bcrypt");
+  const HttpError = class extends Error {};
+
+  before(() => {
+    const mod = proxyquire("@middleware/passport", {
+      "@models/User": sinon.stub(),
+      "@models/AccessToken": sinon.stub(),
+      "@models/Client": sinon.stub(),
+      "@models/Permission": sinon.stub(),
+      "@utils/common": {
+        winstonLogger: { warn: sinon.stub(), error: sinon.stub(), info: sinon.stub() },
+        mailer: {},
+        stringify: sinon.stub(),
+      },
+      "@services/atf.service": { AbstractTokenFactory: sinon.stub() },
+      "@utils/user.util": { _getEffectiveTokenStrategy: sinon.stub() },
+      "@utils/shared": {
+        HttpError,
+        logObject: sinon.stub(),
+        logText: sinon.stub(),
+        logElement: sinon.stub(),
+        extractErrorsFromRequest: sinon.stub().returns(null),
+      },
+      "@services/analytics.service": {},
+      "@config/passport-strategies": { configureStrategies: sinon.stub() },
+    });
+    verifyLocalCredentials = mod.verifyLocalCredentials;
+  });
+
+  afterEach(() => sinon.restore());
+
+  const userWithPassword = (plain) => {
+    const hash = bcrypt.hashSync(plain, 4);
+    return {
+      password: hash,
+      authenticateUser(candidate) {
+        return bcrypt.compareSync(candidate, this.password);
+      },
+    };
+  };
+
+  it("returns true for the correct password", () => {
+    expect(verifyLocalCredentials(userWithPassword("Secret#123"), "Secret#123")).to.equal(true);
+  });
+
+  it("returns false for a wrong password", () => {
+    expect(verifyLocalCredentials(userWithPassword("Secret#123"), "nope")).to.equal(false);
+  });
+
+  it("returns false for an unknown account and still performs a bcrypt compare", () => {
+    const spy = sinon.spy(bcrypt, "compareSync");
+    expect(verifyLocalCredentials(null, "anything")).to.equal(false);
+    expect(spy.calledOnce).to.equal(true);
+  });
+
+  it("returns false (not a thrown 500) for a social-only account with no password hash", () => {
+    const user = {
+      password: undefined,
+      authenticateUser: sinon.stub().throws(new Error("data and hash arguments required")),
+    };
+    expect(verifyLocalCredentials(user, "anything")).to.equal(false);
+    sinon.assert.notCalled(user.authenticateUser);
+  });
+
+  it("returns false when the password is not a string", () => {
+    expect(verifyLocalCredentials(userWithPassword("Secret#123"), undefined)).to.equal(false);
+  });
+});
+
+describe("persistOAuthResponseMode — opt-in OAuth code flow", () => {
+  let persistOAuthResponseMode, COOKIE;
+  const HttpError = class extends Error {
+    constructor(message, statusCode, errors) {
+      super(message);
+      this.statusCode = statusCode;
+      this.errors = errors;
+    }
+  };
+  const validChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+
+  before(() => {
+    const mod = proxyquire("@middleware/passport", {
+      "@models/User": sinon.stub(),
+      "@models/AccessToken": sinon.stub(),
+      "@models/Client": sinon.stub(),
+      "@models/Permission": sinon.stub(),
+      "@utils/common": {
+        winstonLogger: { warn: sinon.stub(), error: sinon.stub(), info: sinon.stub() },
+        mailer: {},
+        stringify: sinon.stub(),
+      },
+      "@services/atf.service": { AbstractTokenFactory: sinon.stub() },
+      "@utils/user.util": { _getEffectiveTokenStrategy: sinon.stub() },
+      "@utils/shared": {
+        HttpError,
+        logObject: sinon.stub(),
+        logText: sinon.stub(),
+        logElement: sinon.stub(),
+        extractErrorsFromRequest: sinon.stub().returns(null),
+      },
+      "@services/analytics.service": {},
+      "@config/passport-strategies": { configureStrategies: sinon.stub() },
+    });
+    persistOAuthResponseMode = mod.persistOAuthResponseMode;
+    COOKIE = mod.OAUTH_RESPONSE_MODE_COOKIE;
+  });
+
+  const makeRes = () => ({ cookie: sinon.stub(), clearCookie: sinon.stub() });
+
+  it("does nothing beyond clearing stale state when response_mode is absent", () => {
+    const req = { query: {}, cookies: {}, session: { oauthResponseMode: "stale" } };
+    const res = makeRes();
+    expect(persistOAuthResponseMode(req, res)).to.equal(null);
+    sinon.assert.notCalled(res.cookie);
+    sinon.assert.calledWith(res.clearCookie, COOKIE);
+    expect(req.session.oauthResponseMode).to.equal(undefined);
+  });
+
+  it("stores code mode with an optional PKCE challenge", () => {
+    const req = { query: { response_mode: "code", code_challenge: validChallenge }, cookies: {}, session: {} };
+    const res = makeRes();
+    expect(persistOAuthResponseMode(req, res)).to.equal(null);
+    sinon.assert.calledOnce(res.cookie);
+    const [name, value, opts] = res.cookie.firstCall.args;
+    expect(name).to.equal(COOKIE);
+    expect(JSON.parse(value)).to.deep.equal({ mode: "code", code_challenge: validChallenge });
+    expect(opts.httpOnly).to.equal(true);
+  });
+
+  it("captures the value stored by the start request on the callback request", () => {
+    const stored = JSON.stringify({ mode: "code", code_challenge: null });
+    const req = { query: {}, cookies: { [COOKIE]: stored }, session: {} };
+    persistOAuthResponseMode(req, makeRes());
+    expect(req.oauthResponseModeRaw).to.equal(stored);
+  });
+
+  it("rejects unknown response modes and malformed challenges", () => {
+    const bad = [
+      { response_mode: "token" },
+      { response_mode: "code", code_challenge: "short" },
+      { response_mode: "code", code_challenge: validChallenge, code_challenge_method: "plain" },
+    ];
+    for (const query of bad) {
+      const err = persistOAuthResponseMode({ query, cookies: {}, session: {} }, makeRes());
+      expect(err).to.be.instanceOf(HttpError);
+      expect(err.statusCode).to.equal(httpStatus.BAD_REQUEST);
+    }
+  });
+});

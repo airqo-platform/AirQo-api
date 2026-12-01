@@ -1219,6 +1219,25 @@ const setPassword = [
     }),
 ];
 
+const exchangeOAuthCode = [
+  body("code")
+    .exists()
+    .withMessage("code is required")
+    .bail()
+    .isString()
+    .withMessage("code must be a string")
+    .bail()
+    .matches(/^[A-Za-z0-9_-]{20,128}$/)
+    .withMessage("code is malformed"),
+  body("code_verifier")
+    .optional()
+    .isString()
+    .withMessage("code_verifier must be a string")
+    .bail()
+    .matches(/^[A-Za-z0-9._~-]{43,128}$/)
+    .withMessage("code_verifier must be 43-128 characters (RFC 7636)"),
+];
+
 const resetPassword = [
   param("token")
     .exists()
@@ -2165,6 +2184,7 @@ module.exports = {
   checkEmail,
   resetPassword,
   setPassword,
+  exchangeOAuthCode,
   verifyMobileEmail,
   getOrganizationBySlug,
   registerViaOrgSlug,

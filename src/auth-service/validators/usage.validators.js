@@ -176,6 +176,12 @@ const events = [
     .isFloat({ min: 0, max: 4 * 60 * 60 })
     .withMessage("duration_sec must be between 0 and 14400"),
   body("events.*.session_start").optional().isBoolean().withMessage("session_start must be a boolean"),
+  body("events.*.event_id")
+    .optional()
+    .isString()
+    .bail()
+    .matches(/^[A-Za-z0-9_-]{8,64}$/)
+    .withMessage("event_id must be 8-64 characters of letters, digits, '_' or '-'"),
 ];
 
 module.exports = {

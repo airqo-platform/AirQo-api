@@ -180,23 +180,58 @@ const recordApiCall = ({ tenant, user, uri, method } = {}) => {
   }
 };
 
+// ── Optional event de-duplication ────────────────────────────────────────────
+// Clients may send an `event_id` per page event. A replayed or retried event
+// with an id already seen for the same user within the window is dropped.
+// The cache is per process, so a replay that lands on another pod is still
+// counted: ingestion stays at-least-once across pods. Events without an
+// event_id are never de-duplicated (today's behaviour).
+const SEEN_EVENT_TTL_MS = 15 * 60 * 1000;
+const SEEN_EVENT_MAX = 50000;
+let seenEvents = new Map();
+
+const isDuplicateEvent = (userId, eventId, nowMs) => {
+  if (typeof eventId !== "string" || eventId.length === 0 || !userId) {
+    return false;
+  }
+  const key = `${userId}:${eventId}`;
+  const seenAt = seenEvents.get(key);
+  if (seenAt !== undefined && nowMs - seenAt < SEEN_EVENT_TTL_MS) return true;
+  if (seenAt !== undefined) seenEvents.delete(key);
+  seenEvents.set(key, nowMs);
+  // Map preserves insertion order, so the first keys are the oldest.
+  while (seenEvents.size > SEEN_EVENT_MAX) {
+    seenEvents.delete(seenEvents.keys().next().value);
+  }
+  return false;
+};
+
 /**
  * Records a batch of page events sent by the Nexus beacon. Events are bucketed
- * by server receipt time. Returns how many events were accepted.
+ * by server receipt time. Returns { accepted, duplicates }.
  */
-const recordPageEvents = ({ tenant, user, events } = {}) => {
+const recordPageEventsDetailed = ({ tenant, user, events } = {}) => {
   let accepted = 0;
+  let duplicates = 0;
   try {
-    if (!constants.USAGE_TRACKING_ENABLED || !Array.isArray(events)) return 0;
+    if (!constants.USAGE_TRACKING_ENABLED || !Array.isArray(events)) {
+      return { accepted, duplicates };
+    }
     const now = new Date();
     const entry = getEntry({ tenant: tenantOf(tenant), user, now });
-    if (!entry) return 0;
+    if (!entry) return { accepted, duplicates };
 
+    const userId = user && user._id ? String(user._id) : "";
+    const nowMs = now.getTime();
     const hour = now.getUTCHours();
     for (const event of events) {
       if (!event || (event.type && event.type !== "page_view")) continue;
       let key = normalisePath(event.path);
       if (!key) continue;
+      if (isDuplicateEvent(userId, event.event_id, nowMs)) {
+        duplicates += 1;
+        continue;
+      }
       if (!(key in entry.pages)) {
         if (entry.pageKeys >= constants.USAGE_MAX_KEYS_PER_ENTRY) {
           key = OTHER_KEY;
@@ -223,8 +258,11 @@ const recordPageEvents = ({ tenant, user, events } = {}) => {
   } catch (error) {
     logger.warn(`recordPageEvents failed: ${error.message}`);
   }
-  return accepted;
+  return { accepted, duplicates };
 };
+
+/** Backward-compatible wrapper: returns how many events were accepted. */
+const recordPageEvents = (args) => recordPageEventsDetailed(args).accepted;
 
 // ── Flush ─────────────────────────────────────────────────────────────────────
 const retentionExpiry = (day) =>
@@ -478,6 +516,7 @@ const getStats = () => ({
 // Test helper: drops buffered state without writing it.
 const _reset = () => {
   buffer = new Map();
+  seenEvents = new Map();
   inFlight = null;
   atCapacity = false;
   Object.assign(stats, {
@@ -500,6 +539,7 @@ const _reset = () => {
 module.exports = {
   recordApiCall,
   recordPageEvents,
+  recordPageEventsDetailed,
   flush,
   shutdown,
   getStats,
