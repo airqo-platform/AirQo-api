@@ -14,7 +14,7 @@ const UNKNOWN_ID = "64b7f0f0f0f0f0f0f0f0f0f0";
 describe("group util: creation and membership (in-memory MongoDB)", function () {
   this.timeout(30000);
 
-  let UserModel, GroupModel, groupUtil;
+  let UserModel, GroupModel, groupUtil, kafkaProducer;
   let runId = 0;
 
   before(async () => {
@@ -36,7 +36,23 @@ describe("group util: creation and membership (in-memory MongoDB)", function () 
     for (const name of Object.keys(mailer)) {
       if (typeof mailer[name] === "function") sinon.stub(mailer, name).resolves({ success: true });
     }
+    // group.util builds its Kafka client at load time; stub the producer it
+    // asks for, so create() publishes to a fake instead of a real broker.
+    kafkaProducer = {
+      connect: sinon.stub().resolves(),
+      send: sinon.stub().resolves(),
+      disconnect: sinon.stub().resolves(),
+    };
+    sinon.stub(require("kafkajs").Kafka.prototype, "producer").returns(kafkaProducer);
   });
+
+  // create() publishes fire-and-forget; wait until its producer disconnects.
+  const kafkaSettled = async () => {
+    const deadline = Date.now() + 5000;
+    while (!kafkaProducer.disconnect.called && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  };
 
   afterEach(() => sinon.restore());
 
@@ -88,6 +104,21 @@ describe("group util: creation and membership (in-memory MongoDB)", function () 
       const roles = await groupRolesFor(owner._id, grpId);
       expect(roles).to.have.length(1);
       expect(roles[0].role).to.exist;
+    });
+
+    it("publishes one group.created event and disconnects the producer", async () => {
+      const owner = await makeUser("owner");
+      const grpId = await createGroup(owner);
+      await kafkaSettled();
+      expect(kafkaProducer.connect.calledOnce).to.equal(true);
+      expect(kafkaProducer.send.calledOnce).to.equal(true);
+      const [message] = kafkaProducer.send.firstCall.args[0].messages;
+      expect(message.key).to.equal(grpId);
+      const event = JSON.parse(message.value);
+      expect(event.type).to.equal("group.created");
+      expect(String(event.payload.groupId)).to.equal(grpId);
+      expect(String(event.payload.createdBy)).to.equal(String(owner._id));
+      expect(kafkaProducer.disconnect.calledOnce).to.equal(true);
     });
 
     it("gives two groups whose titles produce the same base slug different slugs", async () => {
