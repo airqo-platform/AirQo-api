@@ -303,6 +303,11 @@ class BigQueryApi:
         Raises:
             google.cloud.exceptions.GoogleCloudError: If the job fails.
         """
+        # A run without data is a success, and an empty table leaves the existing data in place.
+        if dataframe.empty:
+            logger.info(f"No data to load into {table}.")
+            return
+
         # Delegate to the configured storage adapter
         dataframe.reset_index(drop=True, inplace=True)
         dataframe = self.validate_data(dataframe=dataframe, table=table)

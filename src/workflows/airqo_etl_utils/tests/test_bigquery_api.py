@@ -145,6 +145,16 @@ def test_fetch_raw_readings_empty(mock_bigquery_client):
         assert "No data found" in str(e.value)
 
 
+def test_load_data_without_rows_ends_without_a_load(mock_bigquery_client):
+    """Fails when an append of a table without rows reaches the storage layer or fails the task."""
+    api = BigQueryApi()
+
+    with mock.patch.object(BigQueryApi, "validate_data") as mock_validate_data:
+        api.load_data(pd.DataFrame(), table="project.dataset.raw_measurements")
+
+    mock_validate_data.assert_not_called()
+
+
 class TestFetchMaxMinValues(unittest.TestCase):
     @mock.patch("airqo_etl_utils.bigquery_api.bigquery.Client")
     def test_fetch_max_min_values_success(self, MockBigQueryClient):

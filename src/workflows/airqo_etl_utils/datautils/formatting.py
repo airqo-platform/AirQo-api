@@ -76,6 +76,11 @@ class _FormattingMixin:
         table, cols = DataUtils._get_table(
             datatype, device_category, frequency, device_network, extra_type
         )
+        # A run without data is a success, so an empty table goes through without formatting.
+        if data.empty:
+            logger.info(f"No data to format for {table}.")
+            return pd.DataFrame(columns=cols), table
+
         timestamp_columns = big_query_api.get_columns(
             table=table, column_type=[ColumnDataType.TIMESTAMP]
         )
