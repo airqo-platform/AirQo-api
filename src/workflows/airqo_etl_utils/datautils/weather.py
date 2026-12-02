@@ -74,28 +74,37 @@ class _WeatherMixin:
             "pr": "precipitation",
             "wd": "wind_direction",
         }
-        weather_data = []
-        station_groups = data.groupby("station")
-        for _, station_group in station_groups:
-            station = station_group.iloc[0]["station"]
-            time_groups = station_group.groupby("time")
+        readings = data.dropna(subset=["station", "time"]).sort_values(
+            ["station", "time"], kind="stable"
+        )
+        # The tables hold 64-bit values, so the humidity percentage is calculated in 64-bit.
+        readings = readings.assign(
+            parameter=readings["variable"].map(parameter_mappings),
+            value=readings["value"].astype("float64"),
+        )
+        # TAHMO reports relative humidity as a fraction, and the tables hold a percentage.
+        is_humidity = readings["parameter"] == "humidity"
+        readings.loc[is_humidity, "value"] = readings.loc[is_humidity, "value"] * 100
 
-            for _, time_group in time_groups:
-                timestamp = time_group.iloc[0]["time"]
-                timestamp_data = {"timestamp": timestamp, "station_code": station}
-
-                for _, row in time_group.iterrows():
-                    if row["variable"] in parameter_mappings.keys():
-                        parameter = parameter_mappings[row["variable"]]
-                        value = row["value"]
-                        if parameter == "humidity":
-                            value = value * 100
-
-                        timestamp_data[parameter] = value
-
-                weather_data.append(timestamp_data)
-
-        weather_data = pd.DataFrame(weather_data)
+        station_times = pd.MultiIndex.from_frame(
+            readings[["station", "time"]].drop_duplicates()
+        )
+        mapped = readings.dropna(subset=["parameter"])
+        weather_data = (
+            mapped.drop_duplicates(["station", "time", "parameter"], keep="last")
+            .pivot(index=["station", "time"], columns="parameter", values="value")
+            .reindex(index=station_times, columns=mapped["parameter"].unique())
+            .astype("float64")
+            .reset_index()
+            .rename(columns={"station": "station_code", "time": "timestamp"})
+        )
+        weather_data.columns.name = None
+        parameters = [
+            column
+            for column in weather_data.columns
+            if column not in ("station_code", "timestamp")
+        ]
+        weather_data = weather_data[["timestamp", "station_code"] + parameters]
 
         cols = [value for value in parameter_mappings.values()]
 
@@ -104,35 +113,6 @@ class _WeatherMixin:
         )
 
         return DataValidationUtils.remove_outliers_fix_types(weather_data)
-
-    @staticmethod
-    def extract_tahmo_data(
-        start_time: str, end_time: str, station_codes: List[str]
-    ) -> List[Dict]:
-        """
-        Extracts measurement data from the TAHMO API for a list of station codes over a specified time range.
-
-        Args:
-            start_time(str): Start timestamp in ISO 8601 format (e.g., "2024-01-01T00:00:00Z").
-            end_time(str): End timestamp in ISO 8601 format.
-            station_codes(list[str]): List of TAHMO station codes to query.
-
-        Returns:
-            list[dict]: A list of measurement records, each as a dictionary with keys such as "value", "variable", "station", and "time". If no data is available,returns an empty list.
-
-        Notes:
-            - Only data under the "controlled" measurement endpoint is fetched.
-            - Any station errors are logged but do not halt execution for other stations.
-        """
-        data_api = DataApi()
-
-        if not isinstance(station_codes, list):
-            raise TypeError("station_codes must be a list of station codes.")
-
-        stations = set(station_codes)
-        measurements = data_api.get_tahmo_data(start_time, end_time, stations)
-
-        return measurements.to_dict(orient="records")
 
     @staticmethod
     def aggregate_weather_data(data: pd.DataFrame) -> pd.DataFrame:
