@@ -1020,6 +1020,7 @@ const EMAIL_CATEGORIES = {
     "sendPasswordResetEmail",
     "updateForgottenPassword",
     "updateKnownPassword",
+    "passwordSet",
     "signInWithEmailLink",
     "deleteMobileAccountEmail",
     "inactiveAccount",
@@ -1929,6 +1930,12 @@ const mailer = {
         params.lastName,
         params.email,
       ),
+  ),
+  passwordSet: createMailerFunction(
+    "passwordSet", //
+    "CORE_CRITICAL",
+    (params) =>
+      msgs.password_set(params.firstName, params.lastName, params.email),
   ),
   updateKnownPassword: createMailerFunction(
     "updateKnownPassword", //

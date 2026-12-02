@@ -220,106 +220,44 @@ describe("create checklist UTIL", () => {
       expect(next.called).to.be.true;
     });
   });
-  describe.skip("delete()", () => {
-    it("should createChecklisteUtil.delete a checklist successfully", async () => {
-      // Stub generateFilter.checklists to return a successful response
-      const generateFilter = {
-        checklists: sinon.stub().resolves({ success: true }),
-      };
+  describe("delete()", () => {
+    let origChecklistModel, removeStub, filterStub;
 
-      // Stub ChecklistModel(tenant).remove to return a successful response
-      const ChecklistModel = {
-        remove: sinon.stub().resolves({ success: true }),
-      };
-
-      // Mock request object
-      const request = {
-        query: { tenant: "sampleTenant" },
-      };
-
-      // Call the createChecklisteUtil.delete function
-      const result = await createChecklisteUtil.delete(
-        request,
-        generateFilter,
-        ChecklistModel
-      );
-
-      // Assert the result
-      expect(result).to.deep.equal({ success: true });
-
-      // Verify that the stubs were called as expected
-      sinon.assert.calledOnce(generateFilter.checklists);
-      sinon.assert.calledWith(ChecklistModel.remove, {
-        filter: { success: true },
-      });
+    beforeEach(() => {
+      removeStub = sinon.stub();
+      origChecklistModel = rewireChecklisteUtil.__get__("ChecklistModel");
+      rewireChecklisteUtil.__set__("ChecklistModel", () => ({ remove: removeStub }));
+      filterStub = sinon.stub(generateFilter, "checklists");
     });
 
-    it("should handle an error from generateFilter.checklists", async () => {
-      // Stub generateFilter.checklists to return an error response
-      const generateFilter = {
-        checklists: sinon.stub().rejects(new Error("Generate Filter Error")),
-      };
-
-      // Mock request object
-      const request = {
-        query: { tenant: "sampleTenant" },
-      };
-
-      // Call the createChecklisteUtil.delete function
-      const result = await createChecklisteUtil.delete(
-        request,
-        generateFilter,
-        ChecklistModel
-      );
-
-      // Assert the result
-      expect(result).to.deep.equal({
-        success: false,
-        message: "Generate Filter Error",
-        status: httpStatus.INTERNAL_SERVER_ERROR,
-        errors: { message: "Generate Filter Error" },
-      });
-
-      // Verify that generateFilter.checklists was called once
-      sinon.assert.calledOnce(generateFilter.checklists);
+    afterEach(() => {
+      rewireChecklisteUtil.__set__("ChecklistModel", origChecklistModel);
+      sinon.restore();
     });
 
-    it("should handle an error from ChecklistModel.remove", async () => {
-      // Stub generateFilter.checklists to return a successful response
-      const generateFilter = {
-        checklists: sinon.stub().resolves({ success: true }),
-      };
+    it("removes the checklists matching the request's filter and returns the model's response", async () => {
+      const filter = { user_id: new ObjectId() };
+      filterStub.returns(filter);
+      const modelResponse = { success: true, message: "removed", status: httpStatus.OK };
+      removeStub.resolves(modelResponse);
+      const next = sinon.spy();
 
-      // Stub ChecklistModel(tenant).remove to return an error response
-      const ChecklistModel = {
-        remove: sinon.stub().rejects(new Error("Remove Default Error")),
-      };
+      const result = await rewireChecklisteUtil.delete({ query: { tenant: "airqo" }, params: {} }, next);
 
-      // Mock request object
-      const request = {
-        query: { tenant: "sampleTenant" },
-      };
+      expect(result).to.deep.equal(modelResponse);
+      expect(removeStub.firstCall.args[0]).to.deep.equal({ filter });
+      expect(next.called).to.equal(false);
+    });
 
-      // Call the createChecklisteUtil.delete function
-      const result = await createChecklisteUtil.delete(
-        request,
-        generateFilter,
-        ChecklistModel
-      );
+    it("passes a 500 to next() when removal throws", async () => {
+      filterStub.returns({});
+      removeStub.rejects(new Error("db down"));
+      const next = sinon.spy();
 
-      // Assert the result
-      expect(result).to.deep.equal({
-        success: false,
-        message: "Internal Server Error",
-        status: httpStatus.INTERNAL_SERVER_ERROR,
-        errors: { message: "Remove Default Error" },
-      });
+      const result = await rewireChecklisteUtil.delete({ query: { tenant: "airqo" }, params: {} }, next);
 
-      // Verify that generateFilter.checklists and ChecklistModel.remove were called as expected
-      sinon.assert.calledOnce(generateFilter.checklists);
-      sinon.assert.calledWith(ChecklistModel.remove, {
-        filter: { success: true },
-      });
+      expect(result).to.equal(undefined);
+      expect(next.firstCall.args[0].statusCode).to.equal(httpStatus.INTERNAL_SERVER_ERROR);
     });
   });
 });

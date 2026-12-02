@@ -32,6 +32,7 @@ from app.models.sync import SyncConfigValues, SyncDevice
 from app.services.diagnostics.evaluator import DiagnosticEvaluator
 from app.services.diagnostics.features import FeatureExtractor
 from app.services.diagnostics.issues import SEVERITY_RANK, extract_issues, max_severity
+from app.services.diagnostics.guidance import issue_impact
 from app.services.diagnostics.narrative import build_summary
 from app.services.diagnostics.policy import DEFAULT_POLICY, merge_policy
 from app.services.diagnostics.profile_model import DiagnosticModel, build_model
@@ -685,6 +686,10 @@ def build_fleet_daily_summary(
         "max_severity_counts": {},
         "new_issue_count": 0,
         "resolved_issue_count": 0,
+        "devices_running_well": 0,
+        "devices_with_new_issues": 0,
+        "devices_recovered": 0,
+        "devices_by_impact": {},
         "top_issues": [],
         "worst_devices": [],
     }
@@ -696,9 +701,11 @@ def build_fleet_daily_summary(
     if device_scope is not None:
         on_day = and_(on_day, DeviceDailyDiagnostic.device_id.in_(device_scope))
         issues_on_day = and_(issues_on_day, DeviceDailyIssue.device_id.in_(device_scope))
-    devices_diagnosed, devices_with_issues, average_score = db.query(
+    running_well = and_(DeviceDailyDiagnostic.issue_count == 0, DeviceDailyDiagnostic.lifecycle_state != "NO_DATA")
+    devices_diagnosed, devices_with_issues, devices_running_well, average_score = db.query(
         func.count(DeviceDailyDiagnostic.id),
         func.sum(case((DeviceDailyDiagnostic.issue_count > 0, 1), else_=0)),
+        func.sum(case((running_well, 1), else_=0)),
         func.avg(DeviceDailyDiagnostic.overall_health_score),
     ).filter(on_day).one()
     if not devices_diagnosed:
@@ -706,6 +713,7 @@ def build_fleet_daily_summary(
 
     summary["devices_diagnosed"] = devices_diagnosed
     summary["devices_with_issues"] = int(devices_with_issues or 0)
+    summary["devices_running_well"] = int(devices_running_well or 0)
     summary["average_health_score"] = round(float(average_score), 1) if average_score is not None else None
     summary["lifecycle_state_counts"] = dict(
         db.query(DeviceDailyDiagnostic.lifecycle_state, func.count(DeviceDailyDiagnostic.id))
@@ -720,9 +728,25 @@ def build_fleet_daily_summary(
         .group_by(DeviceDailyDiagnostic.max_severity)
         .all()
     }
-    summary["resolved_issue_count"] = sum(
-        len(codes or []) for (codes,) in db.query(DeviceDailyDiagnostic.resolved_issue_codes).filter(on_day).all()
-    )
+    resolved_rows = db.query(DeviceDailyDiagnostic.issue_count, DeviceDailyDiagnostic.resolved_issue_codes).filter(on_day).all()
+    summary["resolved_issue_count"] = sum(len(codes or []) for _, codes in resolved_rows)
+    # Resolved codes are the previous diagnosed day's issues that are gone, so a device with none
+    # left and some resolved had issues on its previous day and is clear now.
+    summary["devices_recovered"] = sum(1 for count, codes in resolved_rows if not count and codes)
+
+    impact_devices: Dict[str, set] = {}
+    new_devices = set()
+    for device_id, check_type, subsystem, is_new in (
+        db.query(DeviceDailyIssue.device_id, DeviceDailyIssue.check_type, DeviceDailyIssue.subsystem, DeviceDailyIssue.is_new)
+        .filter(issues_on_day)
+        .distinct()
+        .all()
+    ):
+        impact_devices.setdefault(issue_impact(check_type, subsystem), set()).add(device_id)
+        if is_new:
+            new_devices.add(device_id)
+    summary["devices_by_impact"] = {impact: len(ids) for impact, ids in impact_devices.items()}
+    summary["devices_with_new_issues"] = len(new_devices)
 
     device_count = func.count(func.distinct(DeviceDailyIssue.device_id))
     top_issue_rows = (

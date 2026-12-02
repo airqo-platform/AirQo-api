@@ -51,3 +51,11 @@ from app.models.health import (
     DeviceDailyIssue,
 )
 from app.models.status_codes import StatusCodeSet, StatusCode
+from app.models.collocation import (
+    CollocationSession,
+    CollocationSessionDevice,
+    CollocationSessionReference,
+    CollocationHourly,
+    CollocationSessionResult,
+    CollocationDeviceResult,
+)

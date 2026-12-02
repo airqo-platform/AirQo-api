@@ -294,6 +294,15 @@ router.get(
   userController.oauthCallback,
 );
 
+// Opt-in OAuth code flow: exchange the single-use code from the callback
+// redirect (started with ?response_mode=code) for the access token.
+router.post(
+  "/auth/token-exchange",
+  rateLimiter.login,
+  userValidations.exchangeOAuthCode,
+  userController.exchangeOAuthCode,
+);
+
 router.get("/auth/:provider", setOAuthProvider, authOAuth);
 
 // ================================
@@ -624,6 +633,7 @@ router.put(
 
 router.post(
   "/forgotPassword",
+  rateLimiter.passwordReset,
   userValidations.forgotPassword,
   userController.forgot,
 );

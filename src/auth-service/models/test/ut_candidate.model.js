@@ -48,9 +48,6 @@ describe("CandidateModel - Statics", () => {
     });
   });
 
-  describe.skip("list", () => {
-    // Skipped: list() uses countDocuments + aggregate chain that cannot be simply mocked
-  });
 
   describe("modify", () => {
     it("should modify an existing candidate and return success response", async () => {

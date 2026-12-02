@@ -66,9 +66,6 @@ describe("DepartmentSchema - Statics", () => {
     });
   });
 
-  describe.skip("Static Method: list", () => {
-    // Skipped: list() calls aggregate().match().lookup()... complex chain that can't be mocked simply
-  });
 
   describe("Static Method: modify", () => {
     it("should modify the department and return success response", async () => {

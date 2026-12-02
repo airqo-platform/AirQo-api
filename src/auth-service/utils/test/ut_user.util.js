@@ -2358,14 +2358,14 @@ describe("create-user-util", function () {
       // Assert the response from the function
       expect(response).to.deep.equal({
         success: true,
-        message: "forgot email successfully sent",
+        message:
+          "If an account with that email exists, you will receive password reset instructions shortly.",
         status: httpStatus.OK,
-        // Include other data you expect in the response
       });
       sinon.assert.notCalled(next);
     });
 
-    it("should call next with a 400 error and not invoke modify or mailer when user does not exist", async () => {
+    it("should return the same generic 200 response and not invoke modify or mailer when user does not exist", async () => {
       const request = {
         body: {},
         query: { tenant: "your-tenant" },
@@ -2376,13 +2376,17 @@ describe("create-user-util", function () {
       existsStub.resolves(false);
       sinon.stub(mailer, "forgot").resolves({});
 
-      await rewireCreateUser.forgotPassword(request, next);
+      const response = await rewireCreateUser.forgotPassword(request, next);
 
-      sinon.assert.calledOnce(next);
-      const errorArg = next.firstCall.args[0];
-      expect(errorArg).to.be.instanceOf(Error);
-      expect(errorArg.statusCode).to.equal(httpStatus.BAD_REQUEST);
+      expect(response).to.deep.equal({
+        success: true,
+        message:
+          "If an account with that email exists, you will receive password reset instructions shortly.",
+        status: httpStatus.OK,
+      });
+      sinon.assert.notCalled(next);
       sinon.assert.notCalled(modifyStub);
+      sinon.assert.notCalled(mailer.forgot);
     });
 
     // Add more test cases to cover other scenarios
@@ -2812,7 +2816,6 @@ describe("create-user-util", function () {
 
     // Skipped: requires a live Firestore instance — Firestore collection deletion
     // hangs in unit tests without proper Firebase emulator setup.
-    it.skip("should successfully delete the user account and associated Firestore documents", async () => {});
 
     it("should return failure response if the token is invalid", async () => {
       const userId = "user123";
@@ -4017,5 +4020,103 @@ describe("_getEnhancedProfile", () => {
     expect(result.data).to.not.have.property("network_roles");
     expect(result.data).to.not.have.property("networks");
     expect(result.data).to.not.have.property("my_networks");
+  });
+});
+
+describe("setPassword — owner notification and audit", () => {
+  let util, origUserModel, origMailer, findOneAndUpdate, exists, passwordSet;
+  const userId = new ObjectId();
+  const makeRequest = () => ({
+    body: { password: "NewPass123", confirmPassword: "NewPass123" },
+    query: { tenant: "airqo" },
+    user: { _id: userId },
+  });
+
+  beforeEach(() => {
+    util = rewire("@utils/user.util");
+    origUserModel = util.__get__("UserModel");
+    origMailer = util.__get__("mailer");
+    findOneAndUpdate = sinon.stub();
+    exists = sinon.stub().returns({ lean: () => Promise.resolve(true) });
+    passwordSet = sinon.stub().resolves({ success: true });
+    util.__set__("UserModel", () => ({ findOneAndUpdate, exists }));
+    util.__set__("mailer", { passwordSet });
+  });
+
+  afterEach(() => {
+    util.__set__("UserModel", origUserModel);
+    util.__set__("mailer", origMailer);
+    sinon.restore();
+  });
+
+  it("emails the owner after a first password is set", async () => {
+    findOneAndUpdate.resolves({ email: "owner@example.com", firstName: "Ada", lastName: "L" });
+    const next = sinon.spy();
+    const result = await util.setPassword(makeRequest(), next);
+    expect(result).to.include({ success: true, status: httpStatus.OK });
+    sinon.assert.notCalled(next);
+    sinon.assert.calledOnceWithExactly(passwordSet, {
+      email: "owner@example.com",
+      firstName: "Ada",
+      lastName: "L",
+    });
+    // Scoped to the authenticated user and only when no password exists.
+    const [filter] = findOneAndUpdate.firstCall.args;
+    expect(filter).to.deep.equal({ _id: userId, hasSetPassword: { $ne: true } });
+  });
+
+  it("does not email when a password already exists", async () => {
+    findOneAndUpdate.resolves(null);
+    const next = sinon.spy();
+    await util.setPassword(makeRequest(), next);
+    sinon.assert.calledOnce(next);
+    expect(next.firstCall.args[0].message).to.equal("Password already set");
+    sinon.assert.notCalled(passwordSet);
+  });
+
+  it("still succeeds when the notification email fails", async () => {
+    findOneAndUpdate.resolves({ email: "owner@example.com" });
+    passwordSet.rejects(new Error("smtp down"));
+    const next = sinon.spy();
+    const result = await util.setPassword(makeRequest(), next);
+    expect(result).to.include({ success: true });
+    sinon.assert.notCalled(next);
+  });
+});
+
+describe("exchangeOAuthCode", () => {
+  let util, origModel, consume;
+
+  beforeEach(() => {
+    util = rewire("@utils/user.util");
+    origModel = util.__get__("OAuthCodeModel");
+    consume = sinon.stub();
+    util.__set__("OAuthCodeModel", () => ({ consume }));
+  });
+
+  afterEach(() => {
+    util.__set__("OAuthCodeModel", origModel);
+    sinon.restore();
+  });
+
+  it("returns the token for a valid code", async () => {
+    consume.resolves({ success: true, token: "jwt-123" });
+    const next = sinon.spy();
+    const result = await util.exchangeOAuthCode(
+      { body: { code: "abc", code_verifier: "v" }, query: {} },
+      next,
+    );
+    expect(result).to.include({ success: true, token: "jwt-123", status: httpStatus.OK });
+    sinon.assert.calledWith(consume, { code: "abc", codeVerifier: "v" });
+    sinon.assert.notCalled(next);
+  });
+
+  it("returns 400 for an invalid, expired or reused code", async () => {
+    consume.resolves({ success: false, reason: "invalid_code" });
+    const next = sinon.spy();
+    const result = await util.exchangeOAuthCode({ body: { code: "abc" }, query: {} }, next);
+    expect(result).to.equal(undefined);
+    sinon.assert.calledOnce(next);
+    expect(next.firstCall.args[0].statusCode).to.equal(httpStatus.BAD_REQUEST);
   });
 });

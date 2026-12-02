@@ -150,10 +150,6 @@ describe("logSchema statics", () => {
     });
   });
 
-  describe.skip("list method", () => {
-    // Skipped: list() calls aggregate().match().sort().skip().limit().allowDiskUse() then countDocuments()
-    // The aggregate builder chain cannot be mocked with simple .resolves() stubs.
-  });
 
   describe("modify method", () => {
     it("should modify and return the updated Log", async () => {

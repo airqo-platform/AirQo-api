@@ -1,11 +1,4 @@
 require("module-alias/register");
-const rewire = require("rewire");
-// Register model in-memory so factory succeeds without DB
-try {
-  const _schema = rewire("@models/Role").__get__("RoleSchema");
-  const mongoose = require("mongoose");
-  if (!mongoose.modelNames().includes("roles")) mongoose.model("roles", _schema);
-} catch (_) {}
 const chai = require("chai");
 const expect = chai.expect;
 const sinon = require("sinon");
@@ -45,10 +38,6 @@ describe("RoleSchema static methods", () => {
     });
   });
 
-  describe.skip("list method", () => {
-    // Skipped: list() uses this.aggregate().match().sort().lookup()... builder chain
-    // plus this.countDocuments() — both require DB-free stubs beyond simple .resolves().
-  });
 
   describe("modify method", () => {
     it("should modify the role and return the updated data", async () => {
