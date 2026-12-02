@@ -1,0 +1,136 @@
+require("module-alias/register");
+const { expect } = require("chai");
+const sinon = require("sinon");
+const proxyquire = require("proxyquire").noCallThru();
+
+// The upstream log call is deliberately not awaited by the function under test.
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+describe("feed.util fetchExternalDeviceData error alerting", () => {
+  let axiosGet;
+  let logger;
+  let shouldAllowLog;
+  let cooldowns;
+  let createFeed;
+  let throwOnConstruct;
+
+  const device = {
+    _id: "device-1",
+    serial_number: "serial-1",
+    network: "iqair",
+    api_code: "https://vendor.example.com/v2/serial-1",
+  };
+  const adapter = {
+    api_code_is_full_url: true,
+    api_base_url: "https://vendor.example.com",
+    auth_type: "none",
+  };
+  const vendorError = (status) =>
+    Object.assign(new Error(`Request failed with status code ${status}`), {
+      response: { status },
+    });
+
+  beforeEach(() => {
+    axiosGet = sinon.stub();
+    logger = { error: sinon.stub(), warn: sinon.stub(), info: sinon.stub() };
+    shouldAllowLog = sinon.stub().resolves(true);
+    cooldowns = [];
+    throwOnConstruct = false;
+    createFeed = proxyquire("@utils/feed.util", {
+      axios: { get: axiosGet },
+      log4js: { getLogger: () => logger },
+      "@config/redis": {},
+      "@utils/device.util": {},
+      "@utils/network.util": { getNetworkAdapter: sinon.stub() },
+      "@utils/common": {
+        generateDateFormatWithoutHrs: () => "",
+        isDate: () => false,
+        LogThrottleManager: function(minutes) {
+          if (throwOnConstruct) throw new Error("no database");
+          cooldowns.push(minutes);
+          this.shouldAllowLog = shouldAllowLog;
+        },
+      },
+    });
+  });
+
+  afterEach(() => sinon.restore());
+
+  [401, 403, 429].forEach((status) => {
+    it(`alerts on the first ${status}, keyed by status and device for a day`, async () => {
+      axiosGet.rejects(vendorError(status));
+      const result = await createFeed.fetchExternalDeviceData({ device, adapter });
+      await flush();
+
+      sinon.assert.calledOnceWithExactly(
+        shouldAllowLog,
+        `EXTERNAL_FEED_${status}:device-1`
+      );
+      expect(cooldowns).to.deep.equal([24 * 60]);
+      sinon.assert.calledOnce(logger.error);
+      sinon.assert.notCalled(logger.warn);
+      expect(result).to.deep.equal({
+        success: false,
+        message: `Upstream API error for network "iqair": Request failed with status code ${status}`,
+        reason: "upstream_api_error",
+        status,
+      });
+    });
+  });
+
+  it("logs repeats at warn and returns the same result", async () => {
+    shouldAllowLog.resolves(false);
+    axiosGet.rejects(vendorError(403));
+    const result = await createFeed.fetchExternalDeviceData({ device, adapter });
+    await flush();
+
+    sinon.assert.notCalled(logger.error);
+    sinon.assert.calledOnce(logger.warn);
+    expect(result.status).to.equal(403);
+    expect(result.reason).to.equal("upstream_api_error");
+  });
+
+  it("still alerts when the throttle is unavailable", async () => {
+    throwOnConstruct = true;
+    axiosGet.rejects(vendorError(403));
+    await createFeed.fetchExternalDeviceData({ device, adapter });
+    await flush();
+    sinon.assert.calledOnce(logger.error);
+  });
+
+  it("does not wait for the throttle before responding", async () => {
+    shouldAllowLog.returns(new Promise(() => {}));
+    axiosGet.rejects(vendorError(403));
+    const result = await createFeed.fetchExternalDeviceData({ device, adapter });
+    expect(result.status).to.equal(403);
+  });
+
+  it("identifies a device without an _id by its serial number", async () => {
+    axiosGet.rejects(vendorError(403));
+    await createFeed.fetchExternalDeviceData({
+      device: { ...device, _id: undefined },
+      adapter,
+    });
+    await flush();
+    sinon.assert.calledWith(shouldAllowLog, "EXTERNAL_FEED_403:serial-1");
+  });
+
+  it("leaves 404 and 5xx at warn without using the throttle", async () => {
+    for (const status of [404, 500]) {
+      axiosGet.rejects(vendorError(status));
+      await createFeed.fetchExternalDeviceData({ device, adapter });
+    }
+    await flush();
+    sinon.assert.notCalled(shouldAllowLog);
+    sinon.assert.notCalled(logger.error);
+    sinon.assert.calledTwice(logger.warn);
+  });
+
+  it("leaves no-response failures at error without using the throttle", async () => {
+    axiosGet.rejects(Object.assign(new Error("refused"), { code: "ECONNREFUSED" }));
+    await createFeed.fetchExternalDeviceData({ device, adapter });
+    await flush();
+    sinon.assert.notCalled(shouldAllowLog);
+    sinon.assert.calledOnce(logger.error);
+  });
+});

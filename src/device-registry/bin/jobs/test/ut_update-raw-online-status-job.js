@@ -3,6 +3,7 @@ const sinon = require("sinon");
 const { expect } = require("chai");
 const {
   updateRawOnlineStatus,
+  runOnOneReplica,
   STATUSES_FOR_PRIMARY_UPDATE,
 } = require("@bin/jobs/update-raw-online-status-job");
 const constants = require("@config/constants");
@@ -11,6 +12,7 @@ const DeviceUptimeModel = require("@models/DeviceUptime");
 const SiteModel = require("@models/Site");
 const createDeviceUtil = require("@utils/device.util");
 const createFeedUtil = require("@utils/feed.util");
+const { LogThrottleManager } = require("@utils/common");
 
 // Global hook: create the query DB connection object so DeviceModel("airqo")
 // can resolve a model to stub. No real queries ever execute — every
@@ -51,6 +53,49 @@ describe("updateRawOnlineStatusJob", () => {
 
   afterEach(() => {
     sinon.restore();
+  });
+
+  describe("runOnOneReplica", () => {
+    let claimStub;
+    let findStub;
+
+    beforeEach(() => {
+      claimStub = sinon.stub(LogThrottleManager.prototype, "shouldAllowLog");
+      // A failing query ends the run early; being called proves the job ran.
+      findStub = sinon
+        .stub(DeviceModel("airqo"), "find")
+        .throws(new Error("stop here"));
+    });
+
+    it("runs the job when this replica claims the run", async () => {
+      claimStub.resolves(true);
+      await runOnOneReplica();
+      sinon.assert.calledOnce(claimStub);
+      sinon.assert.calledOnce(findStub);
+    });
+
+    it("skips the job when another replica has claimed the run", async () => {
+      claimStub.resolves(false);
+      await runOnOneReplica();
+      sinon.assert.notCalled(findStub);
+    });
+
+    it("runs the job when the claim cannot be checked", async () => {
+      claimStub.rejects(new Error("database down"));
+      await runOnOneReplica();
+      sinon.assert.calledOnce(findStub);
+    });
+
+    it("does not claim the run while shutting down", async () => {
+      global.isShuttingDown = true;
+      try {
+        await runOnOneReplica();
+      } finally {
+        delete global.isShuttingDown;
+      }
+      sinon.assert.notCalled(claimStub);
+      sinon.assert.notCalled(findStub);
+    });
   });
 
   describe("STATUSES_FOR_PRIMARY_UPDATE constant", () => {

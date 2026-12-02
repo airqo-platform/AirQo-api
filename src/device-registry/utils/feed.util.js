@@ -2,7 +2,11 @@ const axios = require("axios");
 const isEmpty = require("is-empty");
 const constants = require("@config/constants");
 const redis = require("@config/redis");
-const { generateDateFormatWithoutHrs, isDate } = require("@utils/common");
+const {
+  generateDateFormatWithoutHrs,
+  isDate,
+  LogThrottleManager,
+} = require("@utils/common");
 const cleanDeep = require("clean-deep");
 const { logObject, logText, logElement } = require("@utils/shared");
 const httpStatus = require("http-status");
@@ -27,6 +31,34 @@ const redactUrl = (raw) => {
     return u.toString();
   } catch {
     return raw;
+  }
+};
+
+// A rejected credential or rate limit on one device recurs on every poll, from
+// every replica, until someone fixes it. One Slack alert per device and status
+// per day is enough; repeats are logged at warn (not sent to Slack).
+const UPSTREAM_ALERT_COOLDOWN_MINUTES = 24 * 60;
+
+/**
+ * Log an actionable vendor error (401/403/429) at error level the first time it
+ * is seen for a device in the cooldown window, and at warn after that. The
+ * claim lives in MongoDB, so it is shared by all replicas of an environment.
+ * Never rejects, and alerts if the claim cannot be made.
+ */
+const logActionableUpstreamError = async ({ device, deviceRef, status, logMsg }) => {
+  let shouldAlert = true;
+  try {
+    const throttle = new LogThrottleManager(UPSTREAM_ALERT_COOLDOWN_MINUTES);
+    shouldAlert = await throttle.shouldAllowLog(
+      `EXTERNAL_FEED_${status}:${device._id || deviceRef}`
+    );
+  } catch (error) {
+    logger.warn(`Upstream alert throttle unavailable: ${error.message}`);
+  }
+  if (shouldAlert) {
+    logger.error(logMsg);
+  } else {
+    logger.warn(logMsg);
   }
 };
 
@@ -663,7 +695,8 @@ const createFeed = {
         `fetchExternalDeviceData failed for device "${deviceRef}" ` +
         `(network: ${device.network}${url ? `, url: ${redactUrl(url)}` : ""}): ${error.message}`;
       // Actionable auth/rate-limit errors require operator attention and go to
-      // logger.error so Slack is notified:
+      // logger.error so Slack is notified, at most once per device and status
+      // per day (see logActionableUpstreamError):
       //   401 — credentials rejected (token expired or wrong)
       //   403 — permission denied (token lacks access)
       //   429 — rate limited (polling too frequent)
@@ -679,7 +712,8 @@ const createFeed = {
       } else if (!error.response) {
         logger.error(logMsg);
       } else if (ACTIONABLE_STATUSES.includes(error.response.status)) {
-        logger.error(logMsg);
+        // Not awaited: logging must not delay the response to the caller.
+        logActionableUpstreamError({ device, deviceRef, status, logMsg });
       } else {
         logger.warn(logMsg);
       }

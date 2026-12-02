@@ -3,6 +3,7 @@ const constants = require("@config/constants");
 const log4js = require("log4js");
 const logger = log4js.getLogger(`${constants.ENVIRONMENT} -- migration-runner`);
 const SiteModel = require("@models/Site");
+const LogThrottleModel = require("@models/LogThrottle");
 
 // Import all migrations
 const networkStatusMigration = require("@migrations/network-status-indexes");
@@ -51,6 +52,35 @@ async function resetGeocodingExclusionFields() {
   }
 }
 
+// Drops the log throttle TTL index that counted from createdAt. While it exists
+// it keeps expiring records 30 days after creation, however recently they were
+// claimed. Checked on every startup rather than tracked as a one-off, because a
+// pod on the previous release that restarts mid-rollout would recreate it.
+async function dropLegacyLogThrottleTtlIndex() {
+  const tenant = constants.DEFAULT_TENANT || "airqo";
+
+  try {
+    const Model = LogThrottleModel(tenant);
+    // Resolves once the replacement index is built, so records always have a TTL.
+    await Model.init();
+    const indexes = await Model.collection.indexes();
+    const legacy = indexes.find(
+      ({ key, expireAfterSeconds }) =>
+        expireAfterSeconds !== undefined &&
+        Object.keys(key).length === 1 &&
+        key.createdAt === 1,
+    );
+    if (!legacy) return;
+
+    await Model.collection.dropIndex(legacy.name);
+    logger.info(`Dropped legacy log throttle TTL index "${legacy.name}"`);
+  } catch (error) {
+    // Another replica dropped it first (IndexNotFound).
+    if (error.code === 27) return;
+    logger.error(`dropLegacyLogThrottleTtlIndex: ${error.message}`);
+  }
+}
+
 async function runStartupMigrations() {
   // Each migration runs in its own try-catch so one failure never blocks the
   // others. networkStatusMigration uses getRawTenantDB (raw driver, not
@@ -77,6 +107,8 @@ async function runStartupMigrations() {
     logger.error(`🐛🐛 resetGeocodingExclusionFields failed: ${error.message}`);
   }
 
+  await dropLegacyLogThrottleTtlIndex();
+
   try {
     await siteLocationGeospatialIndexMigration.executeMigration();
   } catch (error) {
@@ -87,3 +119,4 @@ async function runStartupMigrations() {
 }
 
 module.exports = runStartupMigrations;
+module.exports.dropLegacyLogThrottleTtlIndex = dropLegacyLogThrottleTtlIndex;
