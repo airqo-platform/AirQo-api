@@ -1,17 +1,6 @@
-"""DataUtils package.
+"""The ``DataUtils`` class combines one mixin class from the module of each concern.
 
-``from airqo_etl_utils.datautils import DataUtils`` gives one class composed
-from per-concern mixins, so each pipeline stage lives in its own module:
-
-* :mod:`.metadata`   — device/site retrieval, caching, normalizers
-* :mod:`.extract`    — BigQuery/PurpleAir extraction, deduplication
-* :mod:`.weather`    — weather transform/aggregation
-* :mod:`.api_format` — events-API payload shaping, nested-key mapping
-* :mod:`.cleaning`   — low-cost/BAM sensor cleaning + aggregation
-* :mod:`.formatting` — BigQuery/Kafka formatting, table/schema helpers
-* :mod:`.quality`    — Great Expectations quality-check orchestration
-
-Add new code to the relevant module (or a new one), never to this file.
+Add a method to the module of its concern, and register a new module in this file in the imports, in the base classes and in the loop that sets ``DataUtils``.
 """
 from . import metadata as _metadata
 from . import extract as _extract
@@ -39,11 +28,10 @@ class DataUtils(
     _FormattingMixin,
     _QualityMixin,
 ):
-    """Facade over the per-concern mixins; see module docstring."""
+    """The class gives every method of the concern modules under one name."""
 
 
-# Method bodies call ``DataUtils.<method>`` by name, so the composed class is
-# set as ``DataUtils`` in each mixin module.
+# The methods call ``DataUtils.<method>`` by name, so each module gets the combined class.
 for _module in (
     _metadata,
     _extract,

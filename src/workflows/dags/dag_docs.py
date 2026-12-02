@@ -274,7 +274,7 @@ This pipeline computes additional metadata for AirQo devices, such as pollutant 
 - BigQuery: `data_quality.devices_computed_metadata` (staging/production)
 
 #### References:
-- `compute_device_site_metadata` method in `datautils/metadata.py` (#sym:compute_device_site_metadata)
+- `compute_device_site_metadata` method in `meta_data_utils.py` (#sym:compute_device_site_metadata)
 - `compute_store_devices_metadata` DAG in `meta_data.py` (#sym:compute_store_devices_metadata)
 """
 

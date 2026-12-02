@@ -103,16 +103,14 @@ jobs:
       REDIS_SERVER: ${{ secrets.REDIS_SERVER }}
       REDIS_PORT: ${{ secrets.REDIS_PORT }}
 
-  # Unit tests and the DAG import test for workflows, run inside the workflows
-  # image. A failing test fails this job.
+  # A failed workflows test fails this job, which runs the tests inside the workflows image.
   workflows-tests:
     runs-on: ubuntu-latest
     name: Tests for workflows
     steps:
       - uses: actions/checkout@v3
 
-      # Run only when workflows files (or this workflow) changed. When the
-      # base commit can't be determined, run anyway.
+      # The job runs when a workflows file or this file changed, and in every case when the base commit is unknown.
       - name: Check for changes in workflows
         id: changes
         env:

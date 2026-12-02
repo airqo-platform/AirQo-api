@@ -5,12 +5,10 @@ from pathlib import Path
 
 DAG_FOLDER = Path(__file__).resolve().parents[2] / "dags"
 
-# Files in the DAG folder that register no DAG: two hold documentation strings
-# and data_summary.py has its DAG call commented out.
+# Two of these files hold documentation strings, and the DAG call of data_summary.py is switched off.
 FILES_WITHOUT_DAGS = {"dag_docs.py", "task_docs.py", "data_summary.py"}
 
-# Runs in its own interpreter, so the DAG files import the installed libraries
-# and none of the stand-in modules the test session registers.
+# The script runs in a separate interpreter so that the DAG files import the installed libraries.
 LOAD_DAG_FOLDER = """
 import json
 import sys
