@@ -19,6 +19,7 @@ from urllib.parse import parse_qs
 from airqo_etl_utils.http_client import HttpClient
 
 from airqo_etl_utils.utils import Utils
+from airqo_etl_utils.utils.auth import AuthHeaderBuilder, redact_secrets
 from .config import configuration
 from .constants import DeviceCategory, DeviceNetwork, MetaDataType
 from .cache import TTLCache
@@ -267,6 +268,7 @@ class DataApi:
     @retry(
         stop=stop_after_attempt(MAX_RETRIES),
         wait=wait_exponential(multiplier=1, max=120),
+        reraise=True,
     )
     def _fetch_metadata(
         self, endpoint: str, metadatatype: MetaDataType, params: Dict[str, Any]
@@ -303,8 +305,9 @@ class DataApi:
                         },
                     }
             except Exception as e:
+                # A caller must tell a failed registry read from an empty registry.
                 logger.exception(f"Failed to fetch devices: {e}. Params: {params}")
-                return []
+                raise
         logger.info(f"Total devices fetched: {len(response_data)}")
         return response_data
 
@@ -966,165 +969,6 @@ class DataApi:
 
             self._request("devices/sites", params, site, "put")
 
-    def get_airnow_data(
-        self, start_date_time: str, end_date_time: str
-    ) -> List[Dict[str, Any]]:
-        """
-        Fetches air quality data from the AirNow API within a specified time range.
-
-        Args:
-            start_date_time (str): The start date and time in string format.
-            end_date_time (str): The end date and time in string format.
-
-        Returns:
-            List[Dict[str, Any]]: A list of dictionaries containing air quality data.
-
-        Notes:
-            - The function retrieves integration details from the configuration.
-            - It formats the date-time inputs to match the API's expected format.
-            - The request parameters include spatial and pollutant filters.
-            - The API response is fetched using `self._request()`.
-        """
-        integration = configuration.INTEGRATION_DETAILS.get(
-            DeviceNetwork.METONE.str, None
-        )
-        boundary_box = integration.get("extras", {}).get("boundary_box", "")
-        parameters = integration.get("extras", {}).get("parameters", "")
-        endpoint = "aq/data"
-        params = {
-            "startDate": start_date_time,
-            "endDate": end_date_time,
-            "parameters": parameters,
-            "BBOX": boundary_box,
-            "format": "application/json",
-            "verbose": 1,
-            "nowcastonly": 1,
-            "includerawconcentrations": 1,
-            "dataType": "B",
-        }
-
-        params.update(integration.get("auth", None))
-        return self._request(endpoint, params, network=DeviceNetwork.METONE)
-
-    def __apply_airqo_auth(
-        self, integration: dict, headers: dict, params: dict
-    ) -> Tuple[Dict, Dict]:
-        """
-        Auth handler for DeviceNetwork.AIRQO.
-        """
-        headers.update(integration.get("auth", {}))
-        token = integration.get("secret", {}).get("token")
-        if token:
-            params["token"] = token
-        return headers, params
-
-    def __apply_tahmo_auth(self, integration: dict, headers: dict) -> Tuple[Dict, None]:
-        """
-        Auth handler for DeviceNetwork.TAHMO.
-        """
-        api_key = integration.get("auth").get("api_key")
-        secret = integration.get("secret").get("secret")
-
-        if api_key and secret:
-            headers.update(urllib3.make_headers(basic_auth=f"{api_key}:{secret}"))
-        return headers, None
-
-    def __add_auth_headers(
-        self,
-        network: DeviceNetwork,
-        integration: dict,
-        headers: dict,
-        params: Optional[dict] = None,
-    ) -> Tuple[Dict | Any, Any]:
-        """
-        Updates headers and params based on network-specific authentication requirements.
-
-        Args:
-            network (DeviceNetwork): The device network for which to apply auth.
-            integration(dict): Integration config containing auth info.
-            headers(dict): Request headers to be updated.
-            params(dict): Request parameters to be updated.
-        """
-        if not integration.get("auth"):
-            return None, None
-
-        if network == DeviceNetwork.AIRQO:
-            return self.__apply_airqo_auth(integration, headers, params)
-        elif network == DeviceNetwork.TAHMO:
-            return self.__apply_tahmo_auth(integration, headers)
-
-    def get_purpleair_data(
-        self,
-        start_date_time: str,
-        end_date_time: str,
-        sensor,
-    ) -> dict:
-        fields: str = (
-            "humidity,humidity_a,humidity_b,temperature,temperature_a,temperature_b,"
-        )
-        "pressure,pressure_a,pressure_b,pm1.0_atm,pm1.0_atm_a,pm1.0_atm_b,"
-        "pm2.5_atm,pm2.5_atm_a,pm2.5_atm_b,pm10.0_atm,pm10.0_atm_a,pm10.0_atm_b,"
-        "voc,voc_a,voc_b"
-        params = {
-            "fields": fields,
-            "start_timestamp": start_date_time,
-            "end_timestamp": end_date_time,
-        }
-
-        response = self._request(
-            endpoint=f"/sensors/{sensor}/history",
-            params=params,
-            network=DeviceNetwork.PURPLEAIR,
-        )
-
-        return response if response else {}
-
-    def get_tahmo_data(
-        self, start_time: str, end_time: str, stations: List[str]
-    ) -> pd.DataFrame:
-        """
-        Extracts measurement data from the TAHMO API for a list of station codes over a specified time range.
-        """
-        all_data: List = []
-        params = {
-            "start": start_time,
-            "end": end_time,
-        }
-        stations = set(stations)
-        columns = ["value", "variable", "station", "time"]
-
-        for code in stations:
-            try:
-                response = self._request(
-                    f"/services/measurements/v2/stations/{code}/measurements/controlled",
-                    params,
-                    network=DeviceNetwork.TAHMO,
-                )
-                results = response["results"][0].get("series", None)
-                if results:
-                    values = results[0]["values"]
-                    columns = results[0]["columns"]
-
-                    station_measurements = pd.DataFrame(data=values, columns=columns)
-                    if not station_measurements.empty:
-                        all_data.append(station_measurements)
-                else:
-                    logger.warning(f"No data returned from stations: {code}")
-            except Exception as e:
-                logger.exception(
-                    f"An exception occurred while retrieving data from station: {code}, Error: {e}"
-                )
-                continue
-
-        if all_data:
-            measurements = pd.concat(all_data, ignore_index=True)
-        else:
-            measurements = pd.DataFrame(
-                columns=["value", "variable", "station", "time"]
-            )
-
-        return measurements
-
     # TODO Make this private after centralizing data ops
     def _request(
         self,
@@ -1158,16 +1002,12 @@ class DataApi:
         if not base_url:
             base_url = integration.get("url", "").rstrip("/")
 
-        auth = integration.get("auth", None)
-        if auth and network:
-            if network == DeviceNetwork.AIRQO:
-                headers, params = self.__add_auth_headers(
-                    DeviceNetwork.AIRQO, integration, headers, params=params
-                )
-            elif network == DeviceNetwork.TAHMO:
-                headers, _ = self.__add_auth_headers(
-                    DeviceNetwork.TAHMO, integration, headers
-                )
+        headers, auth_params = AuthHeaderBuilder.build(
+            network=network, integration=integration, headers=headers, params=params
+        )
+        # The builder returns None as the parameters for a network that authenticates through headers only.
+        if auth_params is not None:
+            params = auth_params
 
         url = f"{base_url}/{endpoint}"
         try:
@@ -1182,5 +1022,13 @@ class DataApi:
                 logger.error(f"Unsupported HTTP method: {method}")
                 return None
         except Exception as exc:
-            logger.exception(f"Request failed [{method.upper()} {url}]: {exc}")
+            # The message of a failed request holds the address with the token, so the log line holds the redacted message only.
+            secrets = [
+                *integration.get("auth", {}).values(),
+                *integration.get("secret", {}).values(),
+            ]
+            logger.error(
+                f"Request failed [{method.upper()} {url}]: "
+                f"{type(exc).__name__}: {redact_secrets(str(exc), secrets)}"
+            )
             return None

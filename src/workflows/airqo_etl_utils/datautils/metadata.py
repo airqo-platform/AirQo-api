@@ -15,6 +15,7 @@ from airqo_etl_utils.storage import GCSFileStorage, FileStorage
 from ..bigquery_api import BigQueryApi
 from airqo_etl_utils.data_api import DataApi
 from airqo_etl_utils.sources import get_adapter
+from airqo_etl_utils.sources.airqo_metadata_adapter import fetch_registry_metadata
 from ..airqo_gx_expectations import AirQoGxExpectations
 from ..constants import (
     DeviceCategory,
@@ -384,11 +385,9 @@ class _MetadataMixin:
             Logs exceptions internally without propagating errors. Uses
             sites_metadata_normalizer() for data standardization.
         """
-        data_api: DataApi = DataApi()
         sites_data: pd.DataFrame = pd.DataFrame()
         try:
-            sites_data = data_api.get_sites()
-            sites_data = pd.DataFrame(sites_data)
+            sites_data = pd.DataFrame(fetch_registry_metadata(MetaDataType.SITES))
             self.sites_metadata_normalizer(sites_data)
 
         except Exception as e:
@@ -732,8 +731,7 @@ class _MetadataMixin:
         data_api: DataApi = DataApi()
         devices: pd.DataFrame = pd.DataFrame()
         try:
-            devices = data_api.get_devices()
-            devices = pd.DataFrame(devices)
+            devices = pd.DataFrame(fetch_registry_metadata(MetaDataType.DEVICES))
             if not devices.empty:
                 DataUtils.device_metadata_normalizer(devices)
                 devices["device_number"] = (

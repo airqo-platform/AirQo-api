@@ -118,11 +118,14 @@ def fetch_from_adapter(
         Result: Canonical ``Result`` object whose ``data`` is a dict with
         ``"records"`` (list) and ``"meta"`` (dict) keys.  ``error`` is ``None``
         on success or an error message string on failure.
+
+    Raises:
+        ValueError: If no adapter is registered for ``network``.
     """
     # TODO: Consider using generics for types.
     adapter = get_adapter(network)
     if adapter is None:
-        return Result(data=None, error=f"No adapter available for network: {network}")
+        raise ValueError(f"No adapter available for network: {network}")
 
     # Build the first-arg entity dict each adapter's fetch() expects.
     if network == DeviceNetwork.TAHMO:

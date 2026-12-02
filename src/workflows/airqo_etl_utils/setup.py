@@ -45,6 +45,8 @@ setup(
         "azure-identity==1.13.0",
         "boto3==1.43.75",
         "google-api-python-client==2.92.0",
+        "pydantic==2.13.5",
+        "tenacity==9.1.4",
     ],
     keywords=["python", "airflow", "AirQo"],
     license="MIT",

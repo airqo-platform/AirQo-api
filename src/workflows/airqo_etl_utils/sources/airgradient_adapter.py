@@ -1,5 +1,5 @@
+import logging
 from typing import List, Dict, Tuple, Any, Optional
-from urllib.parse import quote
 from datetime import datetime
 
 import pandas as pd
@@ -7,15 +7,19 @@ import pandas as pd
 from .adapter import DataSourceAdapter
 from .http_client import HttpClient
 from ..config import configuration
+from ..config_models import IntegrationConfig
 from ..constants import DeviceNetwork
 from ..utils import Result
+from ..utils.auth import AuthHeaderBuilder
+
+logger = logging.getLogger("airflow.task")
 
 
 class AirGradientAdapter(DataSourceAdapter):
     def __init__(self) -> None:
         self.client = HttpClient()
-        self.integration = configuration.INTEGRATION_DETAILS.get(
-            DeviceNetwork.AIRGRADIENT.str
+        self.config = IntegrationConfig.from_mapping(
+            configuration.INTEGRATION_DETAILS.get(DeviceNetwork.AIRGRADIENT.str)
         )
 
     def fetch(
@@ -57,8 +61,7 @@ class AirGradientAdapter(DataSourceAdapter):
             ``Result.error`` is ``None`` on success or an error string on
             failure.
         """
-        integration = self.integration or {}
-        base_url = integration.get("url", "").rstrip("/")
+        base_url = self.config.url.rstrip("/")
 
         device_identifier = device.get("device_number")
         if not device_identifier:
@@ -67,9 +70,17 @@ class AirGradientAdapter(DataSourceAdapter):
 
         require_auth = device.get("auth_required")
         endpoint_key = "raw" if require_auth else "current"
-        endpoint_template = integration.get("endpoints", {}).get(endpoint_key, "")
+        endpoint_template = self.config.endpoints.get(endpoint_key, "")
         url = f"{base_url}/{endpoint_template.format(id=device_identifier)}"
-        params = {"token": quote(configuration.AIR_GRADIENT_API_KEY, safe="-")}
+        params: Dict[str, Any] = {}
+        # The current endpoint serves public devices, so only the raw endpoint gets the token.
+        if require_auth:
+            _, params = AuthHeaderBuilder.build(
+                network=DeviceNetwork.AIRGRADIENT,
+                integration=self.config,
+                headers={},
+                params={},
+            )
         data: List[Dict[str, Any]] = []
         try:
             if require_auth:
@@ -87,7 +98,15 @@ class AirGradientAdapter(DataSourceAdapter):
                             "%Y%m%d%H%M%SZ"
                         ),
                     }
-                    api_data = self.client.get_json(url, params=chunk_params)
+                    try:
+                        api_data = self.client.get_json(url, params=chunk_params)
+                    except Exception as e:
+                        # One failed window leaves the records of the other windows in the result.
+                        logger.warning(
+                            f"AirGradient data was not retrieved for device {device_identifier} "
+                            f"from {start} to {end}: {type(e).__name__}"
+                        )
+                        continue
                     if api_data is not None:
                         data.extend(api_data)
             else:

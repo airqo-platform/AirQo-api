@@ -228,6 +228,7 @@ class Config:
         },
         "plumelabs": {
             "url": PLUME_LABS_BASE_URL,
+            "extras": {"organisations_credentials": PLUME_LABS_ORGANISATIONS_CRED},
         },
         "airbeam": {
             "url": AIR_BEAM_BASE_URL,
@@ -252,6 +253,11 @@ class Config:
         "met_no": {
             "url": MET_NO_BASE_URL,
             "endpoints": {},
+        },
+        "purpleair": {
+            "url": PURPLE_AIR_BASE_URL,
+            "auth": {"X-API-Key": PURPLE_AIR_API_KEY},
+            "endpoints": {"sensor_history": "sensors/{sensor}/history"},
         },
         "airgradient": {
             "url": AIR_GRADIENT_BASE_URL,

@@ -1,18 +1,26 @@
-from abc import ABC, abstractmethod
+from abc import ABC
 from typing import List, Dict, Tuple, Optional, Any
 
 from ..utils import Result
 
 
 class DataSourceAdapter(ABC):
-    @abstractmethod
+    """Base class of the data-source adapters.
+
+    An adapter that reads one date window at a time implements ``_fetch_page``, and any other adapter overrides ``fetch``.
+    """
+
+    # A caller tells a failed fetch from an empty one by these two values of ``Result.error``.
+    FETCH_FAILED = "An unexpected error occurred"
+    NO_DATA = "No data retrieved"
+
     def fetch(
         self,
         device: Dict[str, Any],
-        dates: List[Tuple[str, str]],
+        dates: Optional[List[Tuple[str, str]]] = None,
         resolution: Any = None,
     ) -> Result:
-        """Fetch time-series data for a device across date ranges.
+        """Fetch the records of each date window and return them in one ``Result``.
 
         Args:
             device (Dict[str, Any]): Device metadata dictionary. Expected keys include:
@@ -26,9 +34,61 @@ class DataSourceAdapter(ABC):
                 - `records`: List[Dict[str, Any]] (the series records)
                 - `meta`: Dict[str, Any] (optional provider metadata)
             The `error` field is an optional error message string.
+        """
+        records: List[Dict[str, Any]] = []
+        meta: Dict[str, Any] = {}
+        windows = dates or []
+        failed_windows = 0
+        try:
+            early_result = self._pre_fetch(device, dates, resolution)
+            if early_result is not None:
+                return early_result
+        except Exception:
+            return Result(
+                data={"records": records, "meta": meta},
+                error=self.FETCH_FAILED,
+            )
 
-        Raises:
-            Exception: Implementations may raise provider-specific exceptions which callers
-            should handle when invoking adapters.
+        for start, end in windows:
+            try:
+                window_meta = self._fetch_page(device, start, end, resolution, records)
+            except Exception:
+                # One failed window leaves the records of the other windows in the result.
+                failed_windows += 1
+                continue
+            if window_meta:
+                meta = window_meta
+
+        # A caller fails its task only when every window of the fetch failed.
+        if windows and failed_windows == len(windows):
+            return Result(
+                data={"records": records, "meta": meta},
+                error=self.FETCH_FAILED,
+            )
+        return Result(
+            data={"records": records, "meta": meta},
+            error=None if records else self.NO_DATA,
+        )
+
+    def _pre_fetch(
+        self,
+        device: Dict[str, Any],
+        dates: Optional[List[Tuple[str, str]]],
+        resolution: Any,
+    ) -> Optional[Result]:
+        """Check the inputs once before the first window; a returned ``Result`` ends the fetch."""
+        return None
+
+    def _fetch_page(
+        self,
+        device: Dict[str, Any],
+        start: str,
+        end: str,
+        resolution: Any,
+        records: List[Dict[str, Any]],
+    ) -> Optional[Dict[str, Any]]:
+        """Add the records of one date window to ``records`` and return the provider metadata, if any.
+
+        The records that a window adds before it fails stay in the result.
         """
         raise NotImplementedError()

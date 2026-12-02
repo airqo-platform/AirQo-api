@@ -8,6 +8,7 @@ from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from .data_api import DataApi
+from .sources.airqo_metadata_adapter import fetch_registry_metadata
 from .date import DateUtils
 from .bigquery_api import BigQueryApi
 from .datautils import DataUtils
@@ -382,8 +383,7 @@ class MetaDataUtils:
         network: Optional[DeviceNetwork] = None,
     ) -> pd.DataFrame:
         # Airclouds are deprecated.
-        data_api = DataApi()
-        airqlouds = data_api.get_airqlouds(network=network)
+        airqlouds = fetch_registry_metadata(MetaDataType.AIRQLOUDS, network)
         airqlouds = [
             {**airqloud, **{"sites": ",".join(map(str, airqloud.get("sites", [""])))}}
             for airqloud in airqlouds
@@ -405,8 +405,7 @@ class MetaDataUtils:
         Returns:
             pd.DataFrame: A DataFrame containing the grid data, with site lists represented as comma-separated strings.
         """
-        data_api = DataApi()
-        grids = data_api.get_grids(network=network)
+        grids = fetch_registry_metadata(MetaDataType.GRIDS, network)
         grids = [
             {**grid, **{"sites": ",".join(map(str, grid.get("sites", [""])))}}
             for grid in grids
@@ -429,8 +428,7 @@ class MetaDataUtils:
         Returns:
             pd.DataFrame: A DataFrame containing the cohort data, with device lists represented as comma-separated strings.
         """
-        data_api = DataApi()
-        cohorts = data_api.get_cohorts(network=network)
+        cohorts = fetch_registry_metadata(MetaDataType.COHORTS, network)
         cohorts = [
             {**cohort, **{"devices": ",".join(map(str, cohort.get("devices", [""])))}}
             for cohort in cohorts
@@ -635,7 +633,7 @@ class MetaDataUtils:
             None
         """
         data_api = DataApi()
-        airqlouds = data_api.get_airqlouds(network=network)
+        airqlouds = fetch_registry_metadata(MetaDataType.AIRQLOUDS, network)
         for airqloud in airqlouds:
             data_api.refresh_airqloud(airqloud_id=airqloud.get("id"))
 
@@ -654,7 +652,7 @@ class MetaDataUtils:
             None
         """
         data_api = DataApi()
-        grids = data_api.get_grids(network=network)
+        grids = fetch_registry_metadata(MetaDataType.GRIDS, network)
         for grid in grids:
             data_api.refresh_grid(grid_id=grid.get("id"))
 

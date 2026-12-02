@@ -1,5 +1,5 @@
 import pandas as pd
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch, MagicMock, call
 
 import pytest
 
@@ -63,3 +63,85 @@ def test_tahmo_single_tuple_dates(mock_get_tahmo):
     assert isinstance(res, Result)
     assert res.error is None
     assert len(res.data["records"]) == 1
+
+
+@patch("airqo_etl_utils.sources.tahmo_adapter.HttpClient.get_json")
+@patch("airqo_etl_utils.sources.tahmo_adapter.configuration")
+def test_tahmo_station_requests(mock_config, mock_get_json):
+    """Fails when the station request changes its address, its window parameters or its authorization header, or when the readings of the windows change."""
+    mock_config.MAX_WORKERS = 4
+    mock_config.INTEGRATION_DETAILS.get.return_value = {
+        "url": "https://api.example.com/tahmo",
+        "auth": {"api_key": "test_key"},
+        "secret": {"secret": "test_secret"},
+        "endpoints": {},
+    }
+    columns = ["value", "variable", "station", "time"]
+    mock_get_json.side_effect = [
+        {
+            "results": [
+                {
+                    "series": [
+                        {
+                            "columns": columns,
+                            "values": [[21.5, "te", "TA00001", "2026-07-01T00:05:00Z"]],
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "results": [
+                {
+                    "series": [
+                        {
+                            "columns": columns,
+                            "values": [[0.83, "rh", "TA00001", "2026-07-01T01:05:00Z"]],
+                        }
+                    ]
+                }
+            ]
+        },
+    ]
+
+    adapter = TahmoAdapter()
+    res = adapter.fetch(
+        {"stations": ["TA00001"]},
+        dates=[
+            ("2026-07-01T00:00:00Z", "2026-07-01T01:00:00Z"),
+            ("2026-07-01T01:00:00Z", "2026-07-01T02:00:00Z"),
+        ],
+    )
+
+    url = "https://api.example.com/tahmo/services/measurements/v2/stations/TA00001/measurements/controlled"
+    headers = {"authorization": "Basic dGVzdF9rZXk6dGVzdF9zZWNyZXQ="}
+    assert mock_get_json.call_args_list == [
+        call(
+            url,
+            params={"start": "2026-07-01T00:00:00Z", "end": "2026-07-01T01:00:00Z"},
+            headers=headers,
+        ),
+        call(
+            url,
+            params={"start": "2026-07-01T01:00:00Z", "end": "2026-07-01T02:00:00Z"},
+            headers=headers,
+        ),
+    ]
+    assert res.error is None
+    assert res.data == {
+        "records": [
+            {
+                "value": 21.5,
+                "variable": "te",
+                "station": "TA00001",
+                "time": "2026-07-01T00:05:00Z",
+            },
+            {
+                "value": 0.83,
+                "variable": "rh",
+                "station": "TA00001",
+                "time": "2026-07-01T01:05:00Z",
+            },
+        ],
+        "meta": {},
+    }

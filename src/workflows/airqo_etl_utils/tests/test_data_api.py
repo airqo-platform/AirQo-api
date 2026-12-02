@@ -259,13 +259,13 @@ class TestDataApi:
         assert result[2]["id"] == 3
 
     def test_fetch_metadata_error_handling(self, data_api, mock_request):
-        """Test error handling in metadata fetching."""
+        """Fails when a failed registry read comes back as an empty list, or when the read is not tried again."""
         mock_request.side_effect = Exception("API Error")
 
-        result = data_api._fetch_metadata("devices/summary", MetaDataType.DEVICES, {})
+        with patch("tenacity.nap.time.sleep"), pytest.raises(Exception):
+            data_api._fetch_metadata("devices/summary", MetaDataType.DEVICES, {})
 
-        assert result == []
-        mock_request.assert_called_once()
+        assert mock_request.call_count == 2
 
     def test_get_networks(self, data_api):
         """Test network retrieval functionality."""
@@ -364,3 +364,20 @@ class TestRequest:
             api.client, "get_json", side_effect=requests.ConnectionError()
         ):
             assert api._request("users/networks", {"net_status": "inactive"}) is None
+
+    @patch("airqo_etl_utils.data_api.configuration")
+    def test_failed_request_leaves_no_token_in_the_log(self, mock_config):
+        """Fails when the log of a failed registry request holds the registry token."""
+        mock_config.INTEGRATION_DETAILS = _REQUEST_INTEGRATION
+        api = self._api()
+        error = requests.HTTPError(
+            "403 Client Error: Forbidden for url: "
+            "https://api.example.com/api/v2/users/networks?net_status=inactive&token=api_token"
+        )
+        with patch.object(api.client, "get_json", side_effect=error), patch(
+            "airqo_etl_utils.data_api.logger"
+        ) as mock_logger:
+            api._request("users/networks", {"net_status": "inactive"})
+
+        assert mock_logger.mock_calls
+        assert "api_token" not in str(mock_logger.mock_calls)

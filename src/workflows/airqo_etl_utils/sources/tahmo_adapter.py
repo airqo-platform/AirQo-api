@@ -6,6 +6,7 @@ import pandas as pd
 from .adapter import DataSourceAdapter
 from .http_client import HttpClient
 from ..config import configuration
+from ..config_models import IntegrationConfig
 from ..constants import DeviceNetwork
 from ..data_api import DataApi
 from ..utils import Result
@@ -28,10 +29,12 @@ class TahmoAdapter(DataSourceAdapter):
     def __init__(self) -> None:
         self.client = HttpClient()
         network = DeviceNetwork.TAHMO
-        self.integration = configuration.INTEGRATION_DETAILS.get(network.str)
-        self.base_url = self.integration.get("url", "")
+        self.config = IntegrationConfig.from_mapping(
+            configuration.INTEGRATION_DETAILS.get(network.str)
+        )
+        self.base_url = self.config.url
         self.headers, _ = AuthHeaderBuilder.build(
-            network=network, integration=self.integration, headers={}, params={}
+            network=network, integration=self.config, headers={}, params={}
         )
 
     def fetch(

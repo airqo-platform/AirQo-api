@@ -14,7 +14,7 @@ from ..config import configuration as Config
 from airqo_etl_utils.storage import GCSFileStorage, FileStorage
 from ..bigquery_api import BigQueryApi
 from airqo_etl_utils.data_api import DataApi
-from airqo_etl_utils.sources import get_adapter
+from airqo_etl_utils.sources import DataSourceAdapter, get_adapter
 from ..airqo_gx_expectations import AirQoGxExpectations
 from ..constants import (
     DeviceCategory,
@@ -188,12 +188,18 @@ class _ExtractMixin:
             pd.DataFrame: Combined DataFrame containing sensor readings with metadata
                          (device_number, device_id, latitude, longitude). Returns
                          empty DataFrame if no data available for the time range.
+                         A device without a PurpleAir sensor index is left out.
+
+        Raises:
+            RuntimeError: If every PurpleAir request of the run failed.
 
         Note:
             Uses DataSource.PURPLE_AIR for date range splitting and processes
             data from all NASA network devices in parallel queries.
         """
         all_data: List[Any] = []
+        queries = 0
+        failed_queries = 0
         devices = DataUtils.get_devices(device_network=DeviceNetwork.NASA)
 
         dates = Utils.query_dates_array(
@@ -208,12 +214,26 @@ class _ExtractMixin:
             latitude = device["latitude"]
             longitude = device["longitude"]
 
-            for start, end in dates:
-                query_data = DataUtils.query_purpleair_data(
-                    start_date_time=start,
-                    end_date_time=end,
-                    device_number=device_number,
+            # A device number of -1 marks a device that has no PurpleAir sensor index.
+            if pd.isna(device_number) or device_number == -1:
+                logger.warning(
+                    f"Device {device_id} has no PurpleAir sensor index and was left out."
                 )
+                continue
+
+            for start, end in dates:
+                queries += 1
+                try:
+                    query_data = DataUtils.query_purpleair_data(
+                        start_date_time=start,
+                        end_date_time=end,
+                        device_number=device_number,
+                    )
+                except Exception as e:
+                    # One failed sensor request leaves the data of the other requests in the run.
+                    failed_queries += 1
+                    logger.exception(f"PurpleAir data was not retrieved. {e}")
+                    continue
 
                 if not query_data.empty:
                     query_data = query_data.assign(
@@ -223,6 +243,10 @@ class _ExtractMixin:
                         longitude=longitude,
                     )
                     all_data.append(query_data)
+
+        # The task fails only when every request failed; an empty result is a success.
+        if queries and failed_queries == queries:
+            raise RuntimeError("Every PurpleAir request failed.")
         return pd.concat(all_data, ignore_index=True) if all_data else pd.DataFrame()
 
     @staticmethod
@@ -233,7 +257,7 @@ class _ExtractMixin:
         Query PurpleAir API for specific sensor data within time range.
 
         Retrieves air quality measurements from a specific PurpleAir sensor
-        using the DataApi interface. Converts the API response into a
+        through the PurpleAir adapter. Converts the records into a
         standardized pandas DataFrame format.
 
         Args:
@@ -245,21 +269,21 @@ class _ExtractMixin:
             pd.DataFrame: DataFrame with sensor measurements using API response
                          fields as columns. Returns empty DataFrame if no data found.
 
-        Note:
-            Response format includes 'fields' (column names) and 'data' (measurements)
-            which are converted into a structured DataFrame.
-        """
-        data_api = DataApi()
-        response = data_api.extract_purpleair_data(
-            start_date_time=start_date_time,
-            end_date_time=end_date_time,
-            sensor=device_number,
-        )
+        Raises:
+            RuntimeError: If the request for the sensor failed.
 
-        return pd.DataFrame(
-            columns=response.get("fields", []),
-            data=response.get("data", []),
+        Note:
+            Each record holds one measurement, keyed by the field names of the response.
+        """
+        # The device number of a NASA device holds its PurpleAir sensor index.
+        result = get_adapter(DeviceNetwork.PURPLEAIR).fetch(
+            {"sensor_index": device_number}, [(start_date_time, end_date_time)]
         )
+        if result.error == DataSourceAdapter.FETCH_FAILED:
+            raise RuntimeError(
+                f"The PurpleAir request for sensor {device_number} failed."
+            )
+        return pd.DataFrame(result.data["records"])
 
     @staticmethod
     def remove_duplicates(
