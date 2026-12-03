@@ -436,7 +436,12 @@ class Config:
     AIRBEAM_BAM_FIELD_MAPPING = {"pm2.5": "pm2_5", "pm10": "pm10", "no2": "no2"}
 
     DATA_RESOLUTION_MAPPING = {
-        "iqair": {"hourly": "instant", "raw": "instant", "current": "current"}
+        "iqair": {
+            "hourly": "hourly",
+            "raw": "instant",
+            "raw_low_cost": "instant",
+            "current": "current",
+        }
     }
 
     AIRQO_DATA_COLUMN_NAME_MAPPING = {

@@ -21,7 +21,7 @@ from .constants import (
 from .datautils import DataUtils
 from .openweather_api import OpenWeatherApi
 from airqo_etl_utils.utils import Utils
-from airqo_etl_utils.sources import get_adapter
+from airqo_etl_utils.sources import fetch_from_adapter
 from airqo_etl_utils.http_client import HttpClient
 
 logger = logging.getLogger("airflow.task")
@@ -172,11 +172,9 @@ class WeatherDataUtils:
             data_source=DataSource.TAHMO,
         )
 
-        adapter = get_adapter(DeviceNetwork.TAHMO)
-        if adapter is None:
-            raise ValueError(f"No adapter available for network: {DeviceNetwork.TAHMO}")
-
-        measurements = adapter.fetch(device={"stations": station_codes}, dates=dates)
+        measurements = fetch_from_adapter(
+            DeviceNetwork.TAHMO, dates=dates, stations=station_codes
+        )
 
         if measurements.error is None:
             measurements = pd.DataFrame(measurements.data.get("records", []))

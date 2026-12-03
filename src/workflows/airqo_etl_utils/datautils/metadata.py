@@ -14,7 +14,7 @@ from ..config import configuration as Config
 from airqo_etl_utils.storage import GCSFileStorage, FileStorage
 from ..bigquery_api import BigQueryApi
 from airqo_etl_utils.data_api import DataApi
-from airqo_etl_utils.sources import get_adapter
+from airqo_etl_utils.sources import fetch_from_adapter
 from airqo_etl_utils.sources.airqo_metadata_adapter import fetch_registry_metadata
 from ..airqo_gx_expectations import AirQoGxExpectations
 from ..constants import (
@@ -859,12 +859,6 @@ class _MetadataMixin:
         network = device.get("network")
         api_data = []
 
-        # Use adapter registry when available (phase 1: ThingSpeak)
-        try:
-            adapter = get_adapter(DeviceNetwork.AIRQO)
-        except Exception:
-            adapter = None
-
         if (
             device_number
             and not np.isnan(device_number)
@@ -874,51 +868,51 @@ class _MetadataMixin:
             key = (
                 Utils.decrypt_key(bytes(key, "utf-8")) if isinstance(key, str) else None
             )
-            if adapter is not None:
-                try:
-                    res = adapter.fetch(
-                        device.to_dict() if hasattr(device, "to_dict") else device,
-                        dates,
-                    )
-                    if res and res.data and isinstance(res.data, dict):
-                        records = res.data.get("records", [])
-                        meta_tmp = res.data.get("meta", {})
-                        if records:
-                            api_data.extend(records)
-                            meta_data = meta_tmp or meta_data
-                            mapping = config["mapping"][network]
-                            return (
-                                DataUtils.map_and_extract_data(mapping, api_data),
-                                meta_data,
-                            )
-                except Exception as e:
-                    logger.exception(
-                        f"An error occurred fetching data from adapter: {e} - device {device.get('name')}"
-                    )
+            try:
+                res = fetch_from_adapter(
+                    DeviceNetwork.AIRQO,
+                    dates=dates,
+                    device=device.to_dict() if hasattr(device, "to_dict") else device,
+                )
+                if res and res.data and isinstance(res.data, dict):
+                    records = res.data.get("records", [])
+                    meta_tmp = res.data.get("meta", {})
+                    if records:
+                        api_data.extend(records)
+                        meta_data = meta_tmp or meta_data
+                        mapping = config["mapping"][network]
+                        return (
+                            DataUtils.map_and_extract_data(mapping, api_data),
+                            meta_data,
+                        )
+            except Exception as e:
+                logger.exception(
+                    f"An error occurred fetching data from adapter: {e} - device {device.get('name')}"
+                )
         else:
             try:
-                adapter = None
+                # A device of a network without an adapter gives no data.
                 try:
-                    network_ = DeviceNetwork[network.upper()]
-                    adapter = get_adapter(network_)
-                except Exception:
-                    adapter = None
-
-                if adapter is not None:
-                    res = adapter.fetch(
-                        device.to_dict() if hasattr(device, "to_dict") else device,
-                        dates,
-                        resolution,
+                    res = fetch_from_adapter(
+                        DeviceNetwork[network.upper()],
+                        dates=dates,
+                        resolution=resolution,
+                        device=(
+                            device.to_dict() if hasattr(device, "to_dict") else device
+                        ),
                     )
-                    if res and res.data and isinstance(res.data, dict):
-                        items = res.data.get("records", [])
-                        meta = res.data.get("meta", {})
-                        if items:
-                            mapping = config.get("mapping", {}).get(network, {})
-                            return (
-                                DataUtils.map_and_extract_data(mapping, items),
-                                meta or {},
-                            )
+                except Exception:
+                    res = None
+
+                if res and res.data and isinstance(res.data, dict):
+                    items = res.data.get("records", [])
+                    meta = res.data.get("meta", {})
+                    if items:
+                        mapping = config.get("mapping", {}).get(network, {})
+                        return (
+                            DataUtils.map_and_extract_data(mapping, items),
+                            meta or {},
+                        )
 
                 logger.info(
                     f"No data returned from {device.get('device_id')} for the given date range or no adapter available"

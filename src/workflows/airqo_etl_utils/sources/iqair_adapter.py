@@ -25,7 +25,7 @@ class IQAirAdapter(DataSourceAdapter):
             device (Dict[str, Any]): A dictionary containing device details, such as:
                 - `api_code` (str): The base URL or endpoint for the API.
                 - `serial_number` (str): The unique identifier for the device.
-            dates (List[Tuple[str, str]]): Optional date ranges (unused by IQAir adapter; kept for signature compatibility).
+            dates (List[Tuple[str, str]]): The adapter keeps the historical readings whose `ts` falls inside the whole time frame of the dates. The current reading stays whatever the dates are.
             resolution (str | Any): The data resolution to retrieve. Common values include:
                 - `current`, `instant`, `hourly`, `daily`, `monthly`.
 
@@ -40,9 +40,9 @@ class IQAirAdapter(DataSourceAdapter):
             ValueError: For invalid resolution or malformed response data.
             Exception: For other unexpected errors.
         """
-        # Map configured resolution to API resolution path (legacy behavior)
+        # The mapping names the IQAir list that each resolution of the pipelines reads.
         mapping = configuration.DATA_RESOLUTION_MAPPING.get("iqair", {})
-        resolution_str = mapping.get(resolution, resolution)
+        resolution_str = mapping.get(str(resolution), resolution)
 
         valid_resolutions = {"current", "instant", "hourly", "daily", "monthly"}
         historical_resolutions = {"instant", "hourly", "daily", "monthly"}
@@ -62,10 +62,15 @@ class IQAirAdapter(DataSourceAdapter):
                 )
                 if response and api_resolution in response:
                     if api_resolution == "current":
-                        data = response.get("current")
+                        # The pipeline takes the current reading whatever the time frame of the run is.
+                        current = response.get("current")
+                        data = [current] if current else []
                     else:
                         historical = response.get("historical", {})
-                        data = historical.get(resolution_str, [])
+                        # The IQAir endpoint takes no time filter, so the adapter keeps the readings of the requested time frame.
+                        data = self._filter_by_date_window(
+                            historical.get(resolution_str, []), dates, ts_field="ts"
+                        )
         except Exception:
             # Preserve old resilience: return empty data on errors
             pass

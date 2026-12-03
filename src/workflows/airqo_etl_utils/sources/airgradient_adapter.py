@@ -1,8 +1,6 @@
 import logging
-from typing import List, Dict, Tuple, Any, Optional
+from typing import List, Dict, Tuple, Any
 from datetime import datetime
-
-import pandas as pd
 
 from .adapter import DataSourceAdapter
 from .http_client import HttpClient
@@ -126,60 +124,6 @@ class AirGradientAdapter(DataSourceAdapter):
             data={"records": data, "meta": {}},
             error=None if data else "No data retrieved",
         )
-
-    @staticmethod
-    def _filter_by_date_window(
-        records: List[Dict[str, Any]],
-        dates: Optional[List[Tuple[str, str]]],
-        ts_field: str = "timestamp",
-    ) -> List[Dict[str, Any]]:
-        """Keep only records whose timestamp falls within the overall date window.
-
-        For the "current" (snapshot) endpoint, the API returns the device's
-        latest reading regardless of what date range was requested. This filter
-        discards readings that fall outside ``[min(starts), max(ends)]`` so
-        stale devices do not inject out-of-window data into downstream tables.
-
-        All timestamps (window bounds and record fields) are UTC, so
-        ``pd.Timestamp`` parses them directly and comparison is numeric with
-        no timezone conversion required.
-
-        Records with a missing or unparseable timestamp are kept so valid data
-        is not silently dropped due to format differences between API versions.
-
-        Args:
-            records: Raw API response records.
-            dates: The ``(start, end)`` tuples from the ``fetch`` call. When
-                empty or ``None`` all records are returned unchanged.
-            ts_field: Name of the timestamp field in each record.
-
-        Returns:
-            Records whose ``ts_field`` value falls in
-            ``[min(starts), max(ends)]``.
-        """
-        if not dates or not records:
-            return records
-
-        # Use .value (nanoseconds since Unix epoch, always UTC internally) so
-        # that timezone-representation differences between window bounds and
-        # record timestamps — e.g. pytz.UTC vs datetime.timezone.utc vs
-        # FixedOffset(0) — never cause a mis-comparison or TypeError.
-        window_start = pd.Timestamp(min(s for s, _ in dates)).value
-        window_end = pd.Timestamp(max(e for _, e in dates)).value
-
-        result = []
-        for record in records:
-            ts_raw = record.get(ts_field)
-            if ts_raw is None:
-                result.append(record)
-                continue
-            try:
-                if window_start <= pd.Timestamp(ts_raw).value <= window_end:
-                    result.append(record)
-            except Exception:
-                result.append(record)
-        return result
-
 
 # Self-register with the adapter registry
 from .registry import register_adapter  # noqa: E402

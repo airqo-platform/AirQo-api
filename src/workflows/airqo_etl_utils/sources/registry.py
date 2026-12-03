@@ -15,12 +15,16 @@ Adding a new adapter
 
 3. Import the module from ``__init__.py`` so registration runs at package load.
 """
+import logging
 from typing import Optional, Tuple, Type, List, Dict, Any
 
 from ..constants import DeviceNetwork
+from ..schemas import SOURCE_RECORD_MODELS, validate_records
 from ..utils import Result
 
 from .adapter import DataSourceAdapter
+
+logger = logging.getLogger("airflow.task")
 
 
 # ---------------------------------------------------------------------------
@@ -28,6 +32,11 @@ from .adapter import DataSourceAdapter
 # ---------------------------------------------------------------------------
 
 _ADAPTER_REGISTRY: Dict[str, Type[DataSourceAdapter]] = {}
+
+
+def _network_key(network: DeviceNetwork | str) -> str:
+    """Return the text name under which the registry holds ``network``."""
+    return network.str if hasattr(network, "str") else str(network)
 
 
 def register_adapter(
@@ -41,8 +50,7 @@ def register_adapter(
         adapter_cls: The adapter *class* (not an instance).  ``get_adapter``
             will call this with no arguments to create a fresh instance.
     """
-    key = network.str if hasattr(network, "str") else str(network)
-    _ADAPTER_REGISTRY[key] = adapter_cls
+    _ADAPTER_REGISTRY[_network_key(network)] = adapter_cls
 
 
 def get_adapter(network: DeviceNetwork | str) -> Optional[DataSourceAdapter]:
@@ -55,8 +63,7 @@ def get_adapter(network: DeviceNetwork | str) -> Optional[DataSourceAdapter]:
         Optional[DataSourceAdapter]: A new adapter instance, or ``None`` when the
         network has no registered adapter.
     """
-    key = network.str if hasattr(network, "str") else str(network)
-    cls = _ADAPTER_REGISTRY.get(key)
+    cls = _ADAPTER_REGISTRY.get(_network_key(network))
     if cls is None:
         return None
     return cls()
@@ -155,6 +162,23 @@ def fetch_from_adapter(
         entity = site or device or {}
 
     try:
-        return adapter.fetch(entity, dates, resolution)
+        result = adapter.fetch(entity, dates, resolution)
     except Exception as ex:
+        logger.error(f"The fetch for {network} failed: {type(ex).__name__}")
         return Result(data=None, error=str(ex))
+
+    _check_record_shapes(network, result)
+    return result
+
+
+def _check_record_shapes(network: DeviceNetwork | str, result: Result) -> None:
+    """Compare the fetched records with the record model of the network, and only write to the log."""
+    try:
+        key = _network_key(network)
+        records = (result.data or {}).get("records") or []
+        validate_records(records, SOURCE_RECORD_MODELS.get(key), source=key)
+    except Exception as ex:
+        # A failed check leaves the fetched records as they are.
+        logger.warning(
+            f"The record check for {network} did not run: {type(ex).__name__}"
+        )

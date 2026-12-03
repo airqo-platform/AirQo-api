@@ -26,6 +26,7 @@ records = (result.data or {}).get("records", [])
   fails, the records of the other windows stay in the result.
 - `Result.data` is `None` when an adapter raises inside
   `fetch_from_adapter()`, and when the TAHMO adapter fails.
+  `fetch_from_adapter()` writes the kind of the error to the log.
 - `fetch_from_adapter()` raises a `ValueError` when no adapter is registered
   for the network.
 
@@ -52,6 +53,17 @@ An adapter implements the contract in one of two ways.
 AirQlouds of the AirQo device registry. The caller names the kind with a
 `MetaDataType` value. `fetch_registry_metadata()` in the same module returns
 the records and raises when the registry call failed.
+
+## Record models
+
+A record model in `schemas/records.py` names the fields that the pipeline
+needs from the records of one provider. `SOURCE_RECORD_MODELS` holds the
+models for ThingSpeak, AirGradient, IQAir and TAHMO.
+
+`fetch_from_adapter()` compares the first records of each fetch with the
+model of the network. A record that differs gives one warning in the log, and
+the records stay as they are. The ThingSpeak, AirGradient, IQAir and TAHMO
+fetches go through `fetch_from_adapter()`, so the check runs for them.
 
 ## Failures
 

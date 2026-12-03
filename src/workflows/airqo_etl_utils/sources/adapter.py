@@ -1,6 +1,8 @@
 from abc import ABC
 from typing import List, Dict, Tuple, Optional, Any
 
+import pandas as pd
+
 from ..utils import Result
 
 
@@ -92,3 +94,36 @@ class DataSourceAdapter(ABC):
         The records that a window adds before it fails stay in the result.
         """
         raise NotImplementedError()
+
+    @staticmethod
+    def _filter_by_date_window(
+        records: List[Dict[str, Any]],
+        dates: Optional[List[Tuple[str, str]]],
+        ts_field: str = "timestamp",
+    ) -> List[Dict[str, Any]]:
+        """Keep the records whose time falls inside the whole time frame of ``dates``.
+
+        A record without a readable time stays, and so does every record when ``dates`` is empty.
+        """
+        if not dates or not records:
+            return records
+
+        # Use .value (nanoseconds since Unix epoch, always UTC internally) so
+        # that timezone-representation differences between window bounds and
+        # record timestamps — e.g. pytz.UTC vs datetime.timezone.utc vs
+        # FixedOffset(0) — never cause a mis-comparison or TypeError.
+        window_start = pd.Timestamp(min(s for s, _ in dates)).value
+        window_end = pd.Timestamp(max(e for _, e in dates)).value
+
+        result = []
+        for record in records:
+            ts_raw = record.get(ts_field)
+            if ts_raw is None:
+                result.append(record)
+                continue
+            try:
+                if window_start <= pd.Timestamp(ts_raw).value <= window_end:
+                    result.append(record)
+            except Exception:
+                result.append(record)
+        return result

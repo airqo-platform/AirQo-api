@@ -381,9 +381,8 @@ class TestIQAirMethod:
             expected_url = "https://api.example.com/iqair/ABC123"
             mock_get_json.assert_called_once_with(expected_url)
             assert isinstance(res, Result)
-            # current returns a dict under 'records'
-            assert isinstance(res.data.get("records"), dict)
-            assert res.data.get("records")["pm25"]["conc"] == 23
+            assert len(res.data.get("records")) == 1
+            assert res.data.get("records")[0]["pm25"]["conc"] == 23
 
     @patch("airqo_etl_utils.sources.iqair_adapter.configuration")
     @patch("requests.get")
