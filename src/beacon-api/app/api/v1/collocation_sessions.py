@@ -1,9 +1,10 @@
 """Collocation sessions for any organisation.
 
 Every route takes ``?group=<organisation>`` and confirms with the platform
-that the caller belongs to it. Any member can create, change, end and
-refresh their organisation's sessions; in the system organisation, which spans
-the whole fleet, only admins and device maintainers can.
+that the caller belongs to it. Any member can read and refresh their
+organisation's sessions, and create, change, start, complete, cancel and delete
+them. In the system organisation, which spans the whole fleet, those changes
+take an admin or a device maintainer; reading and refreshing don't.
 """
 from datetime import datetime
 from typing import List, Optional
