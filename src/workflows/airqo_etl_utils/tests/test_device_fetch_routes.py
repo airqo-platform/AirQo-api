@@ -1,4 +1,5 @@
 import copy
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 import pandas as pd
@@ -7,6 +8,7 @@ from airqo_etl_utils.config import configuration
 from airqo_etl_utils.constants import Frequency
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.http_client import HttpClient
+from airqo_etl_utils.tests.test_events_posts import _dag_bag
 from airqo_etl_utils.utils import Utils
 from airqo_etl_utils.weather_data_utils import WeatherDataUtils
 
@@ -251,3 +253,21 @@ def test_tahmo_stations_give_one_row_for_each_reading():
             "time": "2026-07-01T00:05:00Z",
         }
     ] * mock_get_json.call_count
+
+
+def test_raw_data_workflow_requests_the_time_slot_before_its_run():
+    """Fails when the raw data workflow requests another time frame than its own slot, so that two runs read the same reading or a slot gets no run."""
+    extract = (
+        _dag_bag("airqo_measurements.py")
+        .dags["AirQo-Raw-Data-Low-Cost-Measurements"]
+        .get_task("extract_raw_data")
+        .python_callable
+    )
+
+    with patch.object(
+        DataUtils, "extract_devices_data", return_value=pd.DataFrame()
+    ) as mock_extract:
+        extract(logical_date=datetime(2026, 12, 3, 10, 30, tzinfo=timezone.utc))
+
+    assert mock_extract.call_args.kwargs["start_date_time"] == "2026-12-03T10:20:00Z"
+    assert mock_extract.call_args.kwargs["end_date_time"] == "2026-12-03T10:29:59Z"

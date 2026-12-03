@@ -158,6 +158,7 @@ def airqo_historical_hourly_measurements():
     send_hourly_measurements_to_message_broker(calibrated_data)
 
 
+# TODO: Delete this workflow when another workflow restores the raw data that a run missed, for every low-cost network.
 @dag(
     "AirQo-Historical-Raw-Low-Cost-Measurements",
     doc_md=airqo_historical_raw_low_cost_measurements_doc,
@@ -505,14 +506,10 @@ def airqo_raw_data_measurements():
     def extract_raw_data(**kwargs):
 
         logical_date = DateUtils.get_dag_run_time(**kwargs)
-        hour_of_day = logical_date - timedelta(minutes=30)
 
-        start_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:00:00Z"
-        )
-        end_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:59:59Z"
-        )
+        # Each run reads only the 10 minutes before it, so that two runs of this workflow read different readings.
+        start_date_time = DateUtils.date_to_str(logical_date - timedelta(minutes=10))
+        end_date_time = DateUtils.date_to_str(logical_date - timedelta(seconds=1))
 
         return DataUtils.extract_devices_data(
             start_date_time=start_date_time,
@@ -670,7 +667,7 @@ def airqo_bigquery_data_measurements_to_api():
 
 @dag(
     "Re-calibrate-missing-calibrated-data",
-    schedule="30 */6 * * *",
+    schedule="30 */3 * * *",
     catchup=False,
     doc_md=re_calibrate_missing_calibrated_data_doc,
     tags=["2025", "hourly-data", "bigquery", "24h-missing-calibrated-data"],
