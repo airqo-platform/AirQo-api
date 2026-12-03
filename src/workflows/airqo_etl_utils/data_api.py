@@ -9,7 +9,6 @@ from typing import (
 )
 from dataclasses import dataclass
 import pandas as pd
-import concurrent.futures
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 import simplejson
@@ -31,7 +30,6 @@ logger = logging.getLogger("airflow.task")
 
 MAX_RETRIES = 2
 RETRY_DELAY = 300
-max_workers = configuration.MAX_WORKERS
 
 
 # In-memory cache for DataApi responses
@@ -48,68 +46,6 @@ class DataApi:
                 self._api_cache = None
         except Exception:
             self._api_cache = None
-
-    def send_to_events_api(self, measurements: List) -> None:
-        """
-        Sends a list of event measurements to the 'devices/events' API endpoint.
-
-        Args:
-            measurements (List): A list of event measurement objects to be posted.
-
-        Raises:
-            requests.RequestException: If the request fails.
-        """
-        try:
-            self._request(
-                endpoint="devices/events",
-                method="post",
-                body=measurements,
-            )
-            logger.info(f"{len(measurements)} records sent to the events api")
-        except Exception as e:
-            logger.exception(f"An error occurred: {e}")
-
-    @retry(
-        stop=stop_after_attempt(MAX_RETRIES),
-        wait=wait_exponential(multiplier=1, max=120),
-    )
-    def send_to_events_api_with_retry(self, measurements: List):
-        """
-        Sends event measurements to the 'devices/events' endpoint with retry logic.
-
-        Retries up to MAX_RETRIES times with a delay between attempts in case of failure.
-
-        Args:
-            measurements (List): A list of event measurement objects to be posted.
-        """
-        try:
-            self._request(
-                endpoint="devices/events",
-                method="post",
-                body=measurements,
-            )
-            logger.info(f"{len(measurements)} records sent to the events api")
-            return
-        except Exception as e:
-            logger.exception(f"An error occurred: {e}")
-
-    def save_events(self, measurements: List) -> None:
-        """
-        Sends event measurements to the API in parallel, batched requests.
-
-        Splits the full list of measurements into chunks defined by POST_EVENTS_BODY_SIZE
-        and sends each batch concurrently using ThreadPoolExecutor. Each batch is sent
-        with retry logic.
-
-        Args:
-            measurements (List): A list of event measurement objects to be posted.
-        """
-        with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
-            for i in range(
-                0, len(measurements), int(configuration.POST_EVENTS_BODY_SIZE)
-            ):
-                data = measurements[i : i + int(configuration.POST_EVENTS_BODY_SIZE)]
-                executor.submit(self.send_to_events_api_with_retry, data)
 
     def get_maintenance_logs(
         self, network: str, device: str, activity_type: str = None

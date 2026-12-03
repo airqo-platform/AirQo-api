@@ -9,7 +9,11 @@ from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.airqo_utils import AirQoDataUtils
 from airqo_etl_utils.bigquery_api import BigQueryApi
 from airqo_etl_utils.date import DateUtils
-from airqo_etl_utils.data_api import DataApi
+from airqo_etl_utils.destinations import (
+    AIRQO_API,
+    EVENTS_ENDPOINT,
+    send_to_destination,
+)
 from airqo_etl_utils.data_validator import DataValidationUtils
 from airqo_etl_utils.weather_data_utils import WeatherDataUtils
 from dag_docs import (
@@ -122,8 +126,7 @@ def airqo_historical_hourly_measurements():
                 airqo_data, frequency=Frequency.HOURLY
             )
 
-            data_api = DataApi()
-            data_api.save_events(measurements=data)
+            send_to_destination(AIRQO_API, data, target=EVENTS_ENDPOINT)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_message_broker(
@@ -411,8 +414,7 @@ def airqo_realtime_measurements():
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_api(data: pd.DataFrame):
         data = DataUtils.process_data_for_api(data, frequency=Frequency.HOURLY)
-        data_api = DataApi()
-        data_api.save_events(measurements=data)
+        send_to_destination(AIRQO_API, data, target=EVENTS_ENDPOINT)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_message_broker(data: pd.DataFrame):
@@ -653,8 +655,7 @@ def airqo_bigquery_data_measurements_to_api():
     def send_hourly_measurements_to_api(data: pd.DataFrame, **kwargs):
         data = DataUtils.process_data_for_api(data, frequency=Frequency.HOURLY)
 
-        data_api = DataApi()
-        data_api.save_events(measurements=data)
+        send_to_destination(AIRQO_API, data, target=EVENTS_ENDPOINT)
         previous_date = datetime.strptime(
             Variable.get("new_date_2021"), "%Y-%m-%dT%H:%M:%SZ"
         )
@@ -767,11 +768,10 @@ def calibrate_missing_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_api(calibrated_data: pd.DataFrame) -> None:
-        data_api = DataApi()
         data = DataUtils.process_data_for_api(
             calibrated_data, frequency=Frequency.HOURLY
         )
-        data_api.save_events(measurements=data)
+        send_to_destination(AIRQO_API, data, target=EVENTS_ENDPOINT)
 
     devices = extract_devices_missing_calibrated_data()
     raw_data_result = extract_raw_data(devices)
@@ -840,10 +840,9 @@ def extract_push_devices_missing_measurements_api():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_data_to_api(data: pd.DataFrame) -> None:
-        data_api = DataApi()
         if not data.empty:
             data = DataUtils.process_data_for_api(data, frequency=Frequency.HOURLY)
-            data_api.save_events(measurements=data)
+            send_to_destination(AIRQO_API, data, target=EVENTS_ENDPOINT)
 
     devices = extract_device()
     data = extract_data(devices)

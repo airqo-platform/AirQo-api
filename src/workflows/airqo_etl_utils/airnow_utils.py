@@ -12,7 +12,11 @@ from airqo_etl_utils.constants import (
     DeviceNetwork,
     Frequency,
 )
-from airqo_etl_utils.data_api import DataApi
+from airqo_etl_utils.destinations import (
+    AIRQO_API,
+    EVENTS_ENDPOINT,
+    send_to_destination,
+)
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.date import DateUtils
 from airqo_etl_utils.message_broker_utils import MessageBrokerUtils
@@ -122,8 +126,7 @@ class AirnowDataUtils:
         send_to_api_param = kwargs.get("params", {}).get("send_to_api")
         if send_to_api_param:
             data = DataUtils.process_data_for_api(data, Frequency.HOURLY)
-            data_api = DataApi()
-            data_api.save_events(measurements=data)
+            send_to_destination(AIRQO_API, data, target=EVENTS_ENDPOINT)
 
     @staticmethod
     def send_to_broker(data: pd.DataFrame) -> None:

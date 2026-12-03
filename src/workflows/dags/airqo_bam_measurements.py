@@ -7,7 +7,11 @@ import pandas as pd
 from airqo_etl_utils.data_validator import DataValidationUtils
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.date import DateUtils
-from airqo_etl_utils.data_api import DataApi
+from airqo_etl_utils.destinations import (
+    AIRQO_API,
+    EVENTS_ENDPOINT,
+    send_to_destination,
+)
 from airqo_etl_utils.bigquery_api import BigQueryApi
 from datetime import timedelta
 from airflow.sdk.exceptions import AirflowFailException
@@ -132,8 +136,7 @@ def airqo_bam_realtime_measurements():
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_api(data: pd.DataFrame):
         data = DataUtils.process_data_for_api(data, frequency=Frequency.HOURLY)
-        data_api = DataApi()
-        data_api.save_events(measurements=data)
+        send_to_destination(AIRQO_API, data, target=EVENTS_ENDPOINT)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def update_latest_data_topic(data: pd.DataFrame, **kwargs):

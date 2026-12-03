@@ -1,5 +1,5 @@
 import json
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 import pytest
 import requests
 from airqo_etl_utils.data_api import DataApi
@@ -12,7 +12,6 @@ from airqo_etl_utils.constants import (
 from .conftest import (
     mock_bigquery_api,
     mock_data_validation_utils,
-    mock_measurement_data,
     mock_devices_data,
     expected_api_payload,
 )
@@ -32,68 +31,6 @@ def mock_request():
 
 
 class TestDataApi:
-    def test_send_to_events_api(self, data_api, mock_request, mock_measurement_data):
-        """Test sending measurements to events API."""
-        # Convert DataFrame to list of dicts for API format
-        measurements = mock_measurement_data.to_dict("records")
-
-        # Test successful request
-        data_api.send_to_events_api(measurements)
-        mock_request.assert_called_once_with(
-            endpoint="devices/events", method="post", body=measurements
-        )
-
-    @patch.object(DataApi, "_request")
-    def test_send_to_events_api_with_retry(
-        self, mock_request, data_api, mock_measurement_data
-    ):
-        """Test sending measurements with retry logic.
-
-        Tests:
-        1. Successful request without retries
-        2. Failed request triggers retries (tenacity handles the exceptions internally)
-        """
-        # Convert DataFrame to list of dicts for API format
-        measurements = mock_measurement_data.to_dict("records")
-
-        # Test 1: Successful request without retries
-        data_api.send_to_events_api_with_retry(measurements)
-        mock_request.assert_called_once_with(
-            endpoint="devices/events", method="post", body=measurements
-        )
-
-        # Test 2: Test that retries are attempted when request fails
-        # Since tenacity catches exceptions internally, we need to patch tenacity's retry behavior
-        # or test that the method completes despite the exception (which tenacity handles)
-        mock_request.reset_mock()
-        mock_request.side_effect = Exception("API Error")
-
-        # The tenacity decorator will catch and retry the exception internally
-        # We can't easily test the exact retry count without complex mocking,
-        # but we can verify that the method doesn't raise an exception
-        # (tenacity handles it internally)
-        data_api.send_to_events_api_with_retry(measurements)
-
-        # Verify that at least one call was made (the initial attempt)
-        assert mock_request.call_count >= 1
-
-    @patch("concurrent.futures.ThreadPoolExecutor")
-    def test_save_events(self, mock_executor, data_api, mock_measurement_data):
-        """Test parallel saving of events."""
-        # Convert DataFrame to list of dicts for API format
-        measurements = mock_measurement_data.to_dict("records")
-
-        mock_executor_instance = MagicMock()
-        mock_executor.return_value.__enter__.return_value = mock_executor_instance
-
-        with patch.object(DataApi, "send_to_events_api_with_retry") as mock_send:
-            # Test with sample measurements
-            data_api.save_events(measurements)
-
-            # Verify that ThreadPoolExecutor was used correctly
-            mock_executor.assert_called_once()
-            mock_executor_instance.submit.assert_called()
-
     def test_get_maintenance_logs(self, data_api, mock_request):
         """Test retrieving maintenance logs."""
         expected_response = {
