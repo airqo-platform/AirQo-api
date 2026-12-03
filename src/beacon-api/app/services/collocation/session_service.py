@@ -57,6 +57,15 @@ VERDICT_ORDER = {C.FAIL: 0, C.WARN: 1, C.INSUFFICIENT: 2, C.PASS: 3, None: 4}
 C_STATUSES = {"draft", "running", "completed", "cancelled"}
 
 
+def can_run_collocation(ctx: OrgContext) -> bool:
+    """Whether the caller may create, change, start, end and delete sessions.
+
+    Any member runs their own organisation's collocations. The system
+    organisation spans the whole fleet, so there it still takes an admin or a
+    device maintainer, as Beacon's other fleet tools do."""
+    return ctx.can_manage or not ctx.is_system_group
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -619,7 +628,7 @@ def session_detail(db: Session, ctx: OrgContext, session: CollocationSession, no
     summary = (result.summary or {}) if result else {}
     item.update({
         "notes": session.notes, "timezone": session.timezone, "targets": session.targets, "options": session.options,
-        "permissions": {"can_manage": ctx.can_manage},
+        "permissions": {"can_manage": can_run_collocation(ctx)},
         "refresh": {"state": session.compute_state, "available_at": remaining, "error": session.compute_error},
         "references": refs, "devices": devices,
         "result": {

@@ -1,8 +1,9 @@
 """Collocation sessions for any organisation.
 
 Every route takes ``?group=<organisation>`` and confirms with the platform
-that the caller belongs to it. Members can read and refresh; organisation
-admins and device maintainers create, change and end sessions.
+that the caller belongs to it. Any member can create, change, end and
+refresh their organisation's sessions; in the system organisation, which spans
+the whole fleet, only admins and device maintainers can.
 """
 from datetime import datetime
 from typing import List, Optional
@@ -23,9 +24,17 @@ from app.services.collocation import constants as C
 from app.services.collocation import jobs
 from app.services.collocation import reference_service as refs
 from app.services.collocation import session_service as svc
-from app.services.org_access import OrgContext, org_manager, org_member
+from app.services.org_access import OrgContext, org_member
 
 router = APIRouter()
+
+
+async def collocation_editor(ctx: OrgContext = Depends(org_member)) -> OrgContext:
+    """FastAPI dependency: the caller may run this organisation's collocation sessions."""
+    if not svc.can_run_collocation(ctx):
+        raise HTTPException(status_code=403, detail="In the system organisation, only admins and device maintainers "
+                                                    "can run collocation sessions.")
+    return ctx
 
 
 def _ok(message: str, status_code: int = 200, **payload) -> JSONResponse:
@@ -101,7 +110,7 @@ async def list_sessions(
 async def create_session(
     body: CollocationSessionCreate,
     background_tasks: BackgroundTasks,
-    ctx: OrgContext = Depends(org_manager),
+    ctx: OrgContext = Depends(collocation_editor),
     db: Session = Depends(get_db),
 ):
     session = svc.create_session(db, ctx, body)
@@ -125,7 +134,7 @@ async def update_session(
     session_id: str,
     body: CollocationSessionUpdate,
     background_tasks: BackgroundTasks,
-    ctx: OrgContext = Depends(org_manager),
+    ctx: OrgContext = Depends(collocation_editor),
     db: Session = Depends(get_db),
 ):
     session = svc.get_session(db, ctx, session_id)
@@ -141,7 +150,7 @@ async def start_session(
     session_id: str,
     background_tasks: BackgroundTasks,
     body: Optional[CollocationSessionStart] = None,
-    ctx: OrgContext = Depends(org_manager),
+    ctx: OrgContext = Depends(collocation_editor),
     db: Session = Depends(get_db),
 ):
     session = svc.get_session(db, ctx, session_id)
@@ -155,7 +164,7 @@ async def start_session(
 async def complete_session(
     session_id: str,
     background_tasks: BackgroundTasks,
-    ctx: OrgContext = Depends(org_manager),
+    ctx: OrgContext = Depends(collocation_editor),
     db: Session = Depends(get_db),
 ):
     session = svc.get_session(db, ctx, session_id)
@@ -167,7 +176,7 @@ async def complete_session(
 
 
 @router.post("/sessions/{session_id}/cancel")
-async def cancel_session(session_id: str, ctx: OrgContext = Depends(org_manager), db: Session = Depends(get_db)):
+async def cancel_session(session_id: str, ctx: OrgContext = Depends(collocation_editor), db: Session = Depends(get_db)):
     session = svc.get_session(db, ctx, session_id)
     svc.end_session(db, session, "cancelled")
     db.commit()
@@ -175,7 +184,7 @@ async def cancel_session(session_id: str, ctx: OrgContext = Depends(org_manager)
 
 
 @router.delete("/sessions/{session_id}")
-async def delete_session(session_id: str, ctx: OrgContext = Depends(org_manager), db: Session = Depends(get_db)):
+async def delete_session(session_id: str, ctx: OrgContext = Depends(collocation_editor), db: Session = Depends(get_db)):
     session = svc.get_session(db, ctx, session_id)
     svc.delete_session(db, session)
     db.commit()
