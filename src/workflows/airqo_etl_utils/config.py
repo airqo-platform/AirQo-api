@@ -485,7 +485,7 @@ class Config:
         "pressure": (30, 110),
         "tvoc": (0, 10),
         "co2": (400, 3000),
-        "hcho": (0, float("inf")),
+        "hcho": (0, 1500),
         "intaketemperature": (0, 45),
         "intakehumidity": (0, 99),
     }
