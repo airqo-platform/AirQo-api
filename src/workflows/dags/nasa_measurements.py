@@ -30,14 +30,14 @@ def nasa_historical_data():
 
     @task()
     def send_to_bigquery(data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
+        from airqo_etl_utils.config import configuration
+        from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
         from airqo_etl_utils.purple_air_utils import PurpleDataUtils
 
         bigquery_data = PurpleDataUtils.process_for_bigquery(data)
 
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(
-            bigquery_data, table=big_query_api.raw_measurements_table
+        send_to_destination(
+            BIGQUERY, bigquery_data, target=configuration.BIGQUERY_RAW_EVENTS_TABLE
         )
 
     extracted_bam_data = extract_data()
@@ -71,14 +71,14 @@ def nasa_realtime_data():
 
     @task()
     def send_to_bigquery(data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
+        from airqo_etl_utils.config import configuration
+        from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
         from airqo_etl_utils.purple_air_utils import PurpleDataUtils
 
         bigquery_data = PurpleDataUtils.process_for_bigquery(data)
 
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(
-            bigquery_data, table=big_query_api.raw_measurements_table
+        send_to_destination(
+            BIGQUERY, bigquery_data, target=configuration.BIGQUERY_RAW_EVENTS_TABLE
         )
 
     extracted_bam_data = extract_data()

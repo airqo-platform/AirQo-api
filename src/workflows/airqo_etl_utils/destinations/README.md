@@ -36,6 +36,19 @@ that send hourly measurements to the events endpoint use it.
   number of failed batches to the log and returns it in
   `Result.data["failed_batches"]`, with `DELIVERY_FAILED` as the error.
 
+## The BigQuery destination
+
+`bigquery_destination.py` appends a table of pipeline data to a BigQuery
+table. The NASA workflows use it for the raw measurements table.
+
+- `target` is the full name of the BigQuery table.
+- It loads through `BigQueryApi.load_data()`, which keeps the columns of the
+  table schema, sets their types and removes repeated rows.
+- A table of data without rows is a success, and the destination starts no
+  load for it.
+- A failed load raises, so the task fails. This differs from the AirQo API
+  destination.
+
 ## How to add a destination
 
 1. Create `my_destination.py` with a class that implements
