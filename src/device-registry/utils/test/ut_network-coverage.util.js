@@ -90,10 +90,13 @@ function loadUtil({
   enrichmentDocs = [],
   standaloneDocs = [],
   categoryBySite = {},
+  // When set, aggregate returns just this device (monitor detail lookups).
+  detailDevice = null,
 } = {}) {
   const DeviceModel = () => ({
     aggregate: async () => {
       await onCompute();
+      if (detailDevice) return [detailDevice];
       return sites.map((s) => ({
         _id: s._id,
         category: categoryBySite[s._id] || "lowcost",
@@ -373,6 +376,20 @@ describe("networkCoverageUtil", () => {
       const result = await util.list({ query: { tenant: "airqo" } });
 
       expect(byId(result, "site-ksm-1").manufacturer).to.equal("");
+    });
+
+    it("treats a device without a category as low-cost in monitor detail", async () => {
+      const util = loadUtil({
+        siteById: SITES[2],
+        detailDevice: { _id: "device-1" },
+      });
+      const result = await util.getMonitor({
+        query: { tenant: "airqo" },
+        params: { monitorId: "site-ksm-1" },
+      });
+
+      expect(result.data.manufacturer).to.equal("AirQo");
+      expect(result.data.type).to.equal("LCS");
     });
 
     it("ignores inherited object names as networks", async () => {

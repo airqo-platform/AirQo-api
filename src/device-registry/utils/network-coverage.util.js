@@ -1246,7 +1246,13 @@ const networkCoverageUtil = {
           success: true,
           message: "Monitor retrieved successfully",
           data: presentMonitor(
-            buildAirQoMonitorItem(site, registryDoc, primaryDevice.category),
+            // Same "lowcost" fallback as fetchAllSources and the Device schema,
+            // for older devices stored without a category.
+            buildAirQoMonitorItem(
+              site,
+              registryDoc,
+              primaryDevice.category || "lowcost"
+            ),
             { unsetAsNull: readUnsetAsNull(request.query) }
           ),
           status: httpStatus.OK,
