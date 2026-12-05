@@ -87,11 +87,17 @@ function loadUtil({
   registryRemovals = [],
   registryHardDeletes = [],
   registryById = null,
+  enrichmentDocs = [],
+  standaloneDocs = [],
+  categoryBySite = {},
 } = {}) {
   const DeviceModel = () => ({
     aggregate: async () => {
       await onCompute();
-      return sites.map((s) => ({ _id: s._id, category: "lowcost" }));
+      return sites.map((s) => ({
+        _id: s._id,
+        category: categoryBySite[s._id] || "lowcost",
+      }));
     },
     exists: async () => (hasActiveDevice ? { _id: "device-1" } : null),
   });
@@ -106,7 +112,7 @@ function loadUtil({
   const RegistryModel = () => ({
     find: (filter) => {
       registryFinds.push(filter);
-      return lean([]);
+      return lean(filter.site_id ? enrichmentDocs : standaloneDocs);
     },
     findById: () => lean(registryById),
     register: async () => registerResult,
@@ -203,6 +209,173 @@ describe("networkCoverageUtil", () => {
     });
   });
 
+  describe("unset values and manufacturer", () => {
+    const UPDATED_AT = new Date("2026-12-05T08:00:00Z");
+    const REPORTED_AT = new Date("2026-11-30T10:00:00Z");
+    const sites = [
+      { ...SITES[0], updatedAt: UPDATED_AT, lastActive: REPORTED_AT },
+      { ...SITES[1], updatedAt: UPDATED_AT },
+      { ...SITES[3], network: "airgradient", updatedAt: UPDATED_AT },
+    ];
+    const standalone = {
+      _id: "reg-ext-1",
+      name: "External",
+      country: "Kenya",
+      city: "Nakuru",
+      network: "iqair",
+    };
+    const allMonitors = (result) =>
+      result.data.countries.flatMap((c) => c.monitors);
+    const byId = (result, id) => allMonitors(result).find((m) => m.id === id);
+
+    it("keeps today's stand-in values when unsetAsNull is omitted", async () => {
+      const util = loadUtil({ sites, standaloneDocs: [standalone] });
+      const result = await util.list({ query: { tenant: "airqo" } });
+
+      const reported = byId(result, "site-nbo-1");
+      const silent = byId(result, "site-nbo-2");
+      const external = byId(result, "reg-ext-1");
+      expect(reported.lastActive).to.equal(REPORTED_AT.toISOString());
+      expect(silent.lastActive).to.equal(UPDATED_AT.toISOString());
+      expect(silent.publicData).to.equal("No");
+      expect(external.lastActive).to.equal("");
+      expect(external.publicData).to.equal("No");
+      allMonitors(result).forEach((m) => expect(m).to.not.have.key("_unset"));
+    });
+
+    it("returns null for unset publicData and lastActive with unsetAsNull=true", async () => {
+      const util = loadUtil({
+        sites,
+        standaloneDocs: [{ ...standalone, publicData: "Yes" }],
+      });
+      const result = await util.list({
+        query: { tenant: "airqo", unsetAsNull: "true" },
+      });
+
+      const reported = byId(result, "site-nbo-1");
+      const silent = byId(result, "site-nbo-2");
+      const external = byId(result, "reg-ext-1");
+      expect(reported.lastActive).to.equal(REPORTED_AT.toISOString());
+      expect(reported.publicData).to.equal(null);
+      expect(silent.lastActive).to.equal(null);
+      expect(external.lastActive).to.equal(null);
+      expect(external.publicData).to.equal("Yes");
+      allMonitors(result).forEach((m) => expect(m).to.not.have.key("_unset"));
+    });
+
+    it("keeps registry values for site entries with unsetAsNull=true", async () => {
+      const util = loadUtil({
+        sites,
+        enrichmentDocs: [{ site_id: "site-nbo-2", publicData: "No" }],
+      });
+      const result = await util.list({
+        query: { tenant: "airqo", unsetAsNull: "true" },
+      });
+
+      expect(byId(result, "site-nbo-2").publicData).to.equal("No");
+    });
+
+    it("serves either shape from the same cached list", async () => {
+      const cache = fakeCache();
+      const util = loadUtil({ sites, cache });
+
+      const legacy = await util.list({ query: { tenant: "airqo" } });
+      const nulls = await util.list({
+        query: { tenant: "airqo", unsetAsNull: "true" },
+      });
+
+      expect(byId(legacy, "site-nbo-2").lastActive).to.equal(
+        UPDATED_AT.toISOString()
+      );
+      expect(byId(nulls, "site-nbo-2").lastActive).to.equal(null);
+    });
+
+    it("applies unsetAsNull to country monitors and the CSV export", async () => {
+      const util = loadUtil({ sites });
+      const country = await util.getCountryMonitors({
+        query: { tenant: "airqo", unsetAsNull: "true" },
+        params: { countryId: "kenya" },
+      });
+      const silent = country.data.monitors.find((m) => m.id === "site-nbo-2");
+      expect(silent.lastActive).to.equal(null);
+      expect(silent).to.not.have.key("_unset");
+
+      const legacyCsv = await util.exportCsv({ query: { tenant: "airqo" } });
+      const nullCsv = await util.exportCsv({
+        query: { tenant: "airqo", unsetAsNull: "true" },
+      });
+      const kibera = (csv) =>
+        csv.data.split("\n").find((line) => line.includes("Kibera"));
+      expect(kibera(legacyCsv)).to.include(UPDATED_AT.toISOString());
+      expect(kibera(nullCsv)).to.match(/,""$/);
+    });
+
+    it("applies unsetAsNull to monitor detail", async () => {
+      const util = loadUtil({ siteById: sites[1] });
+      const legacy = await util.getMonitor({
+        query: { tenant: "airqo" },
+        params: { monitorId: "site-nbo-2" },
+      });
+      const nulls = await util.getMonitor({
+        query: { tenant: "airqo", unsetAsNull: "true" },
+        params: { monitorId: "site-nbo-2" },
+      });
+
+      expect(legacy.data.lastActive).to.equal(UPDATED_AT.toISOString());
+      expect(legacy.data.publicData).to.equal("No");
+      expect(legacy.data).to.not.have.key("_unset");
+      expect(nulls.data.lastActive).to.equal(null);
+      expect(nulls.data.publicData).to.equal(null);
+    });
+
+    it("applies unsetAsNull to a standalone monitor detail", async () => {
+      const util = loadUtil({ registryById: standalone });
+      const result = await util.getMonitor({
+        query: { tenant: "airqo", unsetAsNull: "true" },
+        params: { monitorId: "reg-ext-1" },
+      });
+
+      expect(result.data.lastActive).to.equal(null);
+      expect(result.data.publicData).to.equal(null);
+      expect(result.data).to.not.have.key("_unset");
+    });
+
+    it("fills an empty manufacturer from the network", async () => {
+      const util = loadUtil({
+        sites,
+        standaloneDocs: [standalone],
+        categoryBySite: { "site-nbo-1": "bam" },
+        enrichmentDocs: [
+          { site_id: "site-nbo-2", network: "", manufacturer: "Custom" },
+        ],
+      });
+      const result = await util.list({ query: { tenant: "airqo" } });
+
+      expect(byId(result, "site-bjl-1").manufacturer).to.equal("AirGradient");
+      expect(byId(result, "reg-ext-1").manufacturer).to.equal("IQAir");
+      // A registry value always wins
+      expect(byId(result, "site-nbo-2").manufacturer).to.equal("Custom");
+      // An AirQo site with a reference monitor is not assumed to be AirQo-made
+      expect(byId(result, "site-nbo-1").manufacturer).to.equal("");
+    });
+
+    it("infers AirQo only for low-cost devices on the AirQo network", async () => {
+      const util = loadUtil({ sites: [SITES[2]] });
+      const result = await util.list({ query: { tenant: "airqo" } });
+
+      expect(byId(result, "site-ksm-1").manufacturer).to.equal("AirQo");
+    });
+
+    it("leaves manufacturer empty for an unknown network", async () => {
+      const util = loadUtil({
+        sites: [{ ...SITES[2], network: "kcca" }],
+      });
+      const result = await util.list({ query: { tenant: "airqo" } });
+
+      expect(byId(result, "site-ksm-1").manufacturer).to.equal("");
+    });
+  });
+
   describe("monitor cache", () => {
     const query = { query: { tenant: "airqo" } };
 
@@ -225,7 +398,7 @@ describe("networkCoverageUtil", () => {
       const util = loadUtil({ cache, onCompute: () => computes++ });
 
       await util.list(query);
-      cache.docs.get("network_coverage_monitors").expiresAt = new Date(0);
+      cache.docs.get("network_coverage_monitors_v2").expiresAt = new Date(0);
       await util.list(query);
 
       expect(computes).to.equal(2);
@@ -273,7 +446,7 @@ describe("networkCoverageUtil", () => {
 
       await util.list(query);
 
-      expect(cache.docs.has("network_coverage_monitors")).to.be.false;
+      expect(cache.docs.has("network_coverage_monitors_v2")).to.be.false;
     });
 
     it("keeps a newer computation when an invalidated one settles", async () => {
