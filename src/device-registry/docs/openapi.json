@@ -27460,6 +27460,19 @@
               "type": "string",
               "description": "network must be a comma-separated string"
             }
+          },
+          {
+            "name": "unsetAsNull",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string",
+              "description": "unsetAsNull must be 'true' or 'false'"
+            }
           }
         ],
         "responses": {
@@ -27723,6 +27736,19 @@
               "type": "string",
               "description": "network must be a comma-separated string"
             }
+          },
+          {
+            "name": "unsetAsNull",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string",
+              "description": "unsetAsNull must be 'true' or 'false'"
+            }
           }
         ],
         "responses": {
@@ -27811,6 +27837,19 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "unsetAsNull",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string",
+              "description": "unsetAsNull must be 'true' or 'false'"
+            }
           }
         ],
         "responses": {
@@ -27887,6 +27926,19 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "unsetAsNull",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string",
+              "description": "unsetAsNull must be 'true' or 'false'"
             }
           }
         ],
@@ -28005,6 +28057,19 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "unsetAsNull",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string",
+              "description": "unsetAsNull must be 'true' or 'false'"
             }
           }
         ],
