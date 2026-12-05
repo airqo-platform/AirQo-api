@@ -240,7 +240,7 @@ describe("networkCoverageUtil", () => {
       expect(silent.publicData).to.equal("No");
       expect(external.lastActive).to.equal("");
       expect(external.publicData).to.equal("No");
-      allMonitors(result).forEach((m) => expect(m).to.not.have.key("_unset"));
+      allMonitors(result).forEach((m) => expect(m).to.not.have.property("_unset"));
     });
 
     it("returns null for unset publicData and lastActive with unsetAsNull=true", async () => {
@@ -260,7 +260,7 @@ describe("networkCoverageUtil", () => {
       expect(silent.lastActive).to.equal(null);
       expect(external.lastActive).to.equal(null);
       expect(external.publicData).to.equal("Yes");
-      allMonitors(result).forEach((m) => expect(m).to.not.have.key("_unset"));
+      allMonitors(result).forEach((m) => expect(m).to.not.have.property("_unset"));
     });
 
     it("keeps registry values for site entries with unsetAsNull=true", async () => {
@@ -298,7 +298,7 @@ describe("networkCoverageUtil", () => {
       });
       const silent = country.data.monitors.find((m) => m.id === "site-nbo-2");
       expect(silent.lastActive).to.equal(null);
-      expect(silent).to.not.have.key("_unset");
+      expect(silent).to.not.have.property("_unset");
 
       const legacyCsv = await util.exportCsv({ query: { tenant: "airqo" } });
       const nullCsv = await util.exportCsv({
@@ -323,7 +323,7 @@ describe("networkCoverageUtil", () => {
 
       expect(legacy.data.lastActive).to.equal(UPDATED_AT.toISOString());
       expect(legacy.data.publicData).to.equal("No");
-      expect(legacy.data).to.not.have.key("_unset");
+      expect(legacy.data).to.not.have.property("_unset");
       expect(nulls.data.lastActive).to.equal(null);
       expect(nulls.data.publicData).to.equal(null);
     });
@@ -337,7 +337,7 @@ describe("networkCoverageUtil", () => {
 
       expect(result.data.lastActive).to.equal(null);
       expect(result.data.publicData).to.equal(null);
-      expect(result.data).to.not.have.key("_unset");
+      expect(result.data).to.not.have.property("_unset");
     });
 
     it("fills an empty manufacturer from the network", async () => {
@@ -373,6 +373,19 @@ describe("networkCoverageUtil", () => {
       const result = await util.list({ query: { tenant: "airqo" } });
 
       expect(byId(result, "site-ksm-1").manufacturer).to.equal("");
+    });
+
+    it("ignores inherited object names as networks", async () => {
+      const util = loadUtil({
+        sites: [
+          { ...SITES[2], network: "constructor" },
+          { ...SITES[3], network: "__proto__" },
+        ],
+      });
+      const result = await util.list({ query: { tenant: "airqo" } });
+
+      expect(byId(result, "site-ksm-1").manufacturer).to.equal("");
+      expect(byId(result, "site-bjl-1").manufacturer).to.equal("");
     });
   });
 

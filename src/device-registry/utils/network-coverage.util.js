@@ -264,7 +264,10 @@ const NETWORK_MANUFACTURERS = {
 function inferManufacturer(network, deviceCategory) {
   const slug = (network || "").trim().toLowerCase();
   if (slug === "airqo") return deviceCategory === "lowcost" ? "AirQo" : "";
-  return NETWORK_MANUFACTURERS[slug] || "";
+  // Own keys only, so names like "constructor" don't resolve to Object members.
+  return Object.prototype.hasOwnProperty.call(NETWORK_MANUFACTURERS, slug)
+    ? NETWORK_MANUFACTURERS[slug]
+    : "";
 }
 
 /**
