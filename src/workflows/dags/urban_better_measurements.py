@@ -11,6 +11,7 @@ from airqo_etl_utils.constants import (
 )
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.date import DateUtils
+from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
 
 
 @dag(
@@ -35,13 +36,10 @@ def historical_raw_measurements_etl__plume_labs():
 
     @task()
     def load_measures(sensor_measures: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             sensor_measures, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
         )
-        big_query_api.load_data(dataframe=data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     @task()
     def extract_sensor_positions(**kwargs):
@@ -58,9 +56,6 @@ def historical_raw_measurements_etl__plume_labs():
 
     @task()
     def load_sensor_positions(sensor_positions: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             sensor_positions,
             DataType.EXTRAS,
@@ -69,7 +64,7 @@ def historical_raw_measurements_etl__plume_labs():
             device_network=DeviceNetwork.URBANBETTER,
             extra_type=MetaDataType.SENSORPOSITIONS,
         )
-        big_query_api.load_data(dataframe=data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     measures = extract_measures()
     load_measures(measures)
@@ -100,13 +95,10 @@ def historical_processed_measurements_etl__plume_labs():
 
     @task()
     def load_measures(sensor_measures: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             sensor_measures, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
         )
-        big_query_api.load_data(dataframe=data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     @task()
     def extract_sensor_positions(**kwargs):
@@ -123,9 +115,6 @@ def historical_processed_measurements_etl__plume_labs():
 
     @task()
     def load_sensor_positions(sensor_positions: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             sensor_positions,
             DataType.EXTRAS,
@@ -134,7 +123,7 @@ def historical_processed_measurements_etl__plume_labs():
             device_network=DeviceNetwork.URBANBETTER,
             extra_type=MetaDataType.SENSORPOSITIONS,
         )
-        big_query_api.load_data(dataframe=data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     @task()
     def merge_datasets(devices_measures: pd.DataFrame, sensor_positions: pd.DataFrame):
@@ -146,13 +135,10 @@ def historical_processed_measurements_etl__plume_labs():
 
     @task()
     def load_unclean_data(urban_better_data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             urban_better_data, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
         )
-        big_query_api.load_data(dataframe=data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     @task()
     def add_air_quality_data(data: pd.DataFrame):
@@ -168,13 +154,10 @@ def historical_processed_measurements_etl__plume_labs():
 
     @task()
     def load_clean_data(urban_better_data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             urban_better_data, DataType.RAW, DeviceCategory.MOBILE, Frequency.RAW
         )
-        big_query_api.load_data(dataframe=data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     measures = extract_measures()
     load_measures(measures)
@@ -218,13 +201,10 @@ def realtime_measurements_etl__plume_labs():
 
     @task()
     def load_measures(sensor_measures: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             sensor_measures, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
         )
-        big_query_api.load_data(dataframe=data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     @task()
     def extract_sensor_positions():
@@ -238,9 +218,6 @@ def realtime_measurements_etl__plume_labs():
 
     @task()
     def load_sensor_positions(sensor_positions: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             sensor_positions,
             DataType.EXTRAS,
@@ -249,7 +226,7 @@ def realtime_measurements_etl__plume_labs():
             device_network=DeviceNetwork.URBANBETTER,
             extra_type=MetaDataType.SENSORPOSITIONS,
         )
-        big_query_api.load_data(dataframe=data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     @task()
     def merge_datasets(devices_measures: pd.DataFrame, sensor_positions: pd.DataFrame):
@@ -261,13 +238,10 @@ def realtime_measurements_etl__plume_labs():
 
     @task()
     def load_unclean_data(urban_better_data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             urban_better_data, DataType.RAW, DeviceCategory.MOBILE, Frequency.NONE
         )
-        big_query_api.load_data(dataframe=data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     @task()
     def add_air_quality_data(data: pd.DataFrame):
@@ -283,13 +257,10 @@ def realtime_measurements_etl__plume_labs():
 
     @task()
     def load_clean_data(urban_better_data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             urban_better_data, DataType.RAW, DeviceCategory.MOBILE, Frequency.RAW
         )
-        big_query_api.load_data(dataframe=data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     devices_measures_data = extract_measures()
     load_measures(devices_measures_data)
@@ -325,13 +296,10 @@ def historical_measurements_etl__air_beam():
 
     @task()
     def load(data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             data, DataType.RAW, DeviceCategory.MOBILE, Frequency.RAW
         )
-        big_query_api.load_data(dataframe=data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     measurements = extract_measurements()
     load(measurements)
@@ -362,13 +330,10 @@ def realtime_measurements_etl__air_beam():
 
     @task()
     def load(data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             data, DataType.RAW, DeviceCategory.MOBILE, Frequency.RAW
         )
-        big_query_api.load_data(dataframe=data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     measurements = extract_measurements()
     load(measurements)

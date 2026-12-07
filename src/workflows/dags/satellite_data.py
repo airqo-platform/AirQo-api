@@ -10,7 +10,7 @@ from airqo_etl_utils.date import DateUtils
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.sources.nomads_adapter import NomadsAdapter
 from airqo_etl_utils.sources.cams_cds_adapter import CAMSAdapter, CAMS_VARIABLES
-from airqo_etl_utils.bigquery_api import BigQueryApi
+from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
 from airqo_etl_utils.constants import DataType, DeviceCategory, Frequency
 from airqo_etl_utils.config import configuration as Config
 from airqo_etl_utils.utils import delete_old_files
@@ -37,10 +37,9 @@ def retrieve_satellite_data():
 
     @task()
     def save_to_bigquery(data):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(data, Config.BIGQUERY_SATELLITE_DATA_TABLE)
+        send_to_destination(
+            BIGQUERY, data, target=Config.BIGQUERY_SATELLITE_DATA_TABLE
+        )
 
     data = fetch_data()
     save_to_bigquery(data)
@@ -92,8 +91,7 @@ def copernicus_hourly_measurements():
         formated_data, table = DataUtils.format_data_for_bigquery(
             data, DataType.RAW, DeviceCategory.SATELLITE, Frequency.RAW
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(formated_data, table=table)
+        send_to_destination(BIGQUERY, formated_data, target=table)
 
     extract = extract_data()
     cleaned = clean_data()
@@ -153,8 +151,7 @@ def NOMADS_daily_measurements():
         formated_data, table = DataUtils.format_data_for_bigquery(
             data, DataType.RAW, DeviceCategory.SATELLITE, Frequency.RAW
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(formated_data, table=table)
+        send_to_destination(BIGQUERY, formated_data, target=table)
 
     file = extract_data()
     cleaned = clean_data(file)
@@ -190,11 +187,7 @@ def satellite_data_location_approximations():
         data, table = DataUtils.format_data_for_bigquery(
             data, DataType.AVERAGED, DeviceCategory.SATELLITE, Frequency.HOURLY
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(
-            dataframe=data,
-            table=table,
-        )
+        send_to_destination(BIGQUERY, data, target=table)
 
     data = approximate_locations()
     load_to_bigquery(data)

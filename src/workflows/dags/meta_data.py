@@ -5,6 +5,7 @@ from datetime import timedelta
 from airqo_etl_utils.meta_data_utils import MetaDataUtils
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
 from airqo_etl_utils.bigquery_api import BigQueryApi
+from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
 from dag_docs import (
     extract_store_devices_data_in_temp_store,
     extract_store_sites_data_in_temp_store,
@@ -265,11 +266,7 @@ def compute_store_devices_metadata():
                 device_network=DeviceNetwork.AIRQO,
                 extra_type=MetaDataType.DEVICES,
             )
-            big_query_api = BigQueryApi()
-            big_query_api.load_data(
-                dataframe=data,
-                table=table,
-            )
+            send_to_destination(BIGQUERY, data, target=table)
 
     extracted_devices = extract_compute_devices_metadata()
     store_computed_metadata(extracted_devices)
@@ -305,11 +302,7 @@ def compute_store_devices_metadata_monthly():
                 device_network=DeviceNetwork.AIRQO,
                 extra_type=MetaDataType.DEVICES,
             )
-            big_query_api = BigQueryApi()
-            big_query_api.load_data(
-                dataframe=data,
-                table=table,
-            )
+            send_to_destination(BIGQUERY, data, target=table)
 
     extracted_devices = extract_compute_devices_metadata()
     store_computed_metadata(extracted_devices)
@@ -343,8 +336,7 @@ def compute_store_devices_baseline_weekly():
                 device_network=DeviceNetwork.AIRQO,
                 extra_type=MetaDataType.DATAQUALITYCHECKS,
             )
-            big_query_api = BigQueryApi()
-            big_query_api.load_data(dataframe=data, table=table)
+            send_to_destination(BIGQUERY, data, target=table)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def update_computed_data_table(data: pd.DataFrame) -> None:
@@ -385,8 +377,7 @@ def compute_store_devices_baseline_monthly():
                 device_network=DeviceNetwork.AIRQO,
                 extra_type=MetaDataType.DATAQUALITYCHECKS,
             )
-            big_query_api = BigQueryApi()
-            big_query_api.load_data(dataframe=data, table=table)
+            send_to_destination(BIGQUERY, data, target=table)
 
     extracted_devices = extract_compute_devices_baeline()
     store_computed_baseline_data(extracted_devices)

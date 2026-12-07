@@ -7,8 +7,8 @@ from airqo_etl_utils.constants import (
     Frequency,
     DataType,
 )
-from airqo_etl_utils.bigquery_api import BigQueryApi
 from airqo_etl_utils.datautils import DataUtils
+from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
 from airqo_etl_utils.date import DateUtils
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
 from task_docs import (
@@ -77,8 +77,7 @@ def airqo_raw_data_measurements_mobile():
             data, table = DataUtils.format_data_for_bigquery(
                 airqo_data, DataType.RAW, DeviceCategory.MOBILE, Frequency.RAW
             )
-            big_query_api = BigQueryApi()
-            big_query_api.load_data(data, table=table)
+            send_to_destination(BIGQUERY, data, target=table)
 
     raw_data = extract_raw_data()
     cleaned_data = clean_data_raw_data(raw_data)

@@ -7,11 +7,12 @@ from airqo_etl_utils.workflows_custom_utils import AirflowUtils
 from airflow.sdk.exceptions import AirflowFailException
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.airqo_utils import AirQoDataUtils
-from airqo_etl_utils.bigquery_api import BigQueryApi
 from airqo_etl_utils.date import DateUtils
 from airqo_etl_utils.destinations import (
     AIRQO_API,
+    BIGQUERY,
     EVENTS_ENDPOINT,
+    RELOAD,
     send_to_destination,
 )
 from airqo_etl_utils.data_validator import DataValidationUtils
@@ -114,8 +115,7 @@ def airqo_historical_hourly_measurements():
         data, table = DataUtils.format_data_for_bigquery(
             data, DataType.AVERAGED, DeviceCategory.GENERAL, Frequency.HOURLY
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(dataframe=data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_api(airqo_data: pd.DataFrame, **kwargs) -> None:
@@ -205,11 +205,7 @@ def airqo_historical_raw_measurements():
             airqo_data, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
         )
 
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(
-            dataframe=data,
-            table=table,
-        )
+        send_to_destination(BIGQUERY, data, target=table)
 
     raw_data = extract_raw_data()
     clean_data = clean_data_raw_data(raw_data)
@@ -292,17 +288,21 @@ def airqo_cleanup_measurements():
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load_raw_data(data: pd.DataFrame):
 
-        big_query_api = BigQueryApi()
-        big_query_api.reload_data(
-            dataframe=data, table=big_query_api.raw_measurements_table
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_RAW_EVENTS_TABLE,
+            mode=RELOAD,
         )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load_hourly_data(data: pd.DataFrame):
 
-        big_query_api = BigQueryApi()
-        big_query_api.reload_data(
-            dataframe=data, table=big_query_api.hourly_measurements_table
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_HOURLY_EVENTS_TABLE,
+            mode=RELOAD,
         )
 
     raw_data = extract_raw_data()
@@ -405,8 +405,7 @@ def airqo_realtime_measurements():
             DeviceCategory.GENERAL,
             Frequency.RAW,
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     @task()
     def calibrate(data: pd.DataFrame):
@@ -436,11 +435,7 @@ def airqo_realtime_measurements():
         data, table = DataUtils.format_data_for_bigquery(
             data, DataType.AVERAGED, DeviceCategory.GENERAL, Frequency.HOURLY
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(
-            dataframe=data,
-            table=table,
-        )
+        send_to_destination(BIGQUERY, data, target=table)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_raw_measurements_to_bigquery(data: pd.DataFrame):
@@ -448,8 +443,7 @@ def airqo_realtime_measurements():
         data, table = DataUtils.format_data_for_bigquery(
             data, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def update_latest_data_topic(data: pd.DataFrame, **kwargs):
@@ -536,8 +530,7 @@ def airqo_raw_data_measurements():
         data, table = DataUtils.format_data_for_bigquery(
             airqo_data, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     raw_data = extract_raw_data()
     clean_data = clean_data_raw_data(raw_data)
@@ -595,8 +588,7 @@ def airqo_gaseous_realtime_measurements():
         data, table = DataUtils.format_data_for_bigquery(
             airqo_data, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     raw_data = extract_raw_data()
     clean_data = clean_data_raw_data(raw_data)
@@ -745,14 +737,13 @@ def calibrate_missing_measurements():
     def send_hourly_measurements_to_bigquery(
         calibrated_data: Generator,
     ) -> None:
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             calibrated_data,
             DataType.AVERAGED,
             DeviceCategory.GENERAL,
             Frequency.HOURLY,
         )
-        big_query_api.load_data(dataframe=data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_raw_measurements_to_bigquery(data: pd.DataFrame):
@@ -760,8 +751,7 @@ def calibrate_missing_measurements():
         data, table = DataUtils.format_data_for_bigquery(
             data, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(data, table=table)
+        send_to_destination(BIGQUERY, data, target=table)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_api(calibrated_data: pd.DataFrame) -> None:

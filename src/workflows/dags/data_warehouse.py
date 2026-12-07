@@ -72,17 +72,13 @@ def data_warehouse_consolidated_data():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load(data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
+        from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
 
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             data, DataType.CONSOLIDATED, DeviceCategory.GENERAL, Frequency.HOURLY
         )
 
-        big_query_api.load_data(
-            dataframe=data,
-            table=table,
-        )
+        send_to_destination(BIGQUERY, data, target=table)
 
     hourly_low_cost_data = extract_hourly_low_cost_data()
     hourly_bam_data = extract_hourly_bam_data()
@@ -147,11 +143,18 @@ def data_warehouse_cleanup_consolidated_data():
         retry_delay=timedelta(minutes=5),
     )
     def load(data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
+        from airqo_etl_utils.config import configuration
+        from airqo_etl_utils.destinations import (
+            BIGQUERY,
+            RELOAD,
+            send_to_destination,
+        )
 
-        big_query_api = BigQueryApi()
-        big_query_api.reload_data(
-            dataframe=data, table=big_query_api.consolidated_data_table
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=configuration.BIGQUERY_ANALYTICS_TABLE,
+            mode=RELOAD,
         )
 
     consolidated_data = extract_data()
@@ -227,17 +230,13 @@ def data_warehouse_historical_consolidated_data():
         retry_delay=timedelta(minutes=5),
     )
     def load(data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
+        from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
 
-        big_query_api = BigQueryApi()
         data, table = DataUtils.format_data_for_bigquery(
             data, DataType.CONSOLIDATED, DeviceCategory.GENERAL, Frequency.HOURLY
         )
 
-        big_query_api.load_data(
-            dataframe=data,
-            table=table,
-        )
+        send_to_destination(BIGQUERY, data, target=table)
 
     hourly_low_cost_data = extract_hourly_low_cost_data()
     hourly_bam_data = extract_hourly_bam_data()
@@ -299,11 +298,18 @@ def data_warehouse_historical_cleanup_consolidated_data():
         retry_delay=timedelta(minutes=10),
     )
     def load(data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
+        from airqo_etl_utils.config import configuration
+        from airqo_etl_utils.destinations import (
+            BIGQUERY,
+            RELOAD,
+            send_to_destination,
+        )
 
-        big_query_api = BigQueryApi()
-        big_query_api.reload_data(
-            dataframe=data, table=big_query_api.consolidated_data_table
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=configuration.BIGQUERY_ANALYTICS_TABLE,
+            mode=RELOAD,
         )
 
     consolidated_data = extract_data()

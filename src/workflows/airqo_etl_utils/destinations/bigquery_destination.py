@@ -8,16 +8,27 @@ from ..utils import Result
 
 BIGQUERY = "bigquery"
 
+APPEND = "append"
+RELOAD = "reload"
+
 
 class BigQueryDestination(DestinationAdapter):
-    """Append a table of pipeline data to a BigQuery table."""
+    """Write a table of pipeline data to a BigQuery table."""
 
-    def send(self, data: pd.DataFrame, target: str, **kwargs: Any) -> Result:
-        """Load ``data`` into the BigQuery table ``target`` and report the number of ``rows``.
+    def send(
+        self, data: pd.DataFrame, target: str, mode: str = APPEND, **kwargs: Any
+    ) -> Result:
+        """Write ``data`` to the BigQuery table ``target`` in the given ``mode`` and report the number of ``rows``.
 
-        A failed load raises, so that the task of the caller fails.
+        A failed write raises, so that the task of the caller fails.
         """
-        BigQueryApi().load_data(dataframe=data, table=target)
+        api = BigQueryApi()
+        if mode == RELOAD:
+            api.reload_data(dataframe=data, table=target, **kwargs)
+        elif mode == APPEND and not kwargs:
+            api.load_data(dataframe=data, table=target)
+        else:
+            raise ValueError(f"Unsupported BigQuery write: {mode} with {sorted(kwargs)}")
         return Result(data={"rows": len(data), "target": target}, error=None)
 
 

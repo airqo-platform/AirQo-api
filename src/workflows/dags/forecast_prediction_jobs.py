@@ -5,6 +5,7 @@ from typing import Any, Dict, Optional
 
 from airqo_etl_utils.bigquery_api import BigQueryApi
 from airqo_etl_utils.config import configuration as Config
+from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
 from airqo_etl_utils.ml_utils import BaseMlUtils, ForecastModelTrainer, ForecastUtils
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
 
@@ -80,8 +81,9 @@ def make_forecasts():
 
     @task()
     def save_hourly_forecasts_to_bigquery(data):
-        bigquery_api = BigQueryApi()
-        bigquery_api.load_data(data, Config.BIGQUERY_HOURLY_FORECAST_EVENTS_TABLE)
+        send_to_destination(
+            BIGQUERY, data, target=Config.BIGQUERY_HOURLY_FORECAST_EVENTS_TABLE
+        )
 
     @task()
     def save_hourly_forecasts_to_mongo(data):
@@ -130,8 +132,9 @@ def make_forecasts():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def save_daily_forecasts_to_bigquery(data):
-        bigquery_api = BigQueryApi()
-        bigquery_api.load_data(data, Config.BIGQUERY_DAILY_FORECAST_EVENTS_TABLE)
+        send_to_destination(
+            BIGQUERY, data, target=Config.BIGQUERY_DAILY_FORECAST_EVENTS_TABLE
+        )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def save_daily_forecasts_to_mongo(data):

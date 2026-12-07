@@ -38,15 +38,23 @@ that send hourly measurements to the events endpoint use it.
 
 ## The BigQuery destination
 
-`bigquery_destination.py` appends a table of pipeline data to a BigQuery
-table. The NASA workflows use it for the raw measurements table.
+`bigquery_destination.py` writes a table of pipeline data to a BigQuery
+table. Most workflows that append or reload a BigQuery table use it. The
+metadata tasks, the load task of the mobile devices workflow and the devices
+summary task write through `BigQueryApi` directly.
 
 - `target` is the full name of the BigQuery table.
-- It loads through `BigQueryApi.load_data()`, which keeps the columns of the
-  table schema, sets their types and removes repeated rows.
-- A table of data without rows is a success, and the destination starts no
-  load for it.
-- A failed load raises, so the task fails. This differs from the AirQo API
+- `mode` selects the write. `APPEND` is the default, and it adds the rows.
+  `RELOAD` deletes the rows of the time range of the data and then adds the
+  rows.
+- `APPEND` loads through `BigQueryApi.load_data()`, which keeps the columns
+  of the table schema, sets their types and removes repeated rows.
+- `RELOAD` writes through `BigQueryApi.reload_data()` and passes its keyword
+  arguments on, such as `start_date_time` and `end_date_time`. A failed
+  delete starts no load.
+- A table of data without rows is a success for `APPEND`, and the destination
+  starts no load for it.
+- A failed write raises, so the task fails. This differs from the AirQo API
   destination.
 
 ## How to add a destination

@@ -3,7 +3,6 @@ import logging
 import pandas as pd
 from airflow.exceptions import AirflowFailException
 
-from airqo_etl_utils.bigquery_api import BigQueryApi
 from airqo_etl_utils.config import configuration as Config
 from airqo_etl_utils.constants import (
     DataSource,
@@ -14,6 +13,7 @@ from airqo_etl_utils.constants import (
 )
 from airqo_etl_utils.destinations import (
     AIRQO_API,
+    BIGQUERY,
     EVENTS_ENDPOINT,
     send_to_destination,
 )
@@ -106,11 +106,10 @@ class AirnowDataUtils:
         Returns:
             None
         """
-        big_query_api = BigQueryApi()
         processed_data, table = DataUtils.format_data_for_bigquery(
             data, DataType.AVERAGED, DeviceCategory.GENERAL, Frequency.HOURLY
         )
-        big_query_api.load_data(dataframe=processed_data, table=table)
+        send_to_destination(BIGQUERY, processed_data, target=table)
 
     @staticmethod
     def send_to_api(data: pd.DataFrame, **kwargs) -> None:
