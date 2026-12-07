@@ -176,11 +176,6 @@ describe("SearchHistorySchema", () => {
         createStub.restore();
       });
     });
-    describe.skip("list", () => {
-      // Skipped: list() calls this.countDocuments() then this.aggregate().match().sort()...
-      // The aggregate builder chain + countDocuments require DB-free setup beyond .resolves().
-      // Response also includes a `meta` object not covered by these assertions.
-    });
     describe("modify", () => {
       it("should successfully modify a Search History when it exists", async () => {
         const filter = { _id: ObjectId("1234567890abcdef12345678") };

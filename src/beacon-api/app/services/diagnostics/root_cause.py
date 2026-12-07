@@ -194,21 +194,49 @@ class RootCauseAnalyzer:
         model: DiagnosticModel,
         action: str,
     ) -> Dict[str, Any]:
-        remaining = 1.0
-        supporting = []
+        weighted = []
         for ev, factor in contributions:
             impact = self._policy(model, ev)["impact"].get(ev.check, 0.5)
-            contribution = max(0.0, min(1.0, ev.confidence * impact * factor))
-            remaining *= 1.0 - contribution
-            supporting.append({"evidence": ev.description, "contribution": round(contribution, 3)})
-        supporting.sort(key=lambda s: s["contribution"], reverse=True)
-        return {
-            "cause_code": code,
-            "title": title,
-            "component_name": component_name,
-            "affected_components": affected,
-            "confidence_percentage": round((1.0 - remaining) * 100.0, 1),
-            "supporting_evidence": supporting,
-            "refuting_evidence": [],
-            "recommended_action": action,
-        }
+            weighted.append((ev.description, ev.confidence * impact * factor))
+        return build_diagnosis(code, title, component_name, affected, weighted, action)
+
+
+def build_diagnosis(
+    code: str,
+    title: str,
+    component_name: str,
+    affected: List[str],
+    contributions: List[Tuple[str, float]],
+    action: str,
+    refuting: Optional[List[Tuple[str, float]]] = None,
+    category: Optional[str] = None,
+    severity: Optional[str] = None,
+) -> Dict[str, Any]:
+    """A ranked cause in the shape Beacon shows: each piece of evidence adds
+    its contribution (0..1) and confidence combines them with a noisy-OR,
+    1 − Π(1 − contribution). Used by the daily engine and by collocation."""
+    remaining = 1.0
+    supporting = []
+    for description, value in contributions:
+        contribution = max(0.0, min(1.0, value))
+        remaining *= 1.0 - contribution
+        supporting.append({"evidence": description, "contribution": round(contribution, 3)})
+    supporting.sort(key=lambda s: s["contribution"], reverse=True)
+    result: Dict[str, Any] = {
+        "cause_code": code,
+        "title": title,
+        "component_name": component_name,
+        "affected_components": affected,
+        "confidence_percentage": round((1.0 - remaining) * 100.0, 1),
+        "supporting_evidence": supporting,
+        "refuting_evidence": [
+            {"evidence": description, "contribution": round(max(0.0, min(1.0, value)), 3)}
+            for description, value in (refuting or [])
+        ],
+        "recommended_action": action,
+    }
+    if category:
+        result["category"] = category
+    if severity:
+        result["severity"] = severity
+    return result

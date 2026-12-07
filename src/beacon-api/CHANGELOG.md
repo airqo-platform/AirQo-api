@@ -6,6 +6,32 @@
 
 ## [Unreleased]
 
+### Feature: Next steps and data impact on diagnosed issues
+
+Fleet Health and Network Health in Beacon now read as a care plan: what to do next and what a finding means for the data, rather than a list of faults. The state and severity codes are unchanged.
+
+- **`action` and `impact` on every issue** in `GET /diagnostics/devices/{id}/daily/{date}` and `GET /diagnostics/fleet/issues` (`app/services/diagnostics/guidance.py`). `action` is the maintenance step that usually clears the finding. `impact` is `accuracy` (sensor findings, paired-reading checks), `gaps` (power, charging, connection, readings that never arrived) or `other`. Both are worked out from the check type and component type when the response is built, so stored issues get them too and no migration is needed.
+- **`GET /diagnostics/fleet/daily-summary`** gains:
+  - `devices_running_well`: diagnosed devices with no issues, leaving out those that weren't reporting;
+  - `devices_with_new_issues`;
+  - `devices_recovered`: devices with issues the day before and none now;
+  - `devices_by_impact`: devices per impact.
+- **Headlines and summaries use care-plan words**: Early signs, Needs a check, Needs a visit, Needs repair, Recovering, Not reporting. A headline names where to start, e.g. "Needs a visit (47/100): start with the battery (device_battery), 92% likely". Headlines are stored, so earlier days keep their old wording until they are re-run.
+
+### Feature: Collocation sessions for any organisation
+
+An organisation collocates some or all of its devices for a period, says whether they share a location and which reference monitors (BAMs) sit beside them, and gets agreement, accuracy and a verdict per device judged against the US EPA PM2.5 sensor targets (editable per session, frozen when it ends). Sessions replace the in-lab batches.
+
+- **Routes under `/collocation`** (every route takes `?group=`): `GET/POST /sessions`, `GET/PATCH/DELETE /sessions/{id}`, `POST /sessions/{id}/start|complete|cancel|refresh`, `GET /sessions/{id}/series|diagnosis|report|export.csv`, `GET /sessions/candidates`, `GET /reference-monitors`, `GET /targets/defaults`. Any member of an organisation reads and refreshes its sessions (refresh once per `COLLOCATION_REFRESH_COOLDOWN_SECONDS`, else 429 with `Retry-After`) and creates, changes, starts, completes, cancels and deletes them; in the system organisation, which spans the whole fleet, those changes take an admin or a `DEVICE_MAINTAIN` holder, while reading and refreshing stay open to every member.
+- **Organisation access** (`app/services/org_access.py`): membership and permissions come from the platform's `GET /users/{id}`, called with the caller's own token and cached for `ORG_ACCESS_CACHE_SECONDS`; the platform being unreachable gives 503. `ORG_ACCESS_MODE=trust` is for local work and is ignored in production.
+- **Reference monitors**: an organisation's own and public ones (every cohort the monitor is in is visible); another client's private monitor is never listed or used, and stops being used if it goes private.
+- **Analysis** (`app/services/collocation/`): per-hour screening (ranges, a dual-sensor split check, stuck values, BAM status decoded from raw readings), completeness over elapsed hours only, sensor 1 vs sensor 2 through the diagnosis engine's `agreement_stats`, each device against the median of the others, between-unit SD and CV, OLS against the reference with RMSE and NRMSE, a lag scan and a suggested correction.
+- **Diagnosis engine**: daily diagnoses feed a per-device health grid; days with a diagnosed PM sensor fault are set aside from the statistics (they still count against completeness); collocation findings (sensor fault, offset from peers, not following peers, data loss, reference unreliable, clock offset, whole group off the reference) use the engine's root-cause shape via `root_cause.build_diagnosis`.
+- **Jobs**: after the nightly sync and diagnostics (`COLLOCATION_JOBS_ENABLED`), running sessions are snapshotted into `collocation_hourly` (hourly readings are only kept 30 days) and recomputed; sessions past their end are completed and their devices freed; deleted sessions are purged after `COLLOCATION_SOFT_DELETE_PURGE_DAYS`.
+- **Why a verdict**: every check carries a `label`, a `title` that says what the result means ("Too little data", "Doesn't follow the other devices"), a `short` number against its target and a plain `message`. The session adds a `failed_devices` reason, and `result.why` groups failing checks across devices into causes with what each means and what to check. Devices marked as together but registered more than 1 km apart get a `devices_apart` warning, a `COLLOCATION_NOT_TOGETHER` finding and their site in the failed agreement checks (`result.placement`).
+- **Exports and checks**: `export.csv` leaves out readings of a reference the organisation can no longer use (or that was removed from the session), and a name with non-Latin letters downloads with an ASCII `filename` plus a UTF-8 `filename*`. Creating or starting a session where every device is busy is refused (409); the start and end are checked together on every change; the device limit counts the whole session. A device's `site` is returned even when it has no coordinates (`latitude`/`longitude` null). Reference-monitor health reads each monitor's own PM2.5 and status slots. A final result is redone each night until its last hour has data, for up to 2 days after the session ends, and changing a screening option re-screens the hours already saved.
+- Migrations: `c4d1e7a90b35_add_collocation_sessions`, `d6f2a8c1e947_move_inlab_batches_to_collocation_sessions` (or `python -m app.scripts.migrate_inlab_batches` once the AirQo organisation is synced).
+
 ### Feature: Performance summaries for cohort, grid and site lists
 
 `GET /cohorts/synced`, `GET /grids/synced` and `GET /sites/` take `includeSeries=false` and `includeDevices=false`. With `includePerformance=true`, the first replaces every device's hourly readings with `error_margin`, `correlation`, `offline_devices` and a `daily` breakdown per entity, counted by the database so no readings are loaded. The second leaves out the device list (on grids, the sites). Defaults are unchanged. See `docs/HEALTH_DIAGNOSTICS_AND_STATUS_CODES.md`.

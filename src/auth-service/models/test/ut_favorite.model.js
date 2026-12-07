@@ -95,10 +95,6 @@ describe("FavoriteSchema statics", () => {
     });
   });
 
-  describe.skip("list method", () => {
-    // Skipped: list() calls countDocuments() then aggregate().match().sort()...
-    // Complex builder chain + countDocuments require DB-free setup beyond simple stubs.
-  });
 
   describe("modify method", () => {
     it("should modify the favorite with the provided filter and update", async () => {

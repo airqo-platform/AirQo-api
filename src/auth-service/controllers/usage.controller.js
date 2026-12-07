@@ -98,7 +98,7 @@ const usage = {
           }),
         );
       }
-      const accepted = usageRecorder.recordPageEvents({
+      const { accepted, duplicates } = usageRecorder.recordPageEventsDetailed({
         tenant: request.authTenant,
         user: request.user,
         events: request.body.events,
@@ -107,6 +107,8 @@ const usage = {
         success: true,
         message: "events accepted",
         accepted,
+        // Only present when the client sent event_ids that were replays.
+        ...(duplicates > 0 ? { duplicates } : {}),
       });
     } catch (error) {
       handleError(error, next);

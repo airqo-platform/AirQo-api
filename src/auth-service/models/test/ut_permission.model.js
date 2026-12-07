@@ -95,11 +95,6 @@ describe("PermissionSchema statics and methods", () => {
 
     // Add more test cases to cover other scenarios
   });
-  describe.skip("list static method", () => {
-    // Skipped: list() calls this.countDocuments() then this.aggregate().match().sort().lookup()...
-    // The aggregate builder-pattern chain can't be mocked with a simple .resolves() stub.
-    // countDocuments also needs its own stub. Covered by integration tests.
-  });
   describe("modify static method", () => {
     beforeEach(() => {
       sinon.restore();

@@ -80,6 +80,23 @@ class Settings(BaseSettings):
     DEVICE_READINGS_STALE_MINUTES: int = 10
     DEVICE_READINGS_REFRESH_COOLDOWN_SECONDS: int = 120
 
+    # Organisation access for endpoints that act on one organisation's data
+    # (collocation sessions). "platform" confirms membership and permissions
+    # by asking the platform with the caller's own token; "trust" grants
+    # everything to any well-formed token and exists only for local work, so
+    # it is ignored when ENVIRONMENT is production.
+    ORG_ACCESS_MODE: str = "platform"
+    ORG_ACCESS_CACHE_SECONDS: int = 300
+
+    # Collocation sessions
+    COLLOCATION_JOBS_ENABLED: bool = True  # Snapshot and recompute running sessions after the nightly sync
+    COLLOCATION_REFRESH_COOLDOWN_SECONDS: int = 600
+    COLLOCATION_MAX_DEVICES: int = 500
+    COLLOCATION_MATRIX_MAX_DEVICES: int = 60
+    COLLOCATION_SNAPSHOT_REVISIT_HOURS: int = 72  # External and AirNow data arrive late
+    COLLOCATION_SOFT_DELETE_PURGE_DAYS: int = 30
+    COLLOCATION_REFRESH_MAX_READINGS_DEVICES: int = 25
+
     # Tokens
     ORG_TOKEN: str = ""
     TOKEN: str = ""

@@ -26,6 +26,30 @@ const logger = log4js.getLogger(
   `${constants.ENVIRONMENT} -- passport-middleware`,
 );
 const { configureStrategies } = require("@config/passport-strategies");
+const bcrypt = require("bcrypt");
+
+const INVALID_CREDENTIALS_MESSAGE = "incorrect username or password";
+// Compared against when no usable hash exists, so a missing account costs
+// the same bcrypt work as a wrong password.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(
+  "airqo-login-timing-equaliser",
+  constants.SALT_ROUNDS || 10,
+);
+
+const verifyLocalCredentials = (user, password) => {
+  const candidate = typeof password === "string" ? password : "";
+  const hasUsableHash =
+    !!user && typeof user.password === "string" && user.password.length > 0;
+  try {
+    if (!hasUsableHash) {
+      bcrypt.compareSync(candidate, DUMMY_PASSWORD_HASH);
+      return false;
+    }
+    return user.authenticateUser(candidate) === true;
+  } catch (error) {
+    return false;
+  }
+};
 
 // --- Token Lifecycle Configuration ---
 const TOKEN_LIFE_SECONDS = constants.JWT_EXPIRES_IN_SECONDS;
@@ -138,27 +162,14 @@ const useEmailWithLocalStrategy = (tenant, req, res, next) =>
           .findOne({ email })
           .exec();
         req.auth = {};
-        if (!user) {
+        // Unknown accounts, accounts without a password (social-only) and
+        // wrong passwords all get the same status, message and comparable
+        // timing so the login endpoint cannot be used to discover accounts.
+        if (!verifyLocalCredentials(user, password)) {
           req.auth.success = false;
-          req.auth.message = `username or password does not exist in this organisation (${tenant})`;
+          req.auth.message = INVALID_CREDENTIALS_MESSAGE;
           req.auth.status = httpStatus.BAD_REQUEST;
-          next(
-            new HttpError(
-              `username or password does not exist in this organisation (${tenant})`,
-              httpStatus.BAD_REQUEST,
-            ),
-          );
-          return;
-        } else if (!user.authenticateUser(password)) {
-          req.auth.success = false;
-          req.auth.message = "incorrect username or password";
-          req.auth.status = httpStatus.BAD_REQUEST;
-          next(
-            new HttpError(
-              "incorrect username or password",
-              httpStatus.BAD_REQUEST,
-            ),
-          );
+          next(new HttpError(INVALID_CREDENTIALS_MESSAGE, httpStatus.BAD_REQUEST));
           return;
         }
 
@@ -285,27 +296,14 @@ const useUsernameWithLocalStrategy = (tenant, req, res, next) =>
           .findOne({ userName })
           .exec();
         req.auth = {};
-        if (!user) {
+        // Unknown accounts, accounts without a password (social-only) and
+        // wrong passwords all get the same status, message and comparable
+        // timing so the login endpoint cannot be used to discover accounts.
+        if (!verifyLocalCredentials(user, password)) {
           req.auth.success = false;
-          req.auth.message = `username or password does not exist in this organisation (${tenant})`;
+          req.auth.message = INVALID_CREDENTIALS_MESSAGE;
           req.auth.status = httpStatus.BAD_REQUEST;
-          next(
-            new HttpError(
-              `username or password does not exist in this organisation (${tenant})`,
-              httpStatus.BAD_REQUEST,
-            ),
-          );
-          return;
-        } else if (!user.authenticateUser(password)) {
-          req.auth.success = false;
-          req.auth.message = "incorrect username or password";
-          req.auth.status = httpStatus.BAD_REQUEST;
-          next(
-            new HttpError(
-              "incorrect username or password",
-              httpStatus.BAD_REQUEST,
-            ),
-          );
+          next(new HttpError(INVALID_CREDENTIALS_MESSAGE, httpStatus.BAD_REQUEST));
           return;
         }
 
@@ -1250,6 +1248,9 @@ function setGoogleAuth(req, res, next) {
       }
     }
 
+    const responseModeError = persistOAuthResponseMode(req, res);
+    if (responseModeError) return next(responseModeError);
+
     setOAuthStrategies(tenant);
     next();
   } catch (e) {
@@ -1257,6 +1258,68 @@ function setGoogleAuth(req, res, next) {
     logger.error(`setGoogleAuth error: ${e.message}`);
     next(new HttpError(e.message, httpStatus.INTERNAL_SERVER_ERROR));
   }
+}
+
+const OAUTH_RESPONSE_MODE_COOKIE = "_oauth_response_mode";
+const PKCE_CHALLENGE_PATTERN = /^[A-Za-z0-9_-]{43,128}$/;
+
+/**
+ * Opt-in OAuth "code" response mode. When the start request carries
+ * `response_mode=code` (optionally with a PKCE `code_challenge`), remember it
+ * in a short-lived cookie so the callback redirects with a single-use code
+ * instead of `#token=`. Without the parameter nothing changes.
+ * Returns an HttpError for malformed input, otherwise null.
+ */
+function persistOAuthResponseMode(req, res) {
+  // The callback request passes through this middleware too. Capture any
+  // value stored by the start request before it is cleared below, so the
+  // callback controller can still read it.
+  req.oauthResponseModeRaw =
+    (req.cookies && req.cookies[OAUTH_RESPONSE_MODE_COOKIE]) ||
+    (req.session && req.session.oauthResponseMode) ||
+    null;
+
+  const cookieDomain = constants.OAUTH_COOKIE_DOMAIN;
+  const clearOpts = { path: "/" };
+  if (cookieDomain) clearOpts.domain = cookieDomain;
+  res.clearCookie(OAUTH_RESPONSE_MODE_COOKIE, clearOpts);
+  if (req.session) delete req.session.oauthResponseMode;
+
+  const mode = req.query && req.query.response_mode;
+  if (mode === undefined || mode === "") return null;
+  if (mode !== "code") {
+    return new HttpError("bad request errors", httpStatus.BAD_REQUEST, {
+      response_mode: "response_mode must be 'code' when provided",
+    });
+  }
+
+  const challenge = req.query.code_challenge;
+  const method = req.query.code_challenge_method || "S256";
+  if (challenge !== undefined) {
+    if (method !== "S256") {
+      return new HttpError("bad request errors", httpStatus.BAD_REQUEST, {
+        code_challenge_method: "only S256 is supported",
+      });
+    }
+    if (typeof challenge !== "string" || !PKCE_CHALLENGE_PATTERN.test(challenge)) {
+      return new HttpError("bad request errors", httpStatus.BAD_REQUEST, {
+        code_challenge: "code_challenge must be a 43-128 character base64url string",
+      });
+    }
+  }
+
+  const value = JSON.stringify({ mode: "code", code_challenge: challenge || null });
+  const cookieOpts = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV !== "development" && process.env.NODE_ENV !== "test",
+    sameSite: "lax",
+    maxAge: 600 * 1000,
+    path: "/",
+  };
+  if (cookieDomain) cookieOpts.domain = cookieDomain;
+  res.cookie(OAUTH_RESPONSE_MODE_COOKIE, value, cookieOpts);
+  if (req.session) req.session.oauthResponseMode = value;
+  return null;
 }
 
 /**
@@ -1323,6 +1386,9 @@ function setOAuthProvider(req, res, next) {
         logger.warn("setOAuthProvider: ignoring redirect_after with disallowed origin", { rejectedOrigin });
       }
     }
+
+    const responseModeError = persistOAuthResponseMode(req, res);
+    if (responseModeError) return next(responseModeError);
 
     req.oauthProvider = provider;
     setOAuthStrategies(tenant);
@@ -2050,6 +2116,9 @@ try {
 const specificRouteUris = specificRoutes.flatMap((r) => r.uri);
 
 module.exports = {
+  verifyLocalCredentials,
+  persistOAuthResponseMode,
+  OAUTH_RESPONSE_MODE_COOKIE,
   setLocalAuth,
   setJWTAuth,
   setGoogleAuth,

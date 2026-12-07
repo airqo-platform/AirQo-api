@@ -39,12 +39,16 @@ const logThrottleSchema = new Schema(
 // Create compound unique index for efficient queries and prevent duplicates
 logThrottleSchema.index({ lock_key: 1 }, { unique: true });
 
-// TTL index - automatically delete documents after a configurable period
+// TTL index - delete a record once it has gone unclaimed for a configurable
+// period. Keyed on last_run_at, which every successful claim renews, so a record
+// in use is never removed (removing it would let the next claim through early).
+// The index name differs from the previous createdAt-based one because MongoDB
+// rejects reusing a name for a different key; run-migrations.js drops that one.
 logThrottleSchema.index(
-  { createdAt: 1 },
+  { last_run_at: 1 },
   {
     expireAfterSeconds: (constants.LOG_THROTTLE_TTL_DAYS || 7) * 24 * 60 * 60, // Default to 7 days
-    name: "log_throttle_ttl_idx",
+    name: "log_throttle_last_run_ttl_idx",
     background: true,
   }
 );

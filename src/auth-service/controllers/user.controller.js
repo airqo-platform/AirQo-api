@@ -14,6 +14,7 @@ const constants = require("@config/constants");
 const { AbstractTokenFactory } = require("@services/atf.service");
 const log4js = require("log4js");
 const UserModel = require("@models/User");
+const OAuthCodeModel = require("@models/OAuthCode");
 const { attachIdentityHeaders } = require("@utils/identity-headers.util");
 const logger = log4js.getLogger(`${constants.ENVIRONMENT} -- user controller`);
 
@@ -134,6 +135,45 @@ function resolveOAuthRedirectContext(req, res) {
     failureRedirectUrl = hasErrorParam ? base : `${base}${sep}error=oauth_failed`;
   }
   return { validatedUrl, redirectOrigin, failureRedirectUrl };
+}
+
+/**
+ * Opt-in "code" response mode (see persistOAuthResponseMode in passport.js).
+ * Returns the redirect URL carrying a single-use code instead of the token,
+ * or null when the client did not ask for code mode.
+ */
+async function buildCodeModeRedirectUrl(req, base, successParam, token, userId, tenant) {
+  const raw = req.oauthResponseModeRaw;
+  if (!raw) return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!parsed || parsed.mode !== "code") return null;
+
+  const code = await OAuthCodeModel(tenant).issue({
+    token,
+    userId,
+    provider: successParam,
+    codeChallenge: parsed.code_challenge || undefined,
+  });
+  try {
+    const url = new URL(base);
+    url.searchParams.set("success", successParam);
+    url.searchParams.set("code", code);
+    return url.toString();
+  } catch {
+    const sep = base.includes("?") ? "&" : "?";
+    return `${base}${sep}success=${encodeURIComponent(successParam)}&code=${encodeURIComponent(code)}`;
+  }
+}
+
+function clearOAuthResponseModeCookie(res) {
+  const clearOpts = { path: "/" };
+  if (constants.OAUTH_COOKIE_DOMAIN) clearOpts.domain = constants.OAUTH_COOKIE_DOMAIN;
+  res.clearCookie("_oauth_response_mode", clearOpts);
 }
 
 function buildSuccessRedirectUrl(base, successParam, token) {
@@ -357,7 +397,18 @@ const userController = {
       const baseRedirect = validatedUrl
         ? validatedUrl.replace(/\/$/, "")
         : (constants.GMAIL_VERIFICATION_SUCCESS_REDIRECT || "").replace(/\/$/, "") + "/user/home";
-      res.redirect(buildSuccessRedirectUrl(baseRedirect, "google", token));
+      clearOAuthResponseModeCookie(res);
+      let codeRedirect = null;
+      try {
+        codeRedirect = await buildCodeModeRedirectUrl(
+          req, baseRedirect, "google", token, req.user._id, request.query.tenant,
+        );
+      } catch (codeError) {
+        // Never fall back to #token= when the client asked for code mode.
+        logger.error(`OAuth code issuance failed: ${codeError.message}`);
+        return res.redirect(failureRedirectUrl);
+      }
+      res.redirect(codeRedirect || buildSuccessRedirectUrl(baseRedirect, "google", token));
     } catch (error) {
       handleError(error, next);
     }
@@ -453,7 +504,20 @@ const userController = {
       const baseRedirect = validatedUrl
         ? validatedUrl.replace(/\/$/, "")
         : (constants.GMAIL_VERIFICATION_SUCCESS_REDIRECT || "").replace(/\/$/, "") + "/user/home";
-      return res.redirect(buildSuccessRedirectUrl(baseRedirect, providerForLog, token));
+      clearOAuthResponseModeCookie(res);
+      let codeRedirect = null;
+      try {
+        codeRedirect = await buildCodeModeRedirectUrl(
+          req, baseRedirect, providerForLog, token, req.user._id, tenant,
+        );
+      } catch (codeError) {
+        // Never fall back to #token= when the client asked for code mode.
+        logger.error(`OAuth code issuance failed: ${codeError.message}`);
+        return res.redirect(failureRedirectUrl);
+      }
+      return res.redirect(
+        codeRedirect || buildSuccessRedirectUrl(baseRedirect, providerForLog, token),
+      );
     } catch (error) {
       handleError(error, next);
     }
@@ -961,6 +1025,21 @@ const userController = {
     }
   },
 
+  exchangeOAuthCode: async (req, res, next) => {
+    try {
+      const request = handleRequest(req, next);
+      if (!request) return;
+      const result = await userUtil.exchangeOAuthCode(request, next);
+      if (isEmpty(result) || res.headersSent) return;
+      return res.status(result.status || httpStatus.OK).json({
+        success: true,
+        message: result.message,
+        token: result.token,
+      });
+    } catch (error) {
+      handleError(error, next);
+    }
+  },
   setPassword: async (req, res, next) => {
     try {
       const request = handleRequest(req, next);

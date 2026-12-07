@@ -121,10 +121,6 @@ describe("InquirySchema statics", () => {
     });
   });
 
-  describe.skip("list method", () => {
-    // Skipped: list() calls find().sort().skip().limit().exec() + countDocuments()
-    // Chained query methods + countDocuments require DB-free setup beyond simple .resolves().
-  });
 
   describe("modify method", () => {
     it("should modify and return the updated inquiry", async () => {

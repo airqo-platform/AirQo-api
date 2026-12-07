@@ -13,7 +13,10 @@ const isEmpty = require("is-empty");
 const { logObject, logText } = require("@utils/shared");
 const cron = require("node-cron");
 const moment = require("moment-timezone");
-const { getUptimeAccuracyUpdateObject } = require("@utils/common");
+const {
+  getUptimeAccuracyUpdateObject,
+  LogThrottleManager,
+} = require("@utils/common");
 
 // Constants
 const TIMEZONE = moment.tz.guess();
@@ -29,6 +32,13 @@ const CHANNEL_NOT_FOUND_RECHECK_MS = 24 * 60 * 60 * 1000;
 
 const JOB_NAME = "update-raw-online-status-job";
 const JOB_SCHEDULE = "35 * * * *"; // At minute 35 of every hour
+
+// Every replica schedules this job; the first to claim the run executes it and
+// the others skip. The claim is time-based rather than released at the end, so
+// a replica whose clock lags cannot rerun a job that already finished. It is
+// well below the hourly schedule, so it never blocks the next run.
+const RUN_CLAIM_TYPE = "UPDATE_RAW_ONLINE_STATUS_JOB";
+const RUN_CLAIM_COOLDOWN_MINUTES = 30;
 
 // Statuses for which the primary `isOnline` field should be updated by this job
 const STATUSES_FOR_PRIMARY_UPDATE = constants.VALID_DEVICE_STATUSES.filter(
@@ -1346,6 +1356,30 @@ const updateRawOnlineStatus = async () => {
   }
 };
 
+// Runs the job only on the replica that claims this run. If the claim cannot be
+// checked (e.g. MongoDB error) the job still runs: duplicate runs are safe,
+// missed ones leave statuses stale.
+const runOnOneReplica = async () => {
+  if (global.isShuttingDown) {
+    return;
+  }
+  let claimed = true;
+  try {
+    claimed = await new LogThrottleManager(
+      RUN_CLAIM_COOLDOWN_MINUTES,
+    ).shouldAllowLog(RUN_CLAIM_TYPE);
+  } catch (error) {
+    logger.warn(
+      `${JOB_NAME} could not check its run claim, running anyway: ${error.message}`,
+    );
+  }
+  if (!claimed) {
+    logText(`Skipping ${JOB_NAME}: already run by another replica.`);
+    return;
+  }
+  await updateRawOnlineStatus();
+};
+
 const startJob = () => {
   // Idempotency check: prevent re-registering the job
   if (global.cronJobs && global.cronJobs[JOB_NAME]) {
@@ -1367,7 +1401,7 @@ const startJob = () => {
         }
 
         isJobRunning = true;
-        currentJobPromise = updateRawOnlineStatus();
+        currentJobPromise = runOnOneReplica();
 
         try {
           await currentJobPromise;
@@ -1426,6 +1460,7 @@ process.nextTick(startJob);
 
 module.exports = {
   updateRawOnlineStatus,
+  runOnOneReplica,
   NonBlockingJobProcessor,
   STATUSES_FOR_PRIMARY_UPDATE,
 };

@@ -11,13 +11,15 @@ from app.services.diagnostics.policy import DEFAULT_POLICY
 from app.services.diagnostics.profile_model import DiagnosticModel
 from app.services.diagnostics.trends import describe_trend
 
+# Worded as the care each state calls for, matching Beacon's labels; the state codes are unchanged.
 STATE_LABELS = {
     "HEALTHY": "Healthy",
-    "DEGRADING": "Degrading",
-    "SUSPICIOUS": "Suspicious",
-    "LIKELY_FAILURE": "Likely failure",
-    "FAILED": "Failed",
-    "NO_DATA": "No data",
+    "DEGRADING": "Early signs",
+    "SUSPICIOUS": "Needs a check",
+    "LIKELY_FAILURE": "Needs a visit",
+    "FAILED": "Needs repair",
+    "RECOVERING": "Recovering",
+    "NO_DATA": "Not reporting",
 }
 MAX_LISTED = 4
 
@@ -52,14 +54,36 @@ def _listed(items: Sequence[str]) -> str:
     return shown + (f"; and {len(items) - MAX_LISTED} more" if len(items) > MAX_LISTED else "")
 
 
+def _cause_subject(top: Dict[str, Any]) -> Optional[str]:
+    """
+    What to look at first: "the battery (device_battery)" for a component diagnosis,
+    "pm_sensor_1 and pm_sensor_2" for a sensor pair; None for any other kind of diagnosis.
+    """
+    kind, _, subject = (top.get("cause_code") or "").partition(":")
+    if not subject:
+        return None
+    if kind in ("COMPONENT_FAULT", "COMPONENT_SUSPECTED"):
+        title = top.get("title") or ""
+        component_type = title[title.find("(") + 1:title.find(")")] if "(" in title and ")" in title else ""
+        return f"the {component_type.replace('_', ' ')} ({subject})" if component_type else subject
+    if kind == "SENSOR_PAIR":
+        return " and ".join(subject.split("~"))
+    return None
+
+
 def build_headline(result: Dict[str, Any]) -> str:
-    state = STATE_LABELS.get(result["lifecycle_state"], result["lifecycle_state"].title())
+    state = STATE_LABELS.get(result["lifecycle_state"], result["lifecycle_state"].replace("_", " ").capitalize())
     if result["lifecycle_state"] == "NO_DATA":
         return state
     headline = f"{state} ({_n(result['overall_health_score'], 0)}/100)"
     top = (result.get("top_diagnoses") or [None])[0]
     if top:
-        headline += f": {top['title']} ({_n(top['confidence_percentage'], 0)}%)"
+        confidence = _n(top["confidence_percentage"], 0)
+        subject = _cause_subject(top)
+        headline += (
+            f": start with {subject}, {confidence}% likely" if subject
+            else f": most likely {top['title']} ({confidence}%)"
+        )
     return headline[:300]
 
 
@@ -140,16 +164,16 @@ def _agreement_sentence(
 def _issue_sentences(issues: Sequence[Dict[str, Any]], resolved_titles: Sequence[str]) -> List[str]:
     sentences: List[str] = []
     if not issues:
-        sentences.append("No issues detected.")
+        sentences.append("All checks passed.")
     elif all("is_new" in i for i in issues):
         new = [i["title"] for i in issues if i["is_new"]]
         persisting = [f"{i['title']} (day {i['streak_days']})" for i in issues if not i["is_new"]]
         if new:
-            sentences.append(f"New today: {_listed(new)}.")
+            sentences.append(f"Noticed today: {_listed(new)}.")
         if persisting:
-            sentences.append(f"Persisting: {_listed(persisting)}.")
+            sentences.append(f"Ongoing: {_listed(persisting)}.")
     else:
-        sentences.append(f"Issues: {_listed([i['title'] for i in issues])}.")
+        sentences.append(f"Noticed: {_listed([i['title'] for i in issues])}.")
     if resolved_titles:
         sentences.append(f"Resolved since the previous diagnosis: {_listed(resolved_titles)}.")
     return sentences
