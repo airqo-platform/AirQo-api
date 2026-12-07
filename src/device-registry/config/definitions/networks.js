@@ -16,6 +16,9 @@
  *   serial_number_regex   – regex string to extract serial_number from api_code
  *   field_map             – maps manufacturer field names → AirQo internal field names
  *   online_check_via_feed – infer online status from feed freshness (not device_number)
+ *   operator_field        – optional; response field naming who operates the
+ *                           device. Saved on the device as feed_operator by the
+ *                           raw online-status checks (static config only).
  *
  * Adding a new manufacturer:
  *   1. Add an entry here keyed by network name (lowercase, matches device.network).
@@ -59,6 +62,8 @@ const NETWORK_ADAPTERS = {
     auth_key_param: "token",
     serial_number_regex: "/locations/([^/?#]+)/",
     online_check_via_feed: true,
+    // e.g. "kaikai.dev" for kaikai's devices in Senegal
+    operator_field: "publicContributorName",
     field_map: {
       // AirGradient field name  →  AirQo internal field name
       pm01: "pm1",

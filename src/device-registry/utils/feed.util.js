@@ -742,6 +742,25 @@ const createFeed = {
   },
 
   /**
+   * Reads who operates the device from a vendor feed response, using the
+   * adapter's operator_field (e.g. AirGradient's publicContributorName).
+   *
+   * @param {object|object[]} rawData - response body from the external API
+   * @param {object|null}     adapter - merged network adapter config
+   * @returns {string|null} trimmed operator name, or null when absent
+   */
+  extractFeedOperator: (rawData, adapter) => {
+    const field = adapter && adapter.operator_field;
+    if (!field || typeof field !== "string") return null;
+    const data = Array.isArray(rawData) ? rawData[0] : rawData;
+    if (!data || typeof data !== "object") return null;
+    const value = data[field];
+    if (typeof value !== "string") return null;
+    const trimmed = value.trim();
+    return trimmed || null;
+  },
+
+  /**
    * Remap manufacturer field names to AirQo internal field names using the
    * adapter's field_map.  Fields not present in field_map are passed through
    * unchanged so no data is silently dropped.
