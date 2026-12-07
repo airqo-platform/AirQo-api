@@ -1,5 +1,5 @@
 from datetime import datetime
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 import numpy as np
 import pandas as pd
 import pytest
@@ -8,10 +8,20 @@ from airqo_etl_utils.tests._test_dependency_stubs import apply_common_import_stu
 
 apply_common_import_stubs()
 
+from airqo_etl_utils import bigquery_api
 from airqo_etl_utils.config import configuration
+from airqo_etl_utils.constants import JobAction
 from airqo_etl_utils.data_validator import DataValidationUtils
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.bigquery_api import BigQueryApi
+from airqo_etl_utils.storage import BigQueryAdapter
+from airqo_etl_utils.storage.registry import _STORAGE_REGISTRY, register_storage
+
+RAW_TABLE = "project.raw_data.device_measurements"
+
+FORMATTED = "the table that the formatting for BigQuery returned"
+PREPARED = "the table that the preparation step returned"
+INPUT = "the table that the task received"
 
 
 def pytest_configure(config):
@@ -683,3 +693,125 @@ def mock_data_validation_utils(monkeypatch):
             mock_validation,
         )
     return mock_validation
+
+
+@pytest.fixture
+def bigquery_client():
+    """Give the BigQuery client of the storage adapter as a stand-in, with the raw table under its own name."""
+    client = MagicMock()
+    with patch.object(
+        configuration, "BIGQUERY_RAW_EVENTS_TABLE", RAW_TABLE
+    ), patch.dict(
+        configuration.SCHEMA_FILE_MAPPING, {RAW_TABLE: "raw_measurements.json"}
+    ), patch.object(
+        bigquery_api.bigquery, "Client", return_value=client
+    ):
+        register_storage(
+            "bigquery",
+            BigQueryAdapter(
+                client=client, schema_mapping=configuration.SCHEMA_FILE_MAPPING
+            ),
+        )
+        yield client
+        _STORAGE_REGISTRY.clear()
+
+
+def _measurements() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "device_id": ["aq_g5_01"],
+            "device_number": [1575539],
+            "timestamp": ["2026-07-01T00:00:00Z"],
+            "last_updated": ["2026-07-02T00:00:00Z"],
+            "pm2_5": [10.5123456],
+        }
+    )
+
+
+class Writes:
+    """Hold the tables of one task and each write that the task asks of the BigQuery helper."""
+
+    def __init__(self) -> None:
+        self.tables = {
+            INPUT: _measurements(),
+            PREPARED: _measurements(),
+            FORMATTED: _measurements(),
+        }
+        self.formatted = []
+        self.asked = []
+        self.merged = []
+
+    def name_of(self, table: pd.DataFrame) -> str:
+        return next(
+            (name for name, held in self.tables.items() if held is table),
+            "another table",
+        )
+
+    def format_data_for_bigquery(
+        self,
+        data,
+        datatype,
+        device_category,
+        frequency,
+        device_network=None,
+        extra_type=None,
+    ):
+        self.formatted.append(self.name_of(data))
+        parts = [datatype, device_category, frequency, device_network, extra_type]
+        target = "/".join(part.name for part in parts if part is not None)
+        return self.tables[FORMATTED], target
+
+
+@pytest.fixture
+def writes():
+    """Give the write functions of the BigQuery helper as stand-ins that keep the real signatures and record each write, with each table setting under its own name."""
+    recorded = Writes()
+
+    def load_data(self, dataframe, table, job_action=JobAction.APPEND):
+        recorded.asked.append(
+            (job_action.name, table, recorded.name_of(dataframe), {})
+        )
+
+    def reload_data(self, dataframe, table, **kwargs):
+        recorded.asked.append(("RELOAD", table, recorded.name_of(dataframe), kwargs))
+
+    def update_meta_data(self, dataframe, table, component):
+        recorded.merged.append(
+            ("update_meta_data", table, component.name, recorded.name_of(dataframe))
+        )
+
+    def merge(function):
+        def record(self, dataframe, table=None):
+            recorded.merged.append(
+                (function, table, None, recorded.name_of(dataframe))
+            )
+
+        return record
+
+    stand_ins = {
+        "load_data": load_data,
+        "reload_data": reload_data,
+        "update_meta_data": update_meta_data,
+        "update_sites_meta_data": merge("update_sites_meta_data"),
+        "update_grids_sites_table": merge("update_grids_sites_table"),
+        "update_cohorts_devices_table": merge("update_cohorts_devices_table"),
+    }
+    settings = [name for name in dir(configuration) if name.endswith("_TABLE")]
+    patches = [
+        patch.object(configuration, name, f"setting:{name}") for name in settings
+    ]
+    patches += [
+        patch.object(BigQueryApi, name, autospec=True, side_effect=stand_in)
+        for name, stand_in in stand_ins.items()
+    ]
+    patches += [
+        patch.object(bigquery_api.bigquery, "Client", return_value=MagicMock()),
+        patch.object(
+            DataUtils, "format_data_for_bigquery", recorded.format_data_for_bigquery
+        ),
+    ]
+    for started in patches:
+        started.start()
+    yield recorded
+    for started in reversed(patches):
+        started.stop()

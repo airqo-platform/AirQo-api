@@ -1,17 +1,10 @@
-from unittest.mock import MagicMock, patch
-
 import pandas as pd
 import pytest
 from google.api_core import exceptions as google_api_exceptions
 
-from airqo_etl_utils import bigquery_api
-from airqo_etl_utils.config import configuration
 from airqo_etl_utils.purple_air_utils import PurpleDataUtils
-from airqo_etl_utils.storage import BigQueryAdapter
-from airqo_etl_utils.storage.registry import _STORAGE_REGISTRY, register_storage
+from airqo_etl_utils.tests.conftest import RAW_TABLE
 from airqo_etl_utils.tests.test_events_posts import _dag_bag
-
-RAW_TABLE = "project.raw_data.device_measurements"
 
 COLUMNS_WITHOUT_A_READING = [
     "no2",
@@ -66,27 +59,6 @@ def _purpleair_readings() -> pd.DataFrame:
         }
     )
     return PurpleDataUtils.process_data(extracted)
-
-
-@pytest.fixture
-def bigquery_client():
-    """Give the BigQuery client of the storage adapter as a stand-in, with the raw table under its own name."""
-    client = MagicMock()
-    with patch.object(
-        configuration, "BIGQUERY_RAW_EVENTS_TABLE", RAW_TABLE
-    ), patch.dict(
-        configuration.SCHEMA_FILE_MAPPING, {RAW_TABLE: "raw_measurements.json"}
-    ), patch.object(
-        bigquery_api.bigquery, "Client", return_value=client
-    ):
-        register_storage(
-            "bigquery",
-            BigQueryAdapter(
-                client=client, schema_mapping=configuration.SCHEMA_FILE_MAPPING
-            ),
-        )
-        yield client
-        _STORAGE_REGISTRY.clear()
 
 
 def _send_to_bigquery(dag_id: str):
