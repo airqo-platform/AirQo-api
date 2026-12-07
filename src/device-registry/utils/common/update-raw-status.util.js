@@ -198,6 +198,7 @@ const processDevice = async (device) => {
 
   // ── External device path ───────────────────────────────────────────────────
   if (externalAdapter?.online_check_via_feed) {
+    let feedOperator = null;
     try {
       const externalResult = await withTimeout(
         createFeedUtil.fetchExternalDeviceData({ device, adapter: externalAdapter }),
@@ -207,6 +208,7 @@ const processDevice = async (device) => {
 
       if (externalResult.success && !isEmpty(externalResult.data)) {
         const data = externalResult.data;
+        feedOperator = createFeedUtil.extractFeedOperator(data, externalAdapter);
         const tsValue =
           data.timestamp || data.time || data.created_at || data.recordedAt || data.ts || null;
         dateValidStatus = classifyFeedTimestamp(tsValue);
@@ -245,7 +247,14 @@ const processDevice = async (device) => {
         : "external_api_error";
     }
 
-    await writeDeviceUpdate(device, isRawOnline, lastFeedTime, updateReason, dateValidStatus);
+    await writeDeviceUpdate(
+      device,
+      isRawOnline,
+      lastFeedTime,
+      updateReason,
+      dateValidStatus,
+      feedOperator
+    );
     return;
   }
 
@@ -266,7 +275,8 @@ const writeDeviceUpdate = async (
   isRawOnline,
   lastFeedTime,
   reason,
-  dateValidStatus = null
+  dateValidStatus = null,
+  feedOperator = null
 ) => {
   try {
     const { setUpdate, incUpdate } = getUptimeAccuracyUpdateObject({
@@ -288,6 +298,12 @@ const writeDeviceUpdate = async (
     // written when we actually evaluated a timestamp this run.
     if (dateValidStatus) {
       updateFields.dateValidStatus = dateValidStatus;
+    }
+
+    // Only set when the vendor names one; never cleared by a response that
+    // leaves it out.
+    if (feedOperator) {
+      updateFields.feed_operator = feedOperator;
     }
 
     if (lastFeedTime) {

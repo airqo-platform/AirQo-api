@@ -209,6 +209,18 @@ const CATEGORY_PRIORITY_SWITCH = {
   },
 };
 
+// Reverse of CATEGORY_PRIORITY_SWITCH, applied to a $max-ed "$maxPriority".
+// Devices without a category land on lowcost, matching the Device schema.
+const CATEGORY_FROM_PRIORITY_SWITCH = {
+  $switch: {
+    branches: [
+      { case: { $eq: ["$maxPriority", 2] }, then: "bam" },
+      { case: { $eq: ["$maxPriority", 1] }, then: "gas" },
+    ],
+    default: "lowcost",
+  },
+};
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -315,7 +327,12 @@ function readUnsetAsNull(query = {}) {
  *   2. DEVICE_CATEGORY_TO_TYPE[deviceCategory] — canonical device-category mapping
  *   3. "LCS" — safe default
  */
-function buildAirQoMonitorItem(siteDoc, registryDoc, deviceCategory) {
+function buildAirQoMonitorItem(
+  siteDoc,
+  registryDoc,
+  deviceCategory,
+  feedOperator
+) {
   const reg = registryDoc || {};
   const country = siteDoc.country || "";
 
@@ -348,7 +365,9 @@ function buildAirQoMonitorItem(siteDoc, registryDoc, deviceCategory) {
       : "",
     // Extended metadata from registry (empty strings when not yet filled in)
     network: reg.network || siteDoc.network || "",
-    operator: reg.operator || siteDoc.data_provider || "",
+    // A vendor-named operator (feedOperator) beats the site's data_provider,
+    // which names the data source (e.g. "AIRGRADIENT"), not who runs it.
+    operator: reg.operator || feedOperator || siteDoc.data_provider || "",
     equipment: reg.equipment || "",
     manufacturer:
       reg.manufacturer ||
@@ -748,18 +767,19 @@ async function fetchAllSources(tenant) {
       // sort limit on large fleets). Instead compute the max priority per site
       // with $group, then reverse-map the integer back to a category name.
       { $addFields: { _categoryPriority: CATEGORY_PRIORITY_SWITCH } },
-      { $group: { _id: "$site_id", maxPriority: { $max: "$_categoryPriority" } } },
+      {
+        $group: {
+          _id: "$site_id",
+          maxPriority: { $max: "$_categoryPriority" },
+          // $max skips missing values; it only decides between devices at
+          // one site that name different operators.
+          operator: { $max: "$feed_operator" },
+        },
+      },
       {
         $project: {
-          category: {
-            $switch: {
-              branches: [
-                { case: { $eq: ["$maxPriority", 2] }, then: "bam" },
-                { case: { $eq: ["$maxPriority", 1] }, then: "gas" },
-              ],
-              default: "lowcost",
-            },
-          },
+          category: CATEGORY_FROM_PRIORITY_SWITCH,
+          operator: 1,
         },
       },
     ]);
@@ -771,6 +791,11 @@ async function fetchAllSources(tenant) {
   // Build category lookup and extract site_id list from the aggregate result
   const categoryBySiteId = new Map(
     siteDevices.map(({ _id, category }) => [String(_id), category || "lowcost"])
+  );
+  const operatorBySiteId = new Map(
+    siteDevices
+      .filter(({ operator }) => operator)
+      .map(({ _id, operator }) => [String(_id), operator])
   );
   const activeSiteIds = siteDevices.map(({ _id }) => _id);
 
@@ -928,6 +953,7 @@ async function fetchAllSources(tenant) {
     standaloneEntries,
     registryBySiteId,
     categoryBySiteId,
+    operatorBySiteId,
     cityGridsBySiteId,
     sdgByGridId,
     populationByCity,
@@ -956,6 +982,7 @@ async function computeAllMonitors(tenant) {
     standaloneEntries,
     registryBySiteId,
     categoryBySiteId,
+    operatorBySiteId,
     populationByCity,
   } = await fetchAllSources(tenant);
 
@@ -963,7 +990,8 @@ async function computeAllMonitors(tenant) {
     buildAirQoMonitorItem(
       site,
       registryBySiteId.get(String(site._id)),
-      categoryBySiteId.get(String(site._id))
+      categoryBySiteId.get(String(site._id)),
+      operatorBySiteId.get(String(site._id))
     )
   );
   const externalMonitors = standaloneEntries.map(buildStandaloneMonitorItem);
@@ -1208,16 +1236,25 @@ const networkCoverageUtil = {
       }
 
       if (site) {
-        // Fetch the dominant active device for this site to resolve category.
-        // Priority: bam (2) > gas (1) > lowcost (0) — consistent with the
-        // bulk fetchAllSources aggregate so a single monitor detail view
-        // matches what the list endpoints return.
+        // Resolve category and operator from this site's active devices
+        // exactly as the bulk fetchAllSources aggregate does, so a single
+        // monitor detail view matches what the list endpoints return.
         const [primaryDevice] = await DeviceModel(tenant).aggregate([
           { $match: { site_id: site._id, isActive: true } },
           { $addFields: { _categoryPriority: CATEGORY_PRIORITY_SWITCH } },
-          { $sort: { _categoryPriority: -1 } },
-          { $limit: 1 },
-          { $project: { category: 1 } },
+          {
+            $group: {
+              _id: "$site_id",
+              maxPriority: { $max: "$_categoryPriority" },
+              operator: { $max: "$feed_operator" },
+            },
+          },
+          {
+            $project: {
+              category: CATEGORY_FROM_PRIORITY_SWITCH,
+              operator: 1,
+            },
+          },
         ]);
 
         if (!primaryDevice) {
@@ -1251,7 +1288,8 @@ const networkCoverageUtil = {
             buildAirQoMonitorItem(
               site,
               registryDoc,
-              primaryDevice.category || "lowcost"
+              primaryDevice.category || "lowcost",
+              primaryDevice.operator
             ),
             { unsetAsNull: readUnsetAsNull(request.query) }
           ),

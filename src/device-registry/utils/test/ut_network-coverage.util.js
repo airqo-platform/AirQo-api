@@ -90,6 +90,7 @@ function loadUtil({
   enrichmentDocs = [],
   standaloneDocs = [],
   categoryBySite = {},
+  operatorBySite = {},
   // When set, aggregate returns just this device (monitor detail lookups).
   detailDevice = null,
 } = {}) {
@@ -100,6 +101,7 @@ function loadUtil({
       return sites.map((s) => ({
         _id: s._id,
         category: categoryBySite[s._id] || "lowcost",
+        ...(operatorBySite[s._id] && { operator: operatorBySite[s._id] }),
       }));
     },
     exists: async () => (hasActiveDevice ? { _id: "device-1" } : null),
@@ -403,6 +405,61 @@ describe("networkCoverageUtil", () => {
 
       expect(byId(result, "site-ksm-1").manufacturer).to.equal("");
       expect(byId(result, "site-bjl-1").manufacturer).to.equal("");
+    });
+  });
+
+  describe("operator", () => {
+    const sites = [
+      { ...SITES[3], network: "airgradient", data_provider: "AIRGRADIENT" },
+      { ...SITES[2], data_provider: "AirQo" },
+    ];
+    const byId = (result, id) =>
+      result.data.countries
+        .flatMap((c) => c.monitors)
+        .find((m) => m.id === id);
+
+    it("uses the operator named by the vendor feed over the data provider", async () => {
+      const util = loadUtil({
+        sites,
+        operatorBySite: { "site-bjl-1": "kaikai.dev" },
+      });
+      const result = await util.list({ query: { tenant: "airqo" } });
+
+      expect(byId(result, "site-bjl-1").operator).to.equal("kaikai.dev");
+      // Organisation is unchanged
+      expect(byId(result, "site-bjl-1").organisation).to.equal("AIRGRADIENT");
+    });
+
+    it("keeps the data provider when no feed operator is known", async () => {
+      const util = loadUtil({ sites });
+      const result = await util.list({ query: { tenant: "airqo" } });
+
+      expect(byId(result, "site-bjl-1").operator).to.equal("AIRGRADIENT");
+      expect(byId(result, "site-ksm-1").operator).to.equal("AirQo");
+    });
+
+    it("lets a registry operator win over the feed operator", async () => {
+      const util = loadUtil({
+        sites,
+        operatorBySite: { "site-bjl-1": "kaikai.dev" },
+        enrichmentDocs: [{ site_id: "site-bjl-1", operator: "kaikai" }],
+      });
+      const result = await util.list({ query: { tenant: "airqo" } });
+
+      expect(byId(result, "site-bjl-1").operator).to.equal("kaikai");
+    });
+
+    it("uses the feed operator in monitor detail", async () => {
+      const util = loadUtil({
+        siteById: sites[0],
+        detailDevice: { _id: "site-bjl-1", category: "lowcost", operator: "kaikai.dev" },
+      });
+      const result = await util.getMonitor({
+        query: { tenant: "airqo" },
+        params: { monitorId: "site-bjl-1" },
+      });
+
+      expect(result.data.operator).to.equal("kaikai.dev");
     });
   });
 
