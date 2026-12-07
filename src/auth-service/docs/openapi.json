@@ -2530,6 +2530,10 @@
             "type": "string",
             "format": "date-time"
           },
+          "sessionsRevokedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
           "sites": {
             "type": "array",
             "items": {
@@ -4459,6 +4463,57 @@
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/v2/users/admin/users/{user_id}/sessions/revoke": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Users: revoke user sessions",
+        "operationId": "usersRevokeUserSessions",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "description": "user_id must be an object ID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {},
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -30391,6 +30446,10 @@
                   },
                   "confirmPassword": {
                     "type": "string"
+                  },
+                  "revokeSessions": {
+                    "type": "boolean",
+                    "description": "revokeSessions must be true or false"
                   }
                 },
                 "required": [
@@ -35067,6 +35126,61 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/api/v2/users/sessions/revoke": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Users: revoke own sessions",
+        "operationId": "usersRevokeOwnSessions",
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {},
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "keepCurrentSession": {
+                    "type": "boolean",
+                    "description": "keepCurrentSession must be true or false"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -39803,6 +39917,10 @@
                   },
                   "password": {
                     "type": "string"
+                  },
+                  "revokeSessions": {
+                    "type": "boolean",
+                    "description": "revokeSessions must be true or false"
                   }
                 },
                 "required": [
@@ -39866,6 +39984,10 @@
                   },
                   "password": {
                     "type": "string"
+                  },
+                  "revokeSessions": {
+                    "type": "boolean",
+                    "description": "revokeSessions must be true or false"
                   }
                 },
                 "required": [
@@ -48824,6 +48946,10 @@
                   },
                   "confirmPassword": {
                     "type": "string"
+                  },
+                  "revokeSessions": {
+                    "type": "boolean",
+                    "description": "revokeSessions must be true or false"
                   }
                 },
                 "required": [
@@ -49284,6 +49410,10 @@
                   },
                   "password": {
                     "type": "string"
+                  },
+                  "revokeSessions": {
+                    "type": "boolean",
+                    "description": "revokeSessions must be true or false"
                   }
                 },
                 "required": [
@@ -49347,6 +49477,10 @@
                   },
                   "password": {
                     "type": "string"
+                  },
+                  "revokeSessions": {
+                    "type": "boolean",
+                    "description": "revokeSessions must be true or false"
                   }
                 },
                 "required": [

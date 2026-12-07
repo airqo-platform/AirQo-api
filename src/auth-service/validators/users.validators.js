@@ -689,6 +689,14 @@ const createUser = [
   ],
 ];
 
+// Optional opt-in flag: sign out every existing session (true/false).
+const optionalSessionFlag = (field) =>
+  body(field)
+    .optional()
+    .isBoolean()
+    .withMessage(`${field} must be true or false`)
+    .toBoolean();
+
 const updatePasswordViaEmail = [
   validateTenant,
   [
@@ -700,6 +708,7 @@ const updatePasswordViaEmail = [
       .exists()
       .withMessage("the password must be provided")
       .trim(),
+    optionalSessionFlag("revokeSessions"),
   ],
 ];
 
@@ -714,6 +723,7 @@ const updatePassword = [
       .exists()
       .withMessage("the password must be provided")
       .trim(),
+    optionalSessionFlag("revokeSessions"),
   ],
 ];
 
@@ -1271,6 +1281,25 @@ const resetPassword = [
       }
       return true;
     }),
+  optionalSessionFlag("revokeSessions"),
+];
+
+const revokeOwnSessions = [
+  validateTenant,
+  [optionalSessionFlag("keepCurrentSession")],
+];
+
+const revokeUserSessions = [
+  validateTenant,
+  [
+    param("user_id")
+      .exists()
+      .withMessage("the user_id must be provided")
+      .bail()
+      .trim()
+      .isMongoId()
+      .withMessage("user_id must be an object ID"),
+  ],
 ];
 
 const getOrganizationBySlug = [
@@ -2183,6 +2212,8 @@ module.exports = {
   resetPasswordRequest,
   checkEmail,
   resetPassword,
+  revokeOwnSessions,
+  revokeUserSessions,
   setPassword,
   exchangeOAuthCode,
   verifyMobileEmail,
