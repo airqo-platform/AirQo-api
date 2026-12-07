@@ -3,9 +3,11 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 
 import pandas as pd
+import pytest
+import requests
 
 from airqo_etl_utils.config import configuration
-from airqo_etl_utils.constants import Frequency
+from airqo_etl_utils.constants import DeviceCategory, Frequency
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.http_client import HttpClient
 from airqo_etl_utils.tests.test_events_posts import _dag_bag
@@ -288,3 +290,83 @@ def test_raw_data_workflow_requests_the_time_slot_before_its_run():
 
     assert mock_extract.call_args.kwargs["start_date_time"] == "2026-12-03T10:20:00Z"
     assert mock_extract.call_args.kwargs["end_date_time"] == "2026-12-03T10:29:59Z"
+
+
+FIRST_IQAIR_ADDRESS = "https://api.example.com/iqair/ABC123"
+SECOND_IQAIR_ADDRESS = "https://api.example.com/iqair/DEF456"
+IQAIR_REPLY_WITHOUT_READINGS = {"historical": {"instant": []}, "current": {}}
+
+
+def _extract_two_iqair_devices(replies: dict) -> pd.DataFrame:
+    """Run the device extraction for two IQAir devices, each with its own reply or its own failed request."""
+    devices = pd.DataFrame(
+        [
+            IQAIR_DEVICE.to_dict(),
+            {
+                **IQAIR_DEVICE.to_dict(),
+                "device_id": "iqair_def456",
+                "api_code": SECOND_IQAIR_ADDRESS,
+                "serial_number": "DEF456",
+            },
+        ]
+    )
+
+    def get_json(url, **kwargs):
+        reply = replies[url]
+        if isinstance(reply, Exception):
+            raise reply
+        return copy.deepcopy(reply)
+
+    with patch.object(DataUtils, "get_devices", return_value=devices), patch.object(
+        HttpClient, "get_json", side_effect=get_json
+    ), patch.object(
+        DataUtils,
+        "_process_and_append_device_data",
+        side_effect=lambda device, data, meta_data, config: data,
+    ):
+        return DataUtils.extract_devices_data(
+            start_date_time=IQAIR_DATES[0][0],
+            end_date_time=IQAIR_DATES[0][1],
+            device_category=DeviceCategory.LOWCOST,
+            resolution=Frequency.RAW_LOW_COST,
+            date_frequency="1H",
+        )
+
+
+def test_extraction_fails_when_every_device_fetch_failed():
+    """Fails when a run in which the request of every device failed ends as a success with an empty table."""
+    with pytest.raises(RuntimeError):
+        _extract_two_iqair_devices(
+            {
+                FIRST_IQAIR_ADDRESS: requests.exceptions.ConnectionError(),
+                SECOND_IQAIR_ADDRESS: requests.exceptions.ConnectionError(),
+            }
+        )
+
+
+def test_extraction_succeeds_without_data_in_the_time_frame():
+    """Fails when a run whose devices have no readings in the time frame fails its task."""
+    data = _extract_two_iqair_devices(
+        {
+            FIRST_IQAIR_ADDRESS: IQAIR_REPLY_WITHOUT_READINGS,
+            SECOND_IQAIR_ADDRESS: IQAIR_REPLY_WITHOUT_READINGS,
+        }
+    )
+
+    assert data.empty
+
+
+def test_extraction_keeps_the_data_of_one_device_when_another_device_failed():
+    """Fails when one failed device fetch fails the run or removes the readings of the other device."""
+    expected = DataUtils.map_and_extract_data(
+        LOW_COST["mapping"]["iqair"], [copy.deepcopy(IQAIR_INSTANT_AT_0559)]
+    )
+
+    data = _extract_two_iqair_devices(
+        {
+            FIRST_IQAIR_ADDRESS: requests.exceptions.ConnectionError(),
+            SECOND_IQAIR_ADDRESS: IQAIR_REPLY,
+        }
+    )
+
+    pd.testing.assert_frame_equal(data, expected)

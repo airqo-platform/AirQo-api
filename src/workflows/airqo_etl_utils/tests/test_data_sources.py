@@ -249,6 +249,27 @@ class TestThingspeakMethod:
         assert res.data == {"records": feeds, "meta": channel}
         assert res.error is None
 
+    def test_thingspeak_failed_window_is_written_to_the_log_without_the_read_key(self):
+        """Fails when a failed request for one window leaves no line in the log, or when that line holds the read key of the device."""
+        failed_request = requests.exceptions.ConnectionError(
+            f"https://api.example.com/feeds.json?api_key={self.read_key}"
+        )
+
+        with patch(
+            "airqo_etl_utils.sources.thingspeak_adapter.HttpClient.get_json",
+            side_effect=[failed_request, {"feeds": [], "channel": {}}],
+        ), patch("airqo_etl_utils.sources.adapter.logger") as mock_logger:
+            self.adapter.fetch(
+                {"device_number": self.device_number, "key": self.read_key},
+                [
+                    ("2026-07-01T00:00:00Z", "2026-07-01T01:00:00Z"),
+                    ("2026-07-01T01:00:00Z", "2026-07-01T02:00:00Z"),
+                ],
+            )
+
+        mock_logger.warning.assert_called_once()
+        assert self.read_key not in str(mock_logger.mock_calls)
+
     def test_thingspeak_stored_key_is_decrypted_for_the_request(self):
         """Fails when the request carries the stored encrypted key, or a device number with a decimal part."""
         secret_key = Fernet.generate_key()
@@ -667,6 +688,28 @@ class TestAirgradientMethod:
             )
 
         assert res.data["records"] == [latest]
+
+    @patch("airqo_etl_utils.sources.airgradient_adapter.configuration")
+    def test_airgradient_outage_of_the_raw_endpoint_is_a_failed_fetch(
+        self, mock_config
+    ):
+        """Fails when an outage of the raw endpoint reads as a device without data."""
+        mock_config.INTEGRATION_DETAILS.get.return_value = self._MOCK_INTEGRATION
+
+        with patch(
+            "airqo_etl_utils.sources.airgradient_adapter.HttpClient.get_json",
+            side_effect=ConnectionError(),
+        ):
+            res = AirGradientAdapter().fetch(
+                dict(self.valid_device, auth_required=True),
+                dates=[
+                    ("2026-07-01T00:00:00Z", "2026-07-01T01:00:00Z"),
+                    ("2026-07-01T01:00:00Z", "2026-07-01T02:00:00Z"),
+                ],
+            )
+
+        assert res.data["records"] == []
+        assert res.error == AirGradientAdapter.FETCH_FAILED
 
     @patch("airqo_etl_utils.sources.airgradient_adapter.configuration")
     def test_airgradient_current_filters_stale_records(self, mock_config):

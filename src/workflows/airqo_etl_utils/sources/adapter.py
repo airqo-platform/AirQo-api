@@ -1,9 +1,12 @@
+import logging
 from abc import ABC
 from typing import List, Dict, Tuple, Optional, Any
 
 import pandas as pd
 
 from ..utils import Result
+
+logger = logging.getLogger("airflow.task")
 
 
 class DataSourceAdapter(ABC):
@@ -54,9 +57,14 @@ class DataSourceAdapter(ABC):
         for start, end in windows:
             try:
                 window_meta = self._fetch_page(device, start, end, resolution, records)
-            except Exception:
+            except Exception as e:
                 # One failed window leaves the records of the other windows in the result.
                 failed_windows += 1
+                # The message of a failed request can hold a key, so the log line holds the kind of the error only.
+                logger.warning(
+                    f"{type(self).__name__}: the data from {start} to {end} "
+                    f"was not retrieved: {type(e).__name__}"
+                )
                 continue
             if window_meta:
                 meta = window_meta

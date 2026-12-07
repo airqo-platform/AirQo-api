@@ -86,7 +86,9 @@ class AirGradientAdapter(DataSourceAdapter):
                 # A fresh params dict is built per chunk so that each call
                 # carries its own from/to window (mutating the base dict would
                 # corrupt earlier iteration args).
-                for start, end in dates or []:
+                windows = dates or []
+                failed_windows = 0
+                for start, end in windows:
                     chunk_params = {
                         **params,
                         "from": datetime.strptime(start, "%Y-%m-%dT%H:%M:%SZ").strftime(
@@ -104,9 +106,15 @@ class AirGradientAdapter(DataSourceAdapter):
                             f"AirGradient data was not retrieved for device {device_identifier} "
                             f"from {start} to {end}: {type(e).__name__}"
                         )
+                        failed_windows += 1
                         continue
                     if api_data is not None:
                         data.extend(api_data)
+                # A caller tells an outage from a device without data by the error of the result.
+                if windows and failed_windows == len(windows):
+                    return Result(
+                        data={"records": [], "meta": {}}, error=self.FETCH_FAILED
+                    )
             else:
                 api_data = self.client.get_json(url, params=params)
                 readings = [api_data] if isinstance(api_data, dict) else api_data or []
@@ -122,13 +130,11 @@ class AirGradientAdapter(DataSourceAdapter):
                     )
 
         except Exception:
-            return Result(
-                data={"records": [], "meta": {}}, error="An unexpected error occurred"
-            )
+            return Result(data={"records": [], "meta": {}}, error=self.FETCH_FAILED)
 
         return Result(
             data={"records": data, "meta": {}},
-            error=None if data else "No data retrieved",
+            error=None if data else self.NO_DATA,
         )
 
 # Self-register with the adapter registry

@@ -79,13 +79,16 @@ class IQAirAdapter(DataSourceAdapter):
                                 f"IQAir device {device.get('device_id')}: {unreadable} readings "
                                 "without a readable time were left out."
                             )
-        except Exception:
-            # Preserve old resilience: return empty data on errors
-            pass
+        except Exception as e:
+            # The message of a failed request can hold the device address with its key, so the log line holds the kind of the error only.
+            logger.warning(
+                f"IQAir device {device.get('device_id')}: the data was not retrieved: {type(e).__name__}"
+            )
+            return Result(data={"records": [], "meta": {}}, error=self.FETCH_FAILED)
 
         return Result(
             data={"records": data or [], "meta": meta or {}},
-            error=None if data else "No data retrieved",
+            error=None if data else self.NO_DATA,
         )
 
 

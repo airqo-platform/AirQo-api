@@ -14,7 +14,7 @@ from ..config import configuration as Config
 from airqo_etl_utils.storage import GCSFileStorage, FileStorage
 from ..bigquery_api import BigQueryApi
 from airqo_etl_utils.data_api import DataApi
-from airqo_etl_utils.sources import fetch_from_adapter
+from airqo_etl_utils.sources import DataSourceAdapter, fetch_from_adapter
 from airqo_etl_utils.sources.airqo_metadata_adapter import fetch_registry_metadata
 from ..airqo_gx_expectations import AirQoGxExpectations
 from ..constants import (
@@ -41,6 +41,21 @@ import logging
 logger = logging.getLogger("airflow.task")
 
 max_workers = Config.MAX_WORKERS
+
+# The extraction counts a device with this outcome as a failed fetch.
+_FETCH_FAILED = object()
+
+
+class DeviceFetchFailed(Exception):
+    """The fetch of one device ended with an error and without data."""
+
+
+def _ended_with_an_error(result: Any) -> bool:
+    """Return whether a fetch result carries an error other than the one for a time frame without data."""
+    return result is not None and result.error not in (
+        None,
+        DataSourceAdapter.NO_DATA,
+    )
 
 
 # Module-level handle for in-memory cache (lazy-init to avoid test cross-contamination)
@@ -465,6 +480,7 @@ class _MetadataMixin:
         )
     
         data_store: List[pd.DataFrame] = []
+        failed_devices = 0
 
         # TODO: Consider using a more robust parallel processing approach if the number of devices is very large, such as multiprocessing or distributed processing frameworks.
         # ThreadPoolExecutor may not be optimal for CPU-bound tasks or when dealing with a very high number of devices due to Python's GIL and potential memory constraints.
@@ -481,8 +497,15 @@ class _MetadataMixin:
             ]
             for future in as_completed(futures):
                 result = future.result()
-                if result is not None:
+                if result is _FETCH_FAILED:
+                    failed_devices += 1
+                elif result is not None:
                     data_store.append(result)
+        # A time frame can hold no data, so a run without data fails only when a device fetch ended with an error.
+        if not data_store and failed_devices:
+            raise RuntimeError(
+                f"No device returned data, and the fetch of {failed_devices} devices failed."
+            )
         if data_store:
             devices_data = pd.concat(data_store, ignore_index=True)
             # Data could be dropped due to bad datetime entries as well as late propagated data.
@@ -538,7 +561,7 @@ class _MetadataMixin:
             logger.exception(
                 f"Error extracting data for device {device.get('device_id')}: {e}"
             )
-            return None
+            return _FETCH_FAILED
 
         if isinstance(data, pd.DataFrame) and not data.empty:
             data = DataUtils._process_and_append_device_data(
@@ -858,6 +881,7 @@ class _MetadataMixin:
         key = device.get("key")
         network = device.get("network")
         api_data = []
+        failed = False
 
         if (
             device_number
@@ -885,7 +909,9 @@ class _MetadataMixin:
                             DataUtils.map_and_extract_data(mapping, api_data),
                             meta_data,
                         )
+                failed = _ended_with_an_error(res)
             except Exception as e:
+                failed = True
                 logger.exception(
                     f"An error occurred fetching data from adapter: {e} - device {device.get('name')}"
                 )
@@ -914,13 +940,20 @@ class _MetadataMixin:
                             meta or {},
                         )
 
+                failed = _ended_with_an_error(res)
                 logger.info(
                     f"No data returned from {device.get('device_id')} for the given date range or no adapter available"
                 )
             except Exception as e:
+                failed = True
                 logger.exception(
                     f"An error occurred fetching data from adapter: {e} - device {device.get('name')}"
                 )
+        # A caller tells a failed fetch from a time frame without data by this error.
+        if failed:
+            raise DeviceFetchFailed(
+                f"The fetch of device {device.get('device_id')} ended with an error."
+            )
         return pd.DataFrame(), {}
 
     @staticmethod
