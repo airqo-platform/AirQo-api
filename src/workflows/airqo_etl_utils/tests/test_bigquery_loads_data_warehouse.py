@@ -205,13 +205,11 @@ def test_cleanup_workflow_starts_no_load_when_the_delete_fails(
 
 
 @pytest.mark.parametrize("dag_id", RELOAD_WORKFLOWS)
-def test_cleanup_workflow_without_rows_sends_the_same_statement_and_no_load(
+def test_cleanup_workflow_without_rows_leaves_the_table_as_it_is(
     consolidated_table, dag_id
 ):
-    """Fails when a cleanup run without rows sends another delete statement than the current one, or starts a load."""
+    """Fails when a cleanup run without rows sends a delete statement or starts a load."""
     _load_task(dag_id)(_consolidated_rows().iloc[0:0])
 
-    assert _statements(consolidated_table) == [
-        f"DELETE FROM `{CONSOLIDATED_TABLE}` WHERE timestamp between 'None' and 'None'"
-    ]
+    consolidated_table.query.assert_not_called()
     consolidated_table.load_table_from_dataframe.assert_not_called()

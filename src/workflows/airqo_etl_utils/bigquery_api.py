@@ -707,6 +707,10 @@ class BigQueryApi:
             This approach to reloading data depends on the presence of a datetime column to define the scope of data to be deleted.
             Ensure that the DataFrame contains valid datetime values in the specified column.
         """
+        # A run without rows has nothing to put back, so the rows of the table stay.
+        if dataframe.empty:
+            logger.info(f"No data to reload into {table}.")
+            return
 
         if start_date_time is None or end_date_time is None:
             if primary_datetime_column not in dataframe.columns:
