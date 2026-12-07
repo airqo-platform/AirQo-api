@@ -1,4 +1,7 @@
-"""Record models: the fields that the pipeline needs from the records of each data source."""
+"""Record models: the fields that the pipeline needs from the records of each data source.
+
+Table models: the columns of each BigQuery table that the pipeline writes, in ``tables.py``.
+"""
 
 from .base import RecordModel
 from .records import (
