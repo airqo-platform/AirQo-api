@@ -37,6 +37,7 @@ PROFILES = {
     "member": {"firstName": "Mia", "groups": [_group("riverside", "g-1", ["DATA_VIEW"])]},
     "lake": {"firstName": "Lee", "groups": [_group("lakeshore", "g-2", ["DEVICE_MAINTAIN"])]},
     "admin": {"firstName": "Ada", "groups": [_group("airqo", "g-sys", ["SUPER_ADMIN"])]},
+    "staff": {"firstName": "Sam", "groups": [_group("airqo", "g-sys", ["DATA_VIEW"])]},
 }
 
 
@@ -119,7 +120,12 @@ class ApiCase(unittest.TestCase):
 class TestAccess(ApiCase):
     def test_permission_matrix(self):
         self.assertEqual(self.call("GET", "/sessions", user="member").status_code, 200)
-        self.assertEqual(self.create(user="member").status_code, 403)
+        # Any member runs their organisation's collocations; the fleet-wide system
+        # organisation still needs an admin or a device maintainer.
+        self.assertEqual(self.create(user="member").status_code, 201)
+        staff = self.create(name="Fleet run", user="staff", group="airqo")
+        self.assertEqual(staff.status_code, 403)
+        self.assertIn("system organisation", staff.json()["detail"])
         self.assertEqual(self.call("GET", "/sessions", user="lake").status_code, 403)
         self.assertEqual(self.call("GET", "/sessions", user=None).status_code, 422)
         self.assertEqual(self.call("GET", "/sessions", group=None).status_code, 422)
@@ -146,7 +152,7 @@ class TestCreate(ApiCase):
         self.assertEqual(s["location"]["name"], "Bench site")
         self.assertEqual(len(self.updates), 1)          # results computed in the background
         member_view = self.call("GET", f"/sessions/{s['id']}", user="member").json()["session"]
-        self.assertEqual(member_view["permissions"], {"can_manage": False})
+        self.assertEqual(member_view["permissions"], {"can_manage": True})
         self.assertIn("Waiting for the first data sync.", member_view["result"]["data_notes"])
 
     def test_validation(self):
@@ -265,7 +271,7 @@ class TestLifecycle(ApiCase):
         self.assertTrue(by_id["d3"]["is_active"])
         self.assertEqual(self.call("PATCH", f"/sessions/{self.sid}", json={"targets": {"bogus": 1}}).status_code, 400)
         self.assertEqual(self.call("PATCH", f"/sessions/{self.sid}", json={"start_at": datetime.now(UTC).isoformat()}).status_code, 409)
-        self.assertEqual(self.call("PATCH", f"/sessions/{self.sid}", user="member", json={"name": "x"}).status_code, 403)
+        self.assertEqual(self.call("PATCH", f"/sessions/{self.sid}", user="member", json={"notes": "Checked by Mia"}).status_code, 200)
         refs = self.call("PATCH", f"/sessions/{self.sid}", json={"reference_device_ids": ["bam-own", "bam-pub"],
                                                                  "primary_reference_id": "bam-pub",
                                                                  "reference_time_offsets": {"bam-own": 0}}).json()["session"]
