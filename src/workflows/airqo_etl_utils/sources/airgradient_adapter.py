@@ -108,12 +108,18 @@ class AirGradientAdapter(DataSourceAdapter):
                     if api_data is not None:
                         data.extend(api_data)
             else:
-                # Snapshot endpoint: a single request suffices.
-                # TODO: Validate the returned records against the requested window
-                # so stale readings (device hasn't transmitted recently) are
-                # not silently passed downstream.
                 api_data = self.client.get_json(url, params=params)
-                data = api_data  # AirGradientAdapter._filter_by_date_window(api_data, dates) Commenting this fails its tests.
+                readings = [api_data] if isinstance(api_data, dict) else api_data or []
+                # The current endpoint gives the latest reading, so a reading from before the time frame comes from a device that stopped sending.
+                data, unreadable = self._filter_by_date_window(
+                    readings, dates, open_end=True
+                )
+                stale = len(readings) - len(data) - unreadable
+                if stale or unreadable:
+                    logger.warning(
+                        f"AirGradient device {device_identifier}: {stale} stale readings and "
+                        f"{unreadable} readings without a readable time were left out."
+                    )
 
         except Exception:
             return Result(

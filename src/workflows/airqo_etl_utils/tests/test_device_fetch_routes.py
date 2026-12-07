@@ -217,6 +217,23 @@ def test_iqair_device_gives_the_instant_readings_of_the_time_frame_to_the_raw_da
     assert meta == {}
 
 
+def test_iqair_device_keeps_its_valid_readings_beside_entries_without_a_readable_time():
+    """Fails when an IQAir entry without a readable time removes the valid readings of the device, or reaches the pipeline itself."""
+    expected = DataUtils.map_and_extract_data(
+        LOW_COST["mapping"]["iqair"], [copy.deepcopy(IQAIR_INSTANT_AT_0559)]
+    )
+    reply = copy.deepcopy(IQAIR_REPLY)
+    reply["historical"]["instant"] += [{**IQAIR_INSTANT_AT_0559, "ts": ""}, "unavailable"]
+
+    with patch.object(HttpClient, "get_json", return_value=reply):
+        data, meta = DataUtils._extract_device_api_data(
+            IQAIR_DEVICE, IQAIR_DATES, LOW_COST, Frequency.RAW_LOW_COST
+        )
+
+    pd.testing.assert_frame_equal(data, expected)
+    assert meta == {}
+
+
 def test_tahmo_stations_give_one_row_for_each_reading():
     """Fails when the readings of the TAHMO stations come back changed, or when a station code is lost on the way to the request."""
     reading = [21.5, "te", "TA00001", "2026-07-01T00:05:00Z"]

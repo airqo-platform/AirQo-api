@@ -649,11 +649,25 @@ class TestAirgradientMethod:
         assert res.error is not None
         mock_get_json.assert_not_called()
 
-    @pytest.mark.xfail(
-        strict=True,
-        raises=AssertionError,
-        reason="The date-window filter on the current endpoint is switched off.",
-    )
+    @patch("airqo_etl_utils.sources.airgradient_adapter.configuration")
+    def test_airgradient_current_keeps_a_reading_that_is_newer_than_the_time_frame(
+        self, mock_config
+    ):
+        """Fails when the latest reading of a live device is left out because the device sent it after the end of the time frame of the run."""
+        mock_config.INTEGRATION_DETAILS.get.return_value = self._MOCK_INTEGRATION
+        latest = dict(self.data[0], timestamp="2026-07-01T06:08:20.000Z")
+
+        with patch(
+            "airqo_etl_utils.sources.airgradient_adapter.HttpClient.get_json",
+            return_value=[latest],
+        ):
+            res = AirGradientAdapter().fetch(
+                self.valid_device,
+                [("2026-07-01T05:00:00Z", "2026-07-01T05:59:59Z")],
+            )
+
+        assert res.data["records"] == [latest]
+
     @patch("airqo_etl_utils.sources.airgradient_adapter.configuration")
     def test_airgradient_current_filters_stale_records(self, mock_config):
         """Current endpoint: records outside the date window are discarded."""

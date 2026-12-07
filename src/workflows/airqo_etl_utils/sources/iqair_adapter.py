@@ -1,3 +1,4 @@
+import logging
 from typing import List, Dict, Tuple, Any
 
 import pandas as pd
@@ -7,6 +8,8 @@ from .http_client import HttpClient
 from ..config import configuration
 from ..constants import DeviceNetwork
 from ..utils import Result
+
+logger = logging.getLogger("airflow.task")
 
 
 class IQAirAdapter(DataSourceAdapter):
@@ -68,9 +71,14 @@ class IQAirAdapter(DataSourceAdapter):
                     else:
                         historical = response.get("historical", {})
                         # The IQAir endpoint takes no time filter, so the adapter keeps the readings of the requested time frame.
-                        data = self._filter_by_date_window(
+                        data, unreadable = self._filter_by_date_window(
                             historical.get(resolution_str, []), dates, ts_field="ts"
                         )
+                        if unreadable:
+                            logger.warning(
+                                f"IQAir device {device.get('device_id')}: {unreadable} readings "
+                                "without a readable time were left out."
+                            )
         except Exception:
             # Preserve old resilience: return empty data on errors
             pass

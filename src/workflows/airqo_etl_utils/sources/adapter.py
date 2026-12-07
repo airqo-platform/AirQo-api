@@ -100,30 +100,30 @@ class DataSourceAdapter(ABC):
         records: List[Dict[str, Any]],
         dates: Optional[List[Tuple[str, str]]],
         ts_field: str = "timestamp",
-    ) -> List[Dict[str, Any]]:
-        """Keep the records whose time falls inside the whole time frame of ``dates``.
+        open_end: bool = False,
+    ) -> Tuple[List[Dict[str, Any]], int]:
+        """Return the records whose time falls inside the whole time frame of ``dates``, and the number of entries without a readable time, which are left out.
 
-        A record without a readable time stays, and so does every record when ``dates`` is empty.
+        ``open_end`` also keeps every record after the end of the time frame, and every record stays when ``dates`` is empty.
         """
         if not dates or not records:
-            return records
+            return records, 0
 
-        # Use .value (nanoseconds since Unix epoch, always UTC internally) so
-        # that timezone-representation differences between window bounds and
-        # record timestamps — e.g. pytz.UTC vs datetime.timezone.utc vs
-        # FixedOffset(0) — never cause a mis-comparison or TypeError.
-        window_start = pd.Timestamp(min(s for s, _ in dates)).value
-        window_end = pd.Timestamp(max(e for _, e in dates)).value
+        # The comparison uses instants in UTC, so that times with different UTC offsets compare correctly.
+        window_start = min(pd.Timestamp(start).value for start, _ in dates)
+        window_end = max(pd.Timestamp(end).value for _, end in dates)
 
-        result = []
+        kept: List[Dict[str, Any]] = []
+        unreadable = 0
         for record in records:
-            ts_raw = record.get(ts_field)
-            if ts_raw is None:
-                result.append(record)
-                continue
             try:
-                if window_start <= pd.Timestamp(ts_raw).value <= window_end:
-                    result.append(record)
+                moment = pd.Timestamp(record.get(ts_field))
             except Exception:
-                result.append(record)
-        return result
+                moment = pd.NaT
+            if pd.isna(moment):
+                unreadable += 1
+            elif window_start <= moment.value and (
+                open_end or moment.value <= window_end
+            ):
+                kept.append(record)
+        return kept, unreadable
