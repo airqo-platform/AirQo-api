@@ -40,8 +40,8 @@ that send hourly measurements to the events endpoint use it.
 
 `bigquery_destination.py` writes a table of pipeline data to a BigQuery
 table. Most workflows that append, reload or merge a BigQuery table use it.
-The AirQlouds-sites link task, the load task of the mobile devices workflow
-and the devices summary task write through `BigQueryApi` directly.
+The AirQlouds-sites link task and the devices summary task write through
+`BigQueryApi` directly.
 
 - `target` is the full name of the BigQuery table.
 - `mode` selects the write. `APPEND` is the default, and it adds the rows.

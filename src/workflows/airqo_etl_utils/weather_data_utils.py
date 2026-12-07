@@ -94,42 +94,6 @@ class WeatherDataUtils:
         return data
 
     @staticmethod
-    def get_weather_stations(meta_data: List[Dict]) -> pd.DataFrame:
-        """
-        Retrieves the nearest weather stations for a list of metadata records and structures the data into a DataFrame.
-
-        This function takes a list of metadata records containing latitude and longitude values,
-        fetches the nearest weather stations for each record using the AirQo API, and returns a Pandas DataFrame
-        with relevant station information.
-
-        Args:
-            meta_data (List[Dict]): A list of dictionaries where each dictionary contains at least the `latitude` and `longitude` keys.
-
-        Returns:
-            pd.DataFrame: A DataFrame containing the original metadata along with the nearest weather station information. The resulting DataFrame includes columns such as `station_code` and `distance` to the station.
-        """
-        data = []
-        data_api = DataApi()
-
-        for record in meta_data:
-            weather_stations = data_api.get_nearest_weather_stations(
-                latitude=record.get("latitude"),
-                longitude=record.get("longitude"),
-            )
-            for station in weather_stations:
-                station = dict(station)
-                data.append(
-                    {
-                        **record,
-                        **{
-                            "station_code": station.get("code"),
-                            "distance": station.get("distance"),
-                        },
-                    }
-                )
-        return pd.DataFrame(data)
-
-    @staticmethod
     def query_raw_data_from_tahmo(
         start_date_time, end_date_time, station_codes: Optional[List] = None
     ) -> pd.DataFrame:

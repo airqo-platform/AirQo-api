@@ -4,14 +4,11 @@ from unittest.mock import patch
 import pandas as pd
 
 from airqo_etl_utils.airnow_utils import AirnowDataUtils
-from airqo_etl_utils.airqo_utils import AirQoDataUtils
 from airqo_etl_utils.constants import DeviceNetwork
-from airqo_etl_utils.data_api import DataApi
 from airqo_etl_utils.plume_labs_utils import PlumeLabsUtils
 from airqo_etl_utils.purple_air_utils import PurpleDataUtils
 from airqo_etl_utils.urban_better_utils import UrbanBetterUtils
 from airqo_etl_utils.utils import Result
-from airqo_etl_utils.weather_data_utils import WeatherDataUtils
 
 
 def _result(records):
@@ -242,43 +239,3 @@ class TestUrbanBetterUtils:
             )
 
         assert data.empty
-
-
-class TestWeatherDataUtils:
-    def test_get_weather_stations_gives_one_row_per_nearby_station(self):
-        """Fails when a site loses one of its nearby stations, or when a station row loses the device number of the site."""
-        meta_data = AirQoDataUtils.flatten_meta_data(
-            [
-                {
-                    "latitude": 0.3,
-                    "longitude": 32.6,
-                    "start_date_time": "2026-07-01T00:00:00Z",
-                    "end_date_time": "2026-07-01T01:00:00Z",
-                    "device_numbers": [1575539],
-                }
-            ]
-        )
-        stations = [
-            {"code": "TA00001", "distance": 1.2, "name": "Station 1"},
-            {"code": "TA00002", "distance": 4.5, "name": "Station 2"},
-        ]
-        with patch.object(
-            DataApi, "get_nearest_weather_stations", autospec=True
-        ) as mock_stations:
-            mock_stations.return_value = stations
-            data = WeatherDataUtils.get_weather_stations(meta_data)
-
-        assert mock_stations.call_count == 1
-        assert mock_stations.call_args.kwargs == {"latitude": 0.3, "longitude": 32.6}
-        assert list(data.columns) == [
-            "latitude",
-            "longitude",
-            "start_date_time",
-            "end_date_time",
-            "device_number",
-            "station_code",
-            "distance",
-        ]
-        assert data["station_code"].tolist() == ["TA00001", "TA00002"]
-        assert data["distance"].tolist() == [1.2, 4.5]
-        assert data["device_number"].tolist() == [1575539, 1575539]
