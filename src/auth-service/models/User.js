@@ -254,6 +254,11 @@ const UserSchema = new Schema(
     lastLogin: {
       type: Date,
     },
+    // Login JWTs issued before this moment are rejected (sign out everywhere).
+    // Unset for users who have never revoked their sessions.
+    sessionsRevokedAt: {
+      type: Date,
+    },
     knownDevices: {
       type: [
         {
