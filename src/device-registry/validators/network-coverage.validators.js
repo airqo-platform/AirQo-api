@@ -55,6 +55,13 @@ const networkFilter = query("network")
   .withMessage("network must be a comma-separated string")
   .trim();
 
+// Opt-in: return null instead of stand-in values ("No" for publicData, the
+// site's last-updated time or "" for lastActive) when a field has no value.
+const unsetAsNullFlag = query("unsetAsNull")
+  .optional()
+  .isIn(["true", "false"])
+  .withMessage("unsetAsNull must be 'true' or 'false'");
+
 const networkCoverageValidations = {
   /**
    * GET /network-coverage
@@ -65,12 +72,13 @@ const networkCoverageValidations = {
     activeOnlyFilter,
     typesFilter,
     networkFilter,
+    unsetAsNullFlag,
   ],
 
   /**
    * GET /network-coverage/monitors/:monitorId
    */
-  getMonitor: [commonTenant, validObjectId("monitorId")],
+  getMonitor: [commonTenant, validObjectId("monitorId"), unsetAsNullFlag],
 
   /**
    * GET /network-coverage/countries/:countryId/monitors
@@ -86,6 +94,7 @@ const networkCoverageValidations = {
     activeOnlyFilter,
     typesFilter,
     networkFilter,
+    unsetAsNullFlag,
   ],
 
   /**
@@ -98,6 +107,7 @@ const networkCoverageValidations = {
     typesFilter,
     networkFilter,
     query("search").optional().isString().trim(),
+    unsetAsNullFlag,
   ],
 
   /**

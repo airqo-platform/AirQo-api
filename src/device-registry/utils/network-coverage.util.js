@@ -243,6 +243,64 @@ function buildRegistryBySiteId(registryRecords) {
   return map;
 }
 
+// Network slugs whose devices all come from a single known manufacturer
+// (each matches an adapter in config/definitions/networks.js). "airqo" is
+// handled separately in inferManufacturer: AirQo sites also host reference
+// monitors (e.g. BAMs) made by other manufacturers.
+const NETWORK_MANUFACTURERS = {
+  airgradient: "AirGradient",
+  iqair: "IQAir",
+  clarity: "Clarity",
+  metone: "Met One",
+  airbeam: "AirBeam",
+  airly: "Airly",
+  plumelabs: "Plume Labs",
+};
+
+/**
+ * Best-known manufacturer for a monitor whose registry entry leaves it blank.
+ * Returns "" when the network does not identify the manufacturer.
+ */
+function inferManufacturer(network, deviceCategory) {
+  const slug = (network || "").trim().toLowerCase();
+  if (slug === "airqo") return deviceCategory === "lowcost" ? "AirQo" : "";
+  // Own keys only, so names like "constructor" don't resolve to Object members.
+  return Object.prototype.hasOwnProperty.call(NETWORK_MANUFACTURERS, slug)
+    ? NETWORK_MANUFACTURERS[slug]
+    : "";
+}
+
+/**
+ * Fields a monitor item fills with a stand-in when the source has no value.
+ * The stand-ins are kept for existing callers; the names are listed in the
+ * internal `_unset` field so presentMonitor can return null instead when the
+ * caller opts in with unsetAsNull=true.
+ */
+function listUnsetFields({ publicData, lastActive }) {
+  const unset = [];
+  if (!publicData) unset.push("publicData");
+  if (!lastActive) unset.push("lastActive");
+  return unset;
+}
+
+/**
+ * Turns a built (and possibly cached) monitor item into its response shape.
+ * Always drops the internal `_unset` field. With unsetAsNull, every field it
+ * lists is returned as null rather than its stand-in value.
+ */
+function presentMonitor(item, { unsetAsNull = false } = {}) {
+  const { _unset, ...monitor } = item;
+  if (unsetAsNull && Array.isArray(_unset)) {
+    for (const field of _unset) monitor[field] = null;
+  }
+  return monitor;
+}
+
+/** Reads the optional unsetAsNull query flag. */
+function readUnsetAsNull(query = {}) {
+  return query.unsetAsNull === true || query.unsetAsNull === "true";
+}
+
 /**
  * Maps an AirQo Site document + optional registry enrichment record to
  * a MonitorListItem. Base location/status fields come from the live Site doc;
@@ -292,7 +350,9 @@ function buildAirQoMonitorItem(siteDoc, registryDoc, deviceCategory) {
     network: reg.network || siteDoc.network || "",
     operator: reg.operator || siteDoc.data_provider || "",
     equipment: reg.equipment || "",
-    manufacturer: reg.manufacturer || "",
+    manufacturer:
+      reg.manufacturer ||
+      inferManufacturer(reg.network || siteDoc.network, deviceCategory),
     pollutants: Array.isArray(reg.pollutants) ? reg.pollutants : [],
     resolution: reg.resolution || "",
     transmission: reg.transmission || "",
@@ -311,6 +371,11 @@ function buildAirQoMonitorItem(siteDoc, registryDoc, deviceCategory) {
     coLocation: reg.coLocation || "Not available",
     coLocationNote: reg.coLocationNote || "",
     viewDataUrl: reg.viewDataUrl || "",
+    // lastActive's stand-in here is the site's updatedAt.
+    _unset: listUnsetFields({
+      publicData: reg.publicData,
+      lastActive: siteDoc.lastActive,
+    }),
   };
 }
 
@@ -337,7 +402,8 @@ function buildStandaloneMonitorItem(registryDoc) {
     network: registryDoc.network || "",
     operator: registryDoc.operator || "",
     equipment: registryDoc.equipment || "",
-    manufacturer: registryDoc.manufacturer || "",
+    manufacturer:
+      registryDoc.manufacturer || inferManufacturer(registryDoc.network),
     pollutants: Array.isArray(registryDoc.pollutants)
       ? registryDoc.pollutants
       : [],
@@ -354,6 +420,7 @@ function buildStandaloneMonitorItem(registryDoc) {
     coLocation: registryDoc.coLocation || "Not available",
     coLocationNote: registryDoc.coLocationNote || "",
     viewDataUrl: registryDoc.viewDataUrl || "",
+    _unset: listUnsetFields(registryDoc),
   };
 }
 
@@ -875,7 +942,9 @@ async function fetchAllSources(tenant) {
 // ---------------------------------------------------------------------------
 const MONITORS_CACHE_TTL_MS =
   (constants.NETWORK_COVERAGE_CACHE_TTL_SECONDS || 300) * 1000;
-const MONITORS_CACHE_KEY = "network_coverage_monitors";
+// v2: items now carry the internal `_unset` field. A new key keeps pods from
+// reading lists cached before it existed; the old entry expires by TTL.
+const MONITORS_CACHE_KEY = "network_coverage_monitors_v2";
 // Records the last invalidation, so a computation that started before a write
 // cannot re-store its out-of-date result after that write has invalidated.
 const MONITORS_INVALIDATED_KEY = "network_coverage_monitors_invalidated";
@@ -1012,9 +1081,13 @@ const networkCoverageUtil = {
   list: async (request) => {
     try {
       const { tenant, search, activeOnly, types, network } = request.query;
+      const unsetAsNull = readUnsetAsNull(request.query);
 
-      const { monitors: allMonitors, populationByCity } =
+      const { monitors: cachedMonitors, populationByCity } =
         await loadAllMonitors(tenant);
+      const allMonitors = cachedMonitors.map((m) =>
+        presentMonitor(m, { unsetAsNull })
+      );
 
       // availableNetworks is derived before filtering so the source dropdown
       // always shows every network regardless of the active filter.
@@ -1172,7 +1245,16 @@ const networkCoverageUtil = {
         return {
           success: true,
           message: "Monitor retrieved successfully",
-          data: buildAirQoMonitorItem(site, registryDoc, primaryDevice.category),
+          data: presentMonitor(
+            // Same "lowcost" fallback as fetchAllSources and the Device schema,
+            // for older devices stored without a category.
+            buildAirQoMonitorItem(
+              site,
+              registryDoc,
+              primaryDevice.category || "lowcost"
+            ),
+            { unsetAsNull: readUnsetAsNull(request.query) }
+          ),
           status: httpStatus.OK,
         };
       }
@@ -1191,7 +1273,9 @@ const networkCoverageUtil = {
         return {
           success: true,
           message: "Monitor retrieved successfully",
-          data: buildStandaloneMonitorItem(registryDoc),
+          data: presentMonitor(buildStandaloneMonitorItem(registryDoc), {
+            unsetAsNull: readUnsetAsNull(request.query),
+          }),
           status: httpStatus.OK,
         };
       }
@@ -1222,10 +1306,12 @@ const networkCoverageUtil = {
       const { tenant, activeOnly, types, network } = request.query;
       const { countryId } = request.params;
 
+      const unsetAsNull = readUnsetAsNull(request.query);
+
       const { monitors } = await loadAllMonitors(tenant);
-      const countryMonitors = monitors.filter(
-        (m) => slugify(m.country) === countryId
-      );
+      const countryMonitors = monitors
+        .filter((m) => slugify(m.country) === countryId)
+        .map((m) => presentMonitor(m, { unsetAsNull }));
 
       const allMonitors = applyFilters(countryMonitors, {
         activeOnly,
@@ -1278,7 +1364,12 @@ const networkCoverageUtil = {
       const { tenant, search, activeOnly, types, network, countryId } =
         request.query;
 
-      const { monitors: allMonitors } = await loadAllMonitors(tenant);
+      const unsetAsNull = readUnsetAsNull(request.query);
+
+      const { monitors: cachedMonitors } = await loadAllMonitors(tenant);
+      const allMonitors = cachedMonitors.map((m) =>
+        presentMonitor(m, { unsetAsNull })
+      );
 
       let monitors = applyFilters(allMonitors, {
         search,
