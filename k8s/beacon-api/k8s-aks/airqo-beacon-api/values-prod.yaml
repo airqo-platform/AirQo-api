@@ -7,7 +7,7 @@ app:
 replicaCount: 3
 image:
   repository: airqoacr.azurecr.io/airqo-beacon-api
-  tag: prod-90f52f53-1796198770
+  tag: prod-001ae75d-1796650555
 resources:
   limits:
     cpu: 400m
