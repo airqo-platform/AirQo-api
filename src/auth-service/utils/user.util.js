@@ -50,6 +50,10 @@ const {
 const RBACService = require("@services/rbac.service");
 const { AbstractTokenFactory } = require("@services/atf.service");
 const {
+  readFlag,
+  revokedAtKeepingNewTokens,
+} = require("@utils/session-revocation.util");
+const {
   parseUserAgent,
   computeDeviceFingerprint,
   getIpLocation,
@@ -5266,7 +5270,7 @@ const createUserModule = {
   },
   updateForgottenPassword: async (request, next) => {
     try {
-      const { resetPasswordToken, password } = request.body;
+      const { resetPasswordToken, password, revokeSessions } = request.body;
       const { tenant } = request.query;
 
       // 1. Manually validate the new password
@@ -5293,6 +5297,8 @@ const createUserModule = {
             hasSetPassword: true,
             resetPasswordToken: null,
             resetPasswordExpires: null,
+            // Opt-in: sign out every existing session with the old password.
+            ...(readFlag(revokeSessions) && { sessionsRevokedAt: new Date() }),
           },
         },
         { new: true, context: "query" }, // No runValidators
@@ -5344,7 +5350,11 @@ const createUserModule = {
 
   updateKnownPassword: async (request, next) => {
     try {
-      const { old_password, password: new_password } = request.body || {};
+      const {
+        old_password,
+        password: new_password,
+        revokeSessions,
+      } = request.body || {};
       const { tenant } = request.query || {};
       const userId = request.user && request.user._id;
       const dbTenant = tenant ? String(tenant).toLowerCase() : tenant;
@@ -5408,6 +5418,8 @@ const createUserModule = {
             hasSetPassword: true,
             resetPasswordToken: null,
             resetPasswordExpires: null,
+            // Opt-in: sign out every session, including the caller's.
+            ...(readFlag(revokeSessions) && { sessionsRevokedAt: new Date() }),
           },
         },
         { new: true, context: "query" }, // No runValidators
@@ -5797,7 +5809,7 @@ const createUserModule = {
     }
   },
 
-  resetPassword: async ({ token, password, tenant }, next) => {
+  resetPassword: async ({ token, password, tenant, revokeSessions }, next) => {
     try {
       // 1. Manually validate the new password
       const validationResult = createUserModule._validatePassword(password);
@@ -5822,6 +5834,8 @@ const createUserModule = {
             hasSetPassword: true,
             resetPasswordToken: null,
             resetPasswordExpires: null,
+            // Opt-in: sign out every existing session with the old password.
+            ...(readFlag(revokeSessions) && { sessionsRevokedAt: new Date() }),
           },
         },
         { new: true, context: "query" }, // No runValidators
@@ -6882,6 +6896,134 @@ const createUserModule = {
    * Determines the effective token strategy for a user.
    * Priority: Request override > User preference > System default.
    */
+  /**
+   * POST /users/sessions/revoke — sign the caller out everywhere.
+   * Every login token issued to them so far stops working, including the one
+   * used for this request. With keepCurrentSession, a replacement token is
+   * returned so the caller stays signed in on this device.
+   */
+  revokeOwnSessions: async (request, next) => {
+    try {
+      const { tenant } = request.query || {};
+      const dbTenant = String(
+        tenant || constants.DEFAULT_TENANT || "airqo",
+      ).toLowerCase();
+      const userId = request.user && request.user._id;
+      if (!userId) {
+        return next(
+          new HttpError("Unauthorized", httpStatus.UNAUTHORIZED, {
+            message: "Missing authenticated user",
+          }),
+        );
+      }
+
+      const keepCurrentSession = readFlag(
+        request.body && request.body.keepCurrentSession,
+      );
+      const sessionsRevokedAt = keepCurrentSession
+        ? revokedAtKeepingNewTokens()
+        : new Date();
+      const user = await UserModel(dbTenant)
+        .findByIdAndUpdate(
+          userId,
+          { $set: { sessionsRevokedAt } },
+          { new: true, context: "query" },
+        )
+        .lean();
+      if (!user) {
+        return next(
+          new HttpError("Not Found", httpStatus.NOT_FOUND, {
+            message: "User not found",
+          }),
+        );
+      }
+
+      logger.info(
+        `🔐 Sessions revoked by user ${userId} at ${sessionsRevokedAt.toISOString()}`,
+      );
+
+      const data = { sessionsRevokedAt };
+      if (keepCurrentSession) {
+        const tokenFactory = new AbstractTokenFactory(dbTenant);
+        const strategy = createUserModule._getEffectiveTokenStrategy(user);
+        const newToken = await tokenFactory.createToken(user, strategy, {
+          expiresIn: `${constants.JWT_EXPIRES_IN_SECONDS || 86400}s`,
+        });
+        data.token = `JWT ${newToken}`;
+      }
+
+      return {
+        success: true,
+        message: data.token
+          ? "All other sessions have been signed out"
+          : "All sessions have been signed out. Please log in again.",
+        data,
+        status: httpStatus.OK,
+      };
+    } catch (error) {
+      logger.error(`🐛🐛 revokeOwnSessions error: ${error.message}`);
+      return next(
+        new HttpError(
+          "Internal Server Error",
+          httpStatus.INTERNAL_SERVER_ERROR,
+          { message: error.message },
+        ),
+      );
+    }
+  },
+
+  /**
+   * POST /users/admin/users/:user_id/sessions/revoke — sign another user out
+   * everywhere (e.g. a leaked token or a compromised account).
+   */
+  revokeUserSessions: async (request, next) => {
+    try {
+      const { tenant } = request.query || {};
+      const dbTenant = String(
+        tenant || constants.DEFAULT_TENANT || "airqo",
+      ).toLowerCase();
+      const { user_id } = request.params || {};
+      const actorId = request.user && request.user._id;
+
+      const sessionsRevokedAt = new Date();
+      const user = await UserModel(dbTenant)
+        .findByIdAndUpdate(
+          user_id,
+          { $set: { sessionsRevokedAt } },
+          { new: true, context: "query" },
+        )
+        .select("_id")
+        .lean();
+      if (!user) {
+        return next(
+          new HttpError("Not Found", httpStatus.NOT_FOUND, {
+            message: "User not found",
+          }),
+        );
+      }
+
+      logger.info(
+        `🔐 Sessions of user ${user_id} revoked by admin ${actorId} at ${sessionsRevokedAt.toISOString()}`,
+      );
+
+      return {
+        success: true,
+        message: "All sessions for this user have been signed out",
+        data: { userId: String(user._id), sessionsRevokedAt },
+        status: httpStatus.OK,
+      };
+    } catch (error) {
+      logger.error(`🐛🐛 revokeUserSessions error: ${error.message}`);
+      return next(
+        new HttpError(
+          "Internal Server Error",
+          httpStatus.INTERNAL_SERVER_ERROR,
+          { message: error.message },
+        ),
+      );
+    }
+  },
+
   _getEffectiveTokenStrategy: (user, preferredStrategyFromRequest) => {
     // This function determines the safest and most effective token strategy for a user login.
     // It prioritizes security and stability by preventing the generation of oversized tokens

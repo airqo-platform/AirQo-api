@@ -2,6 +2,10 @@ const passport = require("passport");
 const LocalStrategy = require("passport-local");
 const userUtil = require("@utils/user.util");
 const { AbstractTokenFactory } = require("@services/atf.service");
+const {
+  isTokenRevoked,
+  REVOKED_SESSION_MESSAGE,
+} = require("@utils/session-revocation.util");
 const httpStatus = require("http-status");
 const Validator = require("validator");
 const UserModel = require("@models/User");
@@ -911,6 +915,10 @@ const useJWTStrategy = (tenant, req, res, next) =>
         return done(null, false);
       }
 
+      if (isTokenRevoked(payload, user)) {
+        return done(null, false, { message: REVOKED_SESSION_MESSAGE });
+      }
+
       routesWithService.forEach(async (route) => {
         const uri = req.headers["x-original-uri"];
         const method = req.headers["x-original-method"];
@@ -1790,7 +1798,9 @@ const enhancedJWTAuth = (req, res, next) => {
               const userForRefresh = await UserModel(tenant)
                 .findById(userIdForRefresh)
                 .lean();
-              if (userForRefresh) {
+              // Never hand a replacement to a revoked token; the request is
+              // rejected by the revocation check below.
+              if (userForRefresh && !isTokenRevoked(decoded, userForRefresh)) {
                 const tokenFactory = new AbstractTokenFactory(tenant);
                 const strategy =
                   userUtil._getEffectiveTokenStrategy(userForRefresh);
@@ -1825,6 +1835,14 @@ const enhancedJWTAuth = (req, res, next) => {
             return next(
               new HttpError("Unauthorized", httpStatus.UNAUTHORIZED, {
                 message: "User from token no longer exists",
+              }),
+            );
+          }
+
+          if (isTokenRevoked(decoded, user)) {
+            return next(
+              new HttpError("Unauthorized", httpStatus.UNAUTHORIZED, {
+                message: REVOKED_SESSION_MESSAGE,
               }),
             );
           }
@@ -1910,7 +1928,8 @@ const optionalJWTAuth = (req, res, next) => {
           const tenant = String(tenantRaw).toLowerCase();
           const userId = decoded.userId || decoded.id || decoded._id;
           const user = await UserModel(tenant).findById(userId).lean();
-          if (user) {
+          // A revoked token is treated like no token at all.
+          if (user && !isTokenRevoked(decoded, user)) {
             req.user = { ...decoded, ...user };
           }
           return next();
@@ -2036,6 +2055,14 @@ const refreshTokenAuth = (req, _res, next) => {
             return next(
               new HttpError("Unauthorized", httpStatus.UNAUTHORIZED, {
                 message: "User from token no longer exists",
+              }),
+            );
+          }
+
+          if (isTokenRevoked(decoded, user)) {
+            return next(
+              new HttpError("Unauthorized", httpStatus.UNAUTHORIZED, {
+                message: REVOKED_SESSION_MESSAGE,
               }),
             );
           }

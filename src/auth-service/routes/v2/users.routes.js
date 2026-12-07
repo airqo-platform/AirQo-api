@@ -71,6 +71,24 @@ router.post(
   userController.refreshToken,
 );
 
+// Sign out everywhere: revokes every login token issued to the caller so far.
+router.post(
+  "/sessions/revoke",
+  rateLimiter.apiGeneral,
+  enhancedJWTAuth,
+  userValidations.revokeOwnSessions,
+  userController.revokeOwnSessions,
+);
+
+// Admin: revoke every login token of another user (leaked token, compromise).
+router.post(
+  "/admin/users/:user_id/sessions/revoke",
+  enhancedJWTAuth,
+  requirePermissions(["SYSTEM_ADMIN"]),
+  userValidations.revokeUserSessions,
+  userController.revokeUserSessions,
+);
+
 router.post(
   "/generate-token",
   enhancedJWTAuth,

@@ -956,6 +956,26 @@ const userController = {
       handleError(error, next);
     }
   },
+  revokeOwnSessions: async (req, res, next) => {
+    try {
+      const request = handleRequest(req, next);
+      if (!request) return;
+      const result = await userUtil.revokeOwnSessions(request, next);
+      sendResponse(res, result, "data");
+    } catch (error) {
+      handleError(error, next);
+    }
+  },
+  revokeUserSessions: async (req, res, next) => {
+    try {
+      const request = handleRequest(req, next);
+      if (!request) return;
+      const result = await userUtil.revokeUserSessions(request, next);
+      sendResponse(res, result, "data");
+    } catch (error) {
+      handleError(error, next);
+    }
+  },
   resetPasswordRequest: async (req, res, next) => {
     try {
       const request = handleRequest(req, next);
@@ -1003,7 +1023,7 @@ const userController = {
         return;
       }
       const { token } = req.params;
-      const { password } = req.body;
+      const { password, revokeSessions } = req.body;
 
       const defaultTenant = constants.DEFAULT_TENANT || "airqo";
       const tenant = isEmpty(req.query.tenant)
@@ -1011,7 +1031,7 @@ const userController = {
         : req.query.tenant;
 
       const result = await userUtil.resetPassword(
-        { token, password, tenant },
+        { token, password, tenant, revokeSessions },
         next,
       );
       if (result) {
