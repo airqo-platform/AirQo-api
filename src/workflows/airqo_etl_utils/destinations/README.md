@@ -19,7 +19,7 @@ result = send_to_destination(AIRQO_API, measurements, target=EVENTS_ENDPOINT)
 `DestinationAdapter.send(data, target)` returns a `Result`.
 
 - `target` names the place inside the destination, such as an API endpoint.
-- `Result.error` is `None` when every part of the data was delivered.
+- `Result.error` is `None` when the destination accepted every write.
 - `send_to_destination()` raises a `ValueError` when no adapter is registered
   for the name.
 
@@ -32,6 +32,8 @@ that send hourly measurements to the events endpoint use it.
   on `MAX_WORKERS` threads, with one post for each batch.
 - It posts through `DataApi._request()`, which adds the credentials and
   writes a failed request to the log with the token removed.
+- A batch counts as delivered when the API answers. The destination writes
+  the answer of the API for each batch to the log.
 - A failed post leaves the task as a success. The destination writes the
   number of failed batches to the log and returns it in
   `Result.data["failed_batches"]`, with `DELIVERY_FAILED` as the error.

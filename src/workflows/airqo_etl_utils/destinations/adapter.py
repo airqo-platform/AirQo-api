@@ -9,7 +9,7 @@ class DestinationAdapter(ABC):
 
     @abstractmethod
     def send(self, data: Any, target: str, **kwargs: Any) -> Result:
-        """Send ``data`` to ``target`` and return a ``Result`` whose ``error`` is ``None`` when every part was delivered.
+        """Send ``data`` to ``target`` and return a ``Result`` whose ``error`` is ``None`` when the destination accepted every write.
 
         ``target`` names the place inside the destination, such as an API endpoint.
         """

@@ -56,7 +56,7 @@ class AirQoApiDestination(DestinationAdapter):
         )
 
     def _post_batch(self, batch: List[Dict[str, Any]], target: str) -> bool:
-        """Post one batch and return whether the API accepted it."""
+        """Post one batch, write the answer of the API to the log, and return whether the API answered."""
         try:
             response = self.api._request(endpoint=target, method="post", body=batch)
         except Exception as e:
@@ -66,7 +66,7 @@ class AirQoApiDestination(DestinationAdapter):
             return False
         if response is None:
             return False
-        logger.info(f"{len(batch)} records sent to {target}")
+        logger.info(f"{len(batch)} records sent to {target}: {response}")
         return True
 
 
