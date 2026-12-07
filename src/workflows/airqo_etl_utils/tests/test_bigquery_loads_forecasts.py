@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from airqo_etl_utils.config import configuration
+from airqo_etl_utils.schemas import tables
 from airqo_etl_utils.tests.test_events_posts import _dag_bag
 
 HOURLY_FORECASTS_TABLE = "project.forecasts.hourly_device_forecasts"
@@ -18,8 +19,8 @@ def forecast_tables(bigquery_client):
     ), patch.object(
         configuration, "BIGQUERY_DAILY_FORECAST_EVENTS_TABLE", DAILY_FORECASTS_TABLE
     ), patch.dict(
-        configuration.SCHEMA_FILE_MAPPING,
-        {DAILY_FORECASTS_TABLE: "daily_24_hourly_forecasts.json"},
+        configuration.TABLE_MODELS,
+        {DAILY_FORECASTS_TABLE: tables.Daily24HourlyForecastsTable},
     ):
         yield bigquery_client
 
@@ -65,7 +66,7 @@ def test_daily_forecast_task_appends_the_device_forecasts(forecast_tables):
 
 
 def test_hourly_forecast_task_fails_before_any_load(forecast_tables):
-    """Fails when the hourly forecast task, whose table has no schema file, starts a load or ends as a success."""
+    """Fails when the hourly forecast task, whose table has no table model, starts a load or ends as a success."""
     with pytest.raises(Exception):
         _save_task("save_hourly_forecasts_to_bigquery")(_device_forecasts())
 

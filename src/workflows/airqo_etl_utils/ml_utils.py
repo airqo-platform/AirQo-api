@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 from functools import lru_cache
-from typing import Dict, List, Any, Sequence, Optional, Tuple
+from typing import Dict, List, Any, Sequence, Optional, Tuple, Type
 import logging
 
 from dateutil.relativedelta import relativedelta
@@ -30,7 +30,8 @@ from airqo_etl_utils.storage import (
 from airqo_etl_utils.weather_data_utils import WeatherDataUtils
 from airqo_etl_utils.utils.machine_learning.mlflow_tracker import MlflowTracker
 from airqo_etl_utils.sql import query_manager
-from airqo_etl_utils.utils import Utils
+from airqo_etl_utils.schemas.base import TableModel
+from airqo_etl_utils.schemas.tables import ForecastMeasurementsTable
 
 logger = logging.getLogger("airflow.task")
 
@@ -2727,20 +2728,23 @@ class ForecastModelTrainer(BaseMlUtils):
         return forecast_df.sort_values(["site_id", "timestamp"]).reset_index(drop=True)
 
     @staticmethod
-    def _build_bigquery_schema(schema_file: str) -> List[bigquery.SchemaField]:
-        """Convert a JSON schema definition into BigQuery SchemaField objects."""
-        schema_definition = Utils.load_schema(file_name=schema_file)
+    def _build_bigquery_schema(
+        table_model: Type[TableModel],
+    ) -> List[bigquery.SchemaField]:
+        """Convert the columns of a table model into BigQuery SchemaField objects."""
         return [
             bigquery.SchemaField(
                 field["name"],
                 field["type"],
                 mode=field.get("mode", "NULLABLE"),
             )
-            for field in schema_definition
+            for field in table_model.columns()
         ]
 
     @staticmethod
-    def _ensure_bigquery_table_exists(table: str, schema_file: str) -> None:
+    def _ensure_bigquery_table_exists(
+        table: str, table_model: Type[TableModel]
+    ) -> None:
         """Create the target BigQuery dataset/table when they do not exist."""
         from .bigquery_api import BigQueryApi
 
@@ -2758,7 +2762,7 @@ class ForecastModelTrainer(BaseMlUtils):
 
         try:
             existing_table = bigquery_api.client.get_table(table)
-            desired_schema = ForecastModelTrainer._build_bigquery_schema(schema_file)
+            desired_schema = ForecastModelTrainer._build_bigquery_schema(table_model)
             existing_columns = {field.name for field in existing_table.schema}
             missing_fields = [
                 field for field in desired_schema if field.name not in existing_columns
@@ -2772,7 +2776,7 @@ class ForecastModelTrainer(BaseMlUtils):
 
         table_obj = bigquery.Table(
             table,
-            schema=ForecastModelTrainer._build_bigquery_schema(schema_file),
+            schema=ForecastModelTrainer._build_bigquery_schema(table_model),
         )
         bigquery_api.client.create_table(table_obj, exists_ok=True)
 
@@ -3405,7 +3409,7 @@ class ForecastModelTrainer(BaseMlUtils):
             raise ValueError("Missing required config: DAILY_FORECAST_TABLE.")
 
         ForecastModelTrainer._ensure_bigquery_table_exists(
-            table, schema_file="forecast_measurements.json"
+            table, table_model=ForecastMeasurementsTable
         )
         existing = ForecastModelTrainer._read_site_forecasts_from_bigquery(table)
         retained = ForecastModelTrainer._retain_recent_site_forecasts(

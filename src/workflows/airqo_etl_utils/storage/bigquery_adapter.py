@@ -92,10 +92,10 @@ class BigQueryAdapter(StorageAdapter):
     ) -> List[str]:
         """Return column names from a table's BigQuery schema, optionally filtered by type.
 
-        Delegates to :func:`schema_registry.get_columns_by_type`, which caches
-        results in the module-level TTLCache so that repeated calls within
-        the same Airflow task incur only a single round of disk I/O regardless
-        of how many times this method is called with the same arguments.
+        Delegates to :func:`schema_registry.get_columns_by_type`, which takes
+        the columns from the table model and holds the result in the
+        module-level TTLCache, so that a repeated call with the same
+        arguments returns the held list.
 
         Type-filtering rules:
 
@@ -106,7 +106,7 @@ class BigQueryAdapter(StorageAdapter):
 
         Args:
             table: A BigQuery table identifier as it appears in
-                ``configuration.SCHEMA_FILE_MAPPING``, or ``"all"`` to query
+                ``configuration.TABLE_MODELS``, or ``"all"`` to query
                 across all registered schemas.
             column_type: List of :class:`ColumnDataType` filters. Defaults to
                 ``[ColumnDataType.NONE]`` (returns all column names).
@@ -143,8 +143,8 @@ class BigQueryAdapter(StorageAdapter):
            occurrence.
 
         Column type lists are resolved via :meth:`get_columns` (which is cached)
-        when not explicitly provided, so calling this method multiple times in
-        the same task does not re-read schema files from disk.
+        when not explicitly provided, so repeated calls in the same task
+        reuse the held column lists of the table model.
 
         Args:
             dataframe: The ``pd.DataFrame`` to validate and format. Mutated in place

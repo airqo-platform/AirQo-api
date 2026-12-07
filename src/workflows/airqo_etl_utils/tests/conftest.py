@@ -14,6 +14,7 @@ from airqo_etl_utils.constants import JobAction
 from airqo_etl_utils.data_validator import DataValidationUtils
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.bigquery_api import BigQueryApi
+from airqo_etl_utils.schemas import tables
 from airqo_etl_utils.storage import BigQueryAdapter
 from airqo_etl_utils.storage.registry import _STORAGE_REGISTRY, register_storage
 
@@ -702,15 +703,13 @@ def bigquery_client():
     with patch.object(
         configuration, "BIGQUERY_RAW_EVENTS_TABLE", RAW_TABLE
     ), patch.dict(
-        configuration.SCHEMA_FILE_MAPPING, {RAW_TABLE: "raw_measurements.json"}
+        configuration.TABLE_MODELS, {RAW_TABLE: tables.RawMeasurementsTable}
     ), patch.object(
         bigquery_api.bigquery, "Client", return_value=client
     ):
         register_storage(
             "bigquery",
-            BigQueryAdapter(
-                client=client, schema_mapping=configuration.SCHEMA_FILE_MAPPING
-            ),
+            BigQueryAdapter(client=client, schema_mapping=configuration.TABLE_MODELS),
         )
         yield client
         _STORAGE_REGISTRY.clear()

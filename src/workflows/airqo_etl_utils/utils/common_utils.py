@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-import json
 import os
 import ast
 from threading import Thread
@@ -99,29 +98,6 @@ class Utils:
                     return category.str
 
         return ""
-
-    @staticmethod
-    def load_schema(file_name: str) -> Dict:
-        """Load a JSON schema file from the "schema" directory.
-
-        Args:
-            file_name: The name of the schema file to load.
-
-        Returns:
-            Parsed JSON content of the schema file.
-
-        Raises:
-            FileNotFoundError: If the file is not found.
-        """
-        path, _ = os.path.split(__file__)
-        file_name_path = f"../schema/{file_name}"
-        try:
-            file_json = open(os.path.join(path, file_name_path))
-        except FileNotFoundError:
-            file_json = open(os.path.join(path, file_name))
-            logger.exception(f"Schema not found at {file_name_path}")
-
-        return json.load(file_json)
 
     @staticmethod
     def query_frequency(data_source: DataSource) -> str:

@@ -17,7 +17,7 @@ from .constants import (
     Frequency,
 )
 from .date import DateUtils
-from airqo_etl_utils.utils import Utils
+from .schemas.tables import ALL_TABLE_MODELS
 import logging
 
 logger = logging.getLogger("airflow.task")
@@ -26,7 +26,7 @@ logger = logging.getLogger("airflow.task")
 class BigQueryApi:
     def __init__(self):
         self.client = bigquery.Client()
-        self.schema_mapping = configuration.SCHEMA_FILE_MAPPING
+        self.schema_mapping = configuration.TABLE_MODELS
         self.hourly_measurements_table = configuration.BIGQUERY_HOURLY_EVENTS_TABLE
         self.hourly_uncalibrated_measurements_table = (
             configuration.BIGQUERY_HOURLY_UNCALIBRATED_EVENTS_TABLE
@@ -216,35 +216,14 @@ class BigQueryApi:
         Returns:
             List[str]: A list of column names that match the passed specifications.
         """
-        schema_file = self.schema_mapping.get(table, None)
+        table_model = self.schema_mapping.get(table, None)
         columns: List[str] = []
 
-        if schema_file is None and table != "all":
+        if table_model is None and table != "all":
             raise Exception("Invalid table")
 
-        if schema_file:
-            schema = Utils.load_schema(file_name=schema_file)
-        else:
-            schema = []
-            for file in [
-                "measurements",
-                "raw_measurements",
-                "weather_data",
-                "latest_measurements",
-                "data_warehouse",
-                "sites",
-                "sensor_positions",
-                "devices",
-                "mobile_measurements",
-                "airqo_mobile_measurements",
-                "bam_measurements",
-                "bam_raw_measurements",
-                "daily_24_hourly_forecasts",
-                "device_computed_metadata",
-                "measurements_baseline",
-            ]:
-                file_schema = Utils.load_schema(file_name=f"{file}.json")
-                schema.extend(file_schema)
+        table_models = [table_model] if table_model else ALL_TABLE_MODELS
+        schema = [column for model in table_models for column in model.columns()]
 
         # Convert column_type list to strings for comparison
         column_type_strings = [ct.str.upper() for ct in column_type]

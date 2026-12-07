@@ -6,6 +6,7 @@ from google.api_core import exceptions as google_api_exceptions
 
 from airqo_etl_utils.config import configuration
 from airqo_etl_utils.constants import DataType, DeviceCategory, Frequency
+from airqo_etl_utils.schemas import tables
 from airqo_etl_utils.tests.test_events_posts import _dag_bag
 
 CONSOLIDATED_TABLE = "project.consolidated_data.hourly_device_measurements"
@@ -120,7 +121,7 @@ def consolidated_table(bigquery_client):
     with patch.object(
         configuration, "BIGQUERY_ANALYTICS_TABLE", CONSOLIDATED_TABLE
     ), patch.dict(
-        configuration.SCHEMA_FILE_MAPPING, {CONSOLIDATED_TABLE: "data_warehouse.json"}
+        configuration.TABLE_MODELS, {CONSOLIDATED_TABLE: tables.DataWarehouseTable}
     ), patch.dict(
         configuration.DataSource[DataType.CONSOLIDATED][DeviceCategory.GENERAL],
         {Frequency.HOURLY: CONSOLIDATED_TABLE},
