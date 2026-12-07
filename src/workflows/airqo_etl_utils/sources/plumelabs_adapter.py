@@ -38,6 +38,8 @@ class PlumeLabsAdapter(DataSourceAdapter):
 
         The error is ``FETCH_FAILED`` when the sensor list fails or when the request of every sensor fails.
         """
+        # The shared fetch entry point passes an empty kind on, and the measures are the default kind.
+        resolution = resolution or "measures"
         if resolution not in KINDS:
             raise ValueError(f"Unsupported PlumeLabs kind: {resolution!r}")
 
