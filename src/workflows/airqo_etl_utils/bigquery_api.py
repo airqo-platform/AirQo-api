@@ -557,12 +557,13 @@ class BigQueryApi:
         existing_data.reset_index(inplace=True)
         new_data.reset_index(inplace=True)
 
-    def update_sites_meta_data(self, dataframe: pd.DataFrame) -> None:
+    def update_sites_meta_data(self, dataframe: pd.DataFrame, table=None) -> None:
         """
         Updates the site metadata by validating, deduplicating, and merging it with existing records.
 
         Args:
             dataframe (pd.DataFrame): The input data containing site metadata.
+            table (Optional[str]): Fully qualified BigQuery table name. If None, uses the default self.sites_meta_data_table. Defaults to None.
 
         Returns:
             None
@@ -571,8 +572,10 @@ class BigQueryApi:
         and merges it with existing site metadata in the database. The updated data is then loaded back
         into the database with an overwrite operation.
         """
+        if table is None:
+            table = self.sites_meta_data_table
+
         dataframe.reset_index(drop=True, inplace=True)
-        table = self.sites_meta_data_table
         dataframe = self.validate_data(dataframe=dataframe, table=table)
 
         unique_id = "site_id"

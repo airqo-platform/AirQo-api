@@ -18,12 +18,13 @@ from .registry import get_destination, register_destination, send_to_destination
 
 # Import adapter modules to trigger self-registration.
 from .airqo_api_destination import AIRQO_API, EVENTS_ENDPOINT
-from .bigquery_destination import BIGQUERY, RELOAD
+from .bigquery_destination import BIGQUERY, MERGE, RELOAD
 
 __all__ = [
     "AIRQO_API",
     "BIGQUERY",
     "EVENTS_ENDPOINT",
+    "MERGE",
     "RELOAD",
     "DestinationAdapter",
     "get_destination",

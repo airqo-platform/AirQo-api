@@ -39,9 +39,9 @@ that send hourly measurements to the events endpoint use it.
 ## The BigQuery destination
 
 `bigquery_destination.py` writes a table of pipeline data to a BigQuery
-table. Most workflows that append or reload a BigQuery table use it. The
-metadata tasks, the load task of the mobile devices workflow and the devices
-summary task write through `BigQueryApi` directly.
+table. Most workflows that append, reload or merge a BigQuery table use it.
+The AirQlouds-sites link task, the load task of the mobile devices workflow
+and the devices summary task write through `BigQueryApi` directly.
 
 - `target` is the full name of the BigQuery table.
 - `mode` selects the write. `APPEND` is the default, and it adds the rows.
@@ -52,6 +52,10 @@ summary task write through `BigQueryApi` directly.
 - `RELOAD` writes through `BigQueryApi.reload_data()` and passes its keyword
   arguments on, such as `start_date_time` and `end_date_time`. A failed
   delete starts no load.
+- `MERGE` serves the metadata tables. It takes `component`, a `MetaDataType`
+  value that names the kind of metadata. The destination passes the data to
+  the merge function of that kind in `BigQueryApi`, which reads the table,
+  merges the rows and replaces the table.
 - A table of data without rows is a success for `APPEND`, and the destination
   starts no load for it.
 - A failed write raises, so the task fails. This differs from the AirQo API
