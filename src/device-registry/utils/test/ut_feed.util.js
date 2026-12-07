@@ -134,3 +134,41 @@ describe("feed.util fetchExternalDeviceData error alerting", () => {
     sinon.assert.calledOnce(logger.error);
   });
 });
+
+describe("feed.util extractFeedOperator", () => {
+  const { extractFeedOperator } = require("@utils/feed.util");
+  const { NETWORK_ADAPTERS } = require("@config/definitions/networks");
+  const adapter = { operator_field: "publicContributorName" };
+
+  it("reads AirGradient's publicContributorName with the static adapter", () => {
+    const response = { locationId: 168386, publicContributorName: "kaikai.dev" };
+    expect(extractFeedOperator(response, NETWORK_ADAPTERS.airgradient)).to.equal(
+      "kaikai.dev"
+    );
+  });
+
+  it("trims the name and reads the first element of an array response", () => {
+    expect(
+      extractFeedOperator([{ publicContributorName: "  kaikai.dev " }], adapter)
+    ).to.equal("kaikai.dev");
+  });
+
+  it("returns null when the field is null, blank or not a string", () => {
+    expect(extractFeedOperator({ publicContributorName: null }, adapter)).to.be.null;
+    expect(extractFeedOperator({ publicContributorName: "  " }, adapter)).to.be.null;
+    expect(extractFeedOperator({ publicContributorName: 42 }, adapter)).to.be.null;
+    expect(extractFeedOperator({}, adapter)).to.be.null;
+  });
+
+  it("returns null when the adapter names no operator field", () => {
+    const response = { publicContributorName: "kaikai.dev" };
+    expect(extractFeedOperator(response, {})).to.be.null;
+    expect(extractFeedOperator(response, null)).to.be.null;
+  });
+
+  it("returns null for an empty or non-object response", () => {
+    expect(extractFeedOperator(null, adapter)).to.be.null;
+    expect(extractFeedOperator([], adapter)).to.be.null;
+    expect(extractFeedOperator("text", adapter)).to.be.null;
+  });
+});

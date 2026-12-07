@@ -573,9 +573,14 @@ const processIndividualDevice = async (
         let isRawOnline = false;
         let lastFeedTime = null;
         let dateValidStatus = null;
+        let feedOperator = null;
 
         if (externalResult.success && !isEmpty(externalResult.data)) {
           const data = externalResult.data;
+          feedOperator = createFeedUtil.extractFeedOperator(
+            data,
+            externalAdapter,
+          );
           // Attempt to find a timestamp in common field names.
           // Falls back to treating any successful, non-empty response as online.
           const tsValue =
@@ -617,6 +622,11 @@ const processIndividualDevice = async (
         // isOnline above. Only written when we actually evaluated a timestamp.
         if (dateValidStatus) {
           updateFields.dateValidStatus = dateValidStatus;
+        }
+        // Only set when the vendor names one; never cleared by a response
+        // that leaves it out.
+        if (feedOperator) {
+          updateFields.feed_operator = feedOperator;
         }
         if (
           STATUSES_FOR_PRIMARY_UPDATE.includes(device.status) ||

@@ -447,6 +447,9 @@
           "device_number": {
             "type": "number"
           },
+          "feed_operator": {
+            "type": "string"
+          },
           "generation_count": {
             "type": "number"
           },

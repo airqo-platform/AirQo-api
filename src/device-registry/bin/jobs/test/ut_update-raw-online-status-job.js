@@ -369,4 +369,76 @@ describe("updateRawOnlineStatusJob", () => {
       expect(bulkWriteArgs[0].updateOne.filter._id).to.equal("active_id");
     });
   });
+
+  describe("feed operator from external feeds", () => {
+    const NetworkModel = require("@models/Network");
+    let fetchExternalStub;
+
+    const airgradientDevice = () => ({
+      _id: "ag_id",
+      name: "ag_device",
+      network: "airgradient",
+      api_code:
+        "https://api.airgradient.com/public/api/v1/world/locations/168386/measures/current",
+      status: "deployed",
+      rawOnlineStatus: false,
+      onlineStatusAccuracy: {},
+    });
+
+    const runWith = async (device) => {
+      const cursor = {
+        [Symbol.asyncIterator]: async function*() {
+          yield device;
+        },
+        close: sinon.stub(),
+      };
+      sinon.stub(DeviceModel("airqo"), "find").returns({
+        select: () => ({
+          lean: () => ({
+            batchSize: () => ({ setOptions: () => ({ cursor: () => cursor }) }),
+          }),
+        }),
+      });
+      await updateRawOnlineStatus();
+      return deviceModelStub.firstCall.args[0][0].updateOne.update.$set;
+    };
+
+    beforeEach(() => {
+      // No adapter override in the DB, so the static AirGradient config applies.
+      sinon.stub(NetworkModel("airqo"), "findOne").returns({
+        select: () => ({ lean: () => Promise.resolve(null) }),
+      });
+      fetchExternalStub = sinon.stub(createFeedUtil, "fetchExternalDeviceData");
+    });
+
+    it("saves AirGradient's publicContributorName as feed_operator", async () => {
+      fetchExternalStub.resolves({
+        success: true,
+        data: {
+          locationId: 168386,
+          timestamp: new Date().toISOString(),
+          publicContributorName: "kaikai.dev",
+        },
+      });
+
+      const $set = await runWith(airgradientDevice());
+
+      expect($set).to.have.property("feed_operator", "kaikai.dev");
+      expect($set).to.have.property("rawOnlineStatus", true);
+    });
+
+    it("leaves feed_operator alone when the feed names no operator", async () => {
+      fetchExternalStub.resolves({
+        success: true,
+        data: {
+          timestamp: new Date().toISOString(),
+          publicContributorName: null,
+        },
+      });
+
+      const $set = await runWith(airgradientDevice());
+
+      expect($set).to.not.have.property("feed_operator");
+    });
+  });
 });

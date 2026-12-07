@@ -296,6 +296,10 @@ const deviceSchema = new mongoose.Schema(
       enum: ["valid", "future_timestamp", "invalid_format", "unknown"],
       default: "unknown",
     },
+    // Who operates the device, as named by the vendor's feed (the adapter's
+    // operator_field, e.g. AirGradient's publicContributorName). Written by the
+    // raw online-status checks; unset when the vendor doesn't name one.
+    feed_operator: { type: String, trim: true },
     // Set by update-raw-online-status-job when the upstream feed provider
     // (e.g. ThingSpeak) returns 404 for this device's channel — almost always
     // means the channel was deleted upstream. Cleared automatically the next
