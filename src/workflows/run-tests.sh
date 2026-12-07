@@ -2,6 +2,8 @@
 # Runs the unit tests and the DAG import test inside the workflows image.
 # Only airqo_etl_utils/ and dags/ are mounted, read-only, and the settings
 # below are stubs.
+# NO_GCE_CHECK=true tells the Google auth library to skip its probe of the
+# Compute Engine metadata server.
 #
 # Usage: ./run-tests.sh [pytest arguments]
 #   IMAGE=<tag>   image to run in (default: airqo-workflows:test)
@@ -31,6 +33,7 @@ docker run --rm \
   -e AIRFLOW__CORE__LOAD_EXAMPLES=False \
   -e AIRFLOW__CORE__DAGS_FOLDER=/work/dags \
   -e AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////tmp/airflow.db \
+  -e NO_GCE_CHECK=true \
   -e MONGO_URI=mongodb://localhost:27017 \
   -e AIRQO_BASE_URL_V2=https://api.example.com/api/v2/ \
   -e TWITTER_BOT_API_KEY=stub \
