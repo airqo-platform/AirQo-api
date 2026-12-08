@@ -1,5 +1,7 @@
 from typing import Any, Dict, Optional, Type
 
+from pydantic import Field
+
 from .base import RecordModel
 from ..constants import DeviceNetwork
 
@@ -34,7 +36,8 @@ class WeatherObservation(RecordModel):
 class PublishedMeasurement(RecordModel):
     """One measurement in a Kafka message, with the fields that the event check of the device registry requires as text (``src/device-registry/bin/jobs/kafka-consumer.js``)."""
 
-    device_name: str
+    # The consumer of the device registry leaves out a measurement with an empty device name.
+    device_name: str = Field(min_length=1)
     timestamp: str
     site_id: Optional[str] = None
 

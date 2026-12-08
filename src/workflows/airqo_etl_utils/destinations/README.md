@@ -42,13 +42,17 @@ that send hourly measurements to the events endpoint use it.
 
 `bigquery_destination.py` writes a table of pipeline data to a BigQuery
 table. Most workflows that append, reload or merge a BigQuery table use it.
-The AirQlouds-sites link task and the devices summary task write through
-`BigQueryApi` directly.
+These writes go around the destination: the AirQlouds-sites link task and
+the devices summary task write through `BigQueryApi` directly, the update of
+the computed metadata runs its own update statement, the quality checks
+insert their results through the BigQuery client, and the site forecast
+writer in `ml_utils.py` calls `BigQueryApi.load_data()` with an overwrite.
 
 - `target` is the full name of the BigQuery table.
 - `mode` selects the write. `APPEND` is the default, and it adds the rows.
-  `RELOAD` deletes the rows of the time range of the data and then adds the
-  rows.
+  `RELOAD` deletes the rows of a time range and then adds the rows. The time
+  range is the `start_date_time` and `end_date_time` of the caller when both
+  are given, and the first and last time of the data otherwise.
 - `APPEND` loads through `BigQueryApi.load_data()`, which keeps the columns
   of the table schema, sets their types and removes repeated rows.
 - `RELOAD` writes through `BigQueryApi.reload_data()` and passes its keyword
@@ -58,8 +62,10 @@ The AirQlouds-sites link task and the devices summary task write through
   value that names the kind of metadata. The destination passes the data to
   the merge function of that kind in `BigQueryApi`, which reads the table,
   merges the rows and replaces the table.
-- A table of data without rows is a success for `APPEND`, and the destination
-  starts no load for it.
+- A table of data without rows is a success for `APPEND` and for `RELOAD`.
+  The destination starts no load for it, and a `RELOAD` starts no delete, so
+  the rows of the table stay. An overwrite through `BigQueryApi.load_data()`
+  without rows raises a `ValueError`.
 - A failed write raises, so the task fails. This differs from the AirQo API
   destination.
 
@@ -72,7 +78,7 @@ The tasks that publish measurements and devices use it.
 - It publishes through `MessageBrokerUtils.publish_to_topic()`, which builds
   the producer, groups the rows into messages of at most 1 MB under the key
   `data`, adds the format number of the message as `schema_version`, and
-  flushes at the end.
+  flushes at the end of each send round.
 - `column_key` names a column. With it, each row is one message, and the
   value of the column is the key of the message.
 - `record_model` names a record model. With it, the destination compares the

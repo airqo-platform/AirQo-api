@@ -196,12 +196,13 @@ def test_devices_task_publishes_nothing_for_a_run_without_devices(producer):
     producer.produce.assert_not_called()
 
 
+@pytest.mark.parametrize("device_name", [None, ""])
 def test_measurement_that_differs_from_the_record_model_is_logged_and_published(
-    producer, caplog
+    producer, caplog, device_name
 ):
-    """Fails when the record check stays silent for a measurement without a device name, or when the check stops the publish."""
+    """Fails when the record check stays silent for a measurement without a device name or with an empty one, or when the check stops the publish."""
     prepared = _measurements()
-    prepared["device_name"] = [None, "aq_g5_02"]
+    prepared["device_name"] = [device_name, "aq_g5_02"]
     send = _task(
         "airqo_measurements.py",
         "AirQo-Realtime-Low-Cost-Measurements",

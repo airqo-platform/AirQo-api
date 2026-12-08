@@ -42,9 +42,11 @@ class MetNoAdapter(DataSourceAdapter):
             )
             return Result(data={"records": [], "meta": {}}, error=self.FETCH_FAILED)
 
+        # The forecast entries of the answer decide whether the place has data.
+        entries = ((payload or {}).get("properties") or {}).get("timeseries")
         return Result(
             data={"records": payload or [], "meta": {}},
-            error=None if payload else self.NO_DATA,
+            error=None if entries else self.NO_DATA,
         )
 
 

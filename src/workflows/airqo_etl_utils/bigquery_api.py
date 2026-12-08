@@ -210,7 +210,7 @@ class BigQueryApi:
         Retrieves a list of columns that match a schema of a given table and or match data type as well. The schemas should match the tables in bigquery.
 
         Args:
-            table (str): The data asset name as it appears in BigQuery, in the format 'project.dataset.table'.
+            table (str): The data asset name as it appears in BigQuery, in the format 'project.dataset.table'. The name "all" gives the columns of the table models in ``ALL_TABLE_MODELS``, which is a part of the registered tables.
             column_type (List[ColumnDataType]): A list of predetermined ColumnDataType Enums to filter by. Defaults to [ColumnDataType.NONE].
 
         Returns:
@@ -271,7 +271,12 @@ class BigQueryApi:
 
         Raises:
             google.cloud.exceptions.GoogleCloudError: If the job fails.
+            ValueError: If ``dataframe`` has no rows and ``job_action`` is ``JobAction.OVERWRITE``.
         """
+        # An overwrite promises that the table holds the new rows, so an overwrite without rows fails the caller.
+        if dataframe.empty and job_action == JobAction.OVERWRITE:
+            raise ValueError(f"The overwrite of {table} received no rows.")
+
         # A run without data is a success, and an empty table leaves the existing data in place.
         if dataframe.empty:
             logger.info(f"No data to load into {table}.")
@@ -532,10 +537,13 @@ class BigQueryApi:
 
         Args:
             dataframe (pd.DataFrame): The input data containing site metadata.
-            table (Optional[str]): Fully qualified BigQuery table name. If None, uses the default self.sites_meta_data_table. Defaults to None.
+            table (Optional[str]): Fully qualified BigQuery table name, which ``configuration.TABLE_MODELS`` must map to the site metadata table model. If None, uses the default self.sites_meta_data_table. Defaults to None.
 
         Returns:
             None
+
+        Raises:
+            Exception: If ``configuration.TABLE_MODELS`` holds no entry for ``table``.
 
         This function ensures that the provided dataframe is validated, removes duplicates based on 'site_id',
         and merges it with existing site metadata in the database. The updated data is then loaded back
