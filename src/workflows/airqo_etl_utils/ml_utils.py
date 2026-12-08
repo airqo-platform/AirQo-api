@@ -806,6 +806,18 @@ class FaultDetectionUtils(BaseMlUtils):
 
 class SatelliteUtils(BaseMlUtils):
     @staticmethod
+    def merge_ground_and_satellite_data(
+        ground_data: pd.DataFrame, satellite_data: pd.DataFrame
+    ) -> pd.DataFrame:
+        """Join each ground measurement with the satellite data of its time and its city, and keep a ground row without satellite data."""
+        ground_data["timestamp"] = pd.to_datetime(ground_data["timestamp"])
+        satellite_data["timestamp"] = pd.to_datetime(satellite_data["timestamp"])
+
+        ground_data["city"] = ground_data["city"].str.lower()
+        satellite_data["city"] = satellite_data["city"].str.lower()
+        return ground_data.merge(satellite_data, on=["timestamp", "city"], how="left")
+
+    @staticmethod
     def encode(data: pd.DataFrame, encoder: str = "LabelEncoder") -> pd.DataFrame:
         """
         applies encoding for the city and country features
@@ -3650,6 +3662,66 @@ class ForecastModelTrainer(BaseMlUtils):
         if data.empty:
             raise ValueError("No site hourly forecasts available to persist.")
         return ForecastModelTrainer._save_site_hourly_forecasts_to_mongo(data)
+
+    @staticmethod
+    def fetch_site_daily_prediction_data_for_run(run_time: datetime) -> pd.DataFrame:
+        """Fetch the site history for the daily forecast of ``run_time``, for the configured number of days, or for 30 days without a setting."""
+        return ForecastModelTrainer.fetch_site_prediction_data(
+            execution_date=run_time,
+            lookback_days=int(configuration.DAILY_FORECAST_PREDICTION_JOB_SCOPE or 30),
+        )
+
+    @staticmethod
+    def fetch_site_hourly_prediction_data_for_run(run_time: datetime) -> pd.DataFrame:
+        """Fetch the site history for the hourly forecast of ``run_time``, for the configured number of days, or for 14 days without a setting."""
+        return ForecastModelTrainer.fetch_site_hourly_prediction_data(
+            execution_date=run_time,
+            lookback_days=int(configuration.SITE_HOURLY_FORECAST_LOOKBACK_DAYS or 14),
+            min_hours=2,
+        )
+
+    @staticmethod
+    def generate_site_daily_forecasts_from(
+        data: pd.DataFrame, current_date: datetime
+    ) -> pd.DataFrame:
+        """Generate the site daily forecasts from the day of ``current_date``, for the configured number of days, or for 7 days without a setting."""
+        return ForecastModelTrainer.generate_site_daily_forecasts(
+            data,
+            horizon=int(configuration.DAILY_FORECAST_HORIZON or 7),
+            forecast_start_date=DateUtils.date_to_str(
+                current_date, str_format="%Y-%m-%d"
+            ),
+            include_met_no_weather=False,
+        )
+
+    @staticmethod
+    def generate_site_hourly_forecasts_for_horizon(data: pd.DataFrame) -> pd.DataFrame:
+        """Generate the site hourly forecasts for the configured number of hours, or for 240 hours without a setting."""
+        return ForecastModelTrainer.generate_site_hourly_forecasts(
+            data,
+            horizon_hours=int(configuration.SITE_HOURLY_FORECAST_HORIZON_HOURS or 240),
+            include_met_no_weather=False,
+        )
+
+    @staticmethod
+    def update_site_daily_forecasts_with_met(
+        data: Optional[pd.DataFrame],
+    ) -> Dict[str, Any]:
+        """Save the site daily forecasts that carry weather data, and report that nothing changed when ``data`` is ``None``."""
+        if data is None:
+            return {"updated": False, "reason": "met_unavailable"}
+        details = ForecastModelTrainer.save_site_daily_forecasts_to_mongo(data)
+        return {"updated": True, "details": details}
+
+    @staticmethod
+    def update_site_hourly_forecasts_with_met(
+        data: Optional[pd.DataFrame],
+    ) -> Dict[str, Any]:
+        """Save the site hourly forecasts that carry weather data, and report that nothing changed when ``data`` is ``None``."""
+        if data is None:
+            return {"updated": False, "reason": "met_unavailable"}
+        details = ForecastModelTrainer.save_site_hourly_forecasts_to_mongo(data)
+        return {"updated": True, "details": details}
 
     @staticmethod
     def save_site_daily_forecasts_best_effort(data: pd.DataFrame) -> Dict[str, Any]:

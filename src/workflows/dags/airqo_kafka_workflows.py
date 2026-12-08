@@ -36,15 +36,11 @@ def airqo_devices_data():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_device_data_to_broker(devices: pd.DataFrame) -> None:
-        from airqo_etl_utils.destinations import KAFKA, send_to_destination
+        from airqo_etl_utils.datautils import DataUtils
 
-        if not devices.empty:
-            send_to_destination(
-                KAFKA,
-                devices,
-                target=configuration.DEVICES_TOPIC,
-                column_key="device_name",
-            )
+        DataUtils.send_devices_to_message_broker(
+            devices, topic=configuration.DEVICES_TOPIC
+        )
 
     extracted_devices = extract_devices()
     transformed_devices = transform_devices(extracted_devices)

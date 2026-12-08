@@ -2,7 +2,6 @@ from datetime import datetime, timezone
 
 import pandas as pd
 from airflow.sdk import dag, task
-from dateutil.relativedelta import relativedelta
 
 from airqo_etl_utils.bigquery_api import BigQueryApi
 from airqo_etl_utils.config import configuration
@@ -21,32 +20,25 @@ from airqo_etl_utils.workflows_custom_utils import AirflowUtils
 def train_satellite_model():
     @task()
     def fetch_historical_satellite_data():
-
-        start_date = datetime.now(timezone.utc) - relativedelta(
-            months=int(configuration.SATELLITE_TRAINING_SCOPE)
+        start_date = DateUtils.date_before(
+            datetime.now(timezone.utc), months=configuration.SATELLITE_TRAINING_SCOPE
         )
-        start_date = DateUtils.date_to_str(start_date, str_format="%Y-%m-%d")
         return BigQueryApi().fetch_satellite_readings(start_date)
 
     @task()
     def fetch_historical_ground_monitor_data():
-        current_date = datetime.now(timezone.utc)
-        start_date = current_date - relativedelta(
-            months=int(configuration.SATELLITE_TRAINING_SCOPE)
+        start_date = DateUtils.date_before(
+            datetime.now(timezone.utc), months=configuration.SATELLITE_TRAINING_SCOPE
         )
-        start_date = DateUtils.date_to_str(start_date, str_format="%Y-%m-%d")
         return BigQueryApi().fetch_device_data_for_satellite_job(start_date, "train")
 
     @task()
     def merge_datasets(
         ground_data: pd.DataFrame, satellite_data: pd.DataFrame
     ) -> pd.DataFrame:
-        ground_data["timestamp"] = pd.to_datetime(ground_data["timestamp"])
-        satellite_data["timestamp"] = pd.to_datetime(satellite_data["timestamp"])
-
-        ground_data["city"] = ground_data["city"].str.lower()
-        satellite_data["city"] = satellite_data["city"].str.lower()
-        return ground_data.merge(satellite_data, on=["timestamp", "city"], how="left")
+        return SatelliteUtils.merge_ground_and_satellite_data(
+            ground_data, satellite_data
+        )
 
     @task()
     def time_related_features(data):

@@ -286,6 +286,52 @@ class _ExtractMixin:
         return pd.DataFrame(result.data["records"])
 
     @staticmethod
+    def remove_duplicated_device_measurements(data: pd.DataFrame) -> pd.DataFrame:
+        """Remove the repeated rows of device measurements, with one row for each device and time inside a site."""
+        exclude_cols = [
+            data.device_number.name,
+            data.latitude.name,
+            data.longitude.name,
+            data.network.name,
+        ]
+        return DataUtils.remove_duplicates(
+            data=data,
+            timestamp_col=data.timestamp.name,
+            id_col=data.device_id.name,
+            group_col=data.site_id.name,
+            exclude_cols=exclude_cols,
+        )
+
+    @staticmethod
+    def remove_duplicated_consolidated_measurements(data: pd.DataFrame) -> pd.DataFrame:
+        """Remove the repeated rows of consolidated measurements, with one row for each device and time inside a site."""
+        exclude_cols = [
+            data.device_number.name,
+            data.device_latitude.name,
+            data.device_longitude.name,
+            data.network.name,
+        ]
+        return DataUtils.remove_duplicates(
+            data=data,
+            timestamp_col=data.timestamp.name,
+            id_col=data.device_id.name,
+            group_col=data.site_id.name,
+            exclude_cols=exclude_cols,
+        )
+
+    @staticmethod
+    def remove_duplicated_weather_measurements(data: pd.DataFrame) -> pd.DataFrame:
+        """Remove the repeated rows of weather measurements, with one row for each station and time."""
+        exclude_cols = [data.station_code.name]
+        return DataUtils.remove_duplicates(
+            data=data,
+            timestamp_col=data.timestamp.name,
+            id_col=data.station_code.name,
+            group_col=data.station_code.name,
+            exclude_cols=exclude_cols,
+        )
+
+    @staticmethod
     def remove_duplicates(
         data: pd.DataFrame,
         timestamp_col: str,

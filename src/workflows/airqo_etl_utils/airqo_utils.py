@@ -1,8 +1,10 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import ast
 import numpy as np
 import pandas as pd
 from typing import List, Dict, Any, Tuple, Union, Optional
+
+from airflow.sdk.exceptions import AirflowFailException
 
 from airqo_etl_utils.data_api import DataApi
 from .bigquery_api import BigQueryApi
@@ -1026,6 +1028,119 @@ class AirQoDataUtils:
         if devices is None or len(devices) == 0:
             return pd.DataFrame()
         return pd.DataFrame(devices)
+
+    @staticmethod
+    def clean_mobile_raw_data(data: pd.DataFrame) -> pd.DataFrame:
+        """Clean the raw readings of the mobile devices, and return an empty table for a run without readings."""
+        if data.empty:
+            return pd.DataFrame()
+        return DataUtils.clean_low_cost_sensor_data(
+            data=data, device_category=DeviceCategory.MOBILE, data_type=DataType.RAW
+        )
+
+    @staticmethod
+    def extract_measurements_of_offline_devices(
+        devices: pd.DataFrame, run_time: datetime
+    ) -> pd.DataFrame:
+        """Return the hourly measurements of ``devices`` for the 6 hours before ``run_time``.
+
+        Raises:
+            AirflowFailException: If ``devices`` holds no device.
+        """
+        start_date_time = DateUtils.date_to_str(
+            run_time - timedelta(hours=6), str_format="%Y-%m-%dT%H:00:00Z"
+        )
+        end_date_time = DateUtils.date_to_str(run_time, str_format="%Y-%m-%dT%H:00:00Z")
+        if devices.empty:
+            raise AirflowFailException("No devices with missing data found")
+
+        return DataUtils.extract_data_from_bigquery(
+            start_date_time=start_date_time,
+            end_date_time=end_date_time,
+            device_category=DeviceCategory.LOWCOST,
+            datatype=DataType.AVERAGED,
+            frequency=Frequency.HOURLY,
+            data_filter={"device_id": devices["device_id"].tolist()},
+        )
+
+    @staticmethod
+    def extract_devices_missing_calibrated_data(run_time: datetime) -> pd.DataFrame:
+        """Return the device hours that lack calibrated data, from 24 hours before the start of the hour of ``run_time``."""
+        current_hour = run_time.replace(minute=0, second=0, microsecond=0)
+        start_date = DateUtils.format_datetime_by_unit_str(
+            current_hour - timedelta(hours=24), "hours_start"
+        )
+        return AirQoDataUtils.extract_devices_with_missing_data(start_date=start_date)
+
+    @staticmethod
+    def calibrate_missing_data(
+        device_data: pd.DataFrame, device_measurements: pd.DataFrame
+    ) -> pd.DataFrame:
+        """Calibrate the measurements of the device hours that ``device_data`` lists."""
+        filtered_data = pd.merge(
+            device_measurements,
+            device_data[["device_id", "timestamp"]],
+            on=["device_id", "timestamp"],
+            how="inner",
+        )
+        return AirQoDataUtils.calibrate_data(data=filtered_data, groupby="country")
+
+    # The old data stream keeps the hour that it reads next in this Airflow variable.
+    OLD_DATA_POSITION = "new_date_2021"
+
+    @staticmethod
+    def extract_old_hourly_data(params: Dict[str, Any]) -> pd.DataFrame:
+        """Return the hourly measurements of the hour at the stored position of the old data stream.
+
+        Raises:
+            AirflowFailException: If the hour lies after the ``end_date`` of ``params``.
+        """
+        from airflow.models import Variable
+
+        start = params.get("start_date", "2021-01-01T01:00:00Z")
+        end = datetime.strptime(
+            params.get("end_date", "2021-12-31T23:59:59Z"), "%Y-%m-%dT%H:%M:%SZ"
+        )
+
+        previous_date = Variable.get(
+            AirQoDataUtils.OLD_DATA_POSITION, default_var=start
+        )
+        if previous_date == start:
+            Variable.set(AirQoDataUtils.OLD_DATA_POSITION, previous_date)
+
+        hour_of_day = datetime.strptime(previous_date, "%Y-%m-%dT%H:%M:%SZ")
+        start_date_time = DateUtils.date_to_str(
+            hour_of_day, str_format="%Y-%m-%dT%H:00:00Z"
+        )
+        end_date_time = DateUtils.date_to_str(
+            hour_of_day, str_format="%Y-%m-%dT%H:59:59Z"
+        )
+
+        if hour_of_day > end or (hour_of_day + timedelta(hours=1)) > end:
+            raise AirflowFailException(f"Run expired on {end}")
+
+        return DataUtils.extract_data_from_bigquery(
+            DataType.AVERAGED,
+            start_date_time=start_date_time,
+            end_date_time=end_date_time,
+            frequency=Frequency.HOURLY,
+            device_category=DeviceCategory.GENERAL,
+        )
+
+    @staticmethod
+    def advance_old_data_position() -> None:
+        """Move the stored position of the old data stream to the next hour."""
+        from airflow.models import Variable
+
+        previous_date = datetime.strptime(
+            Variable.get(AirQoDataUtils.OLD_DATA_POSITION), "%Y-%m-%dT%H:%M:%SZ"
+        )
+        Variable.set(
+            AirQoDataUtils.OLD_DATA_POSITION,
+            DateUtils.date_to_str(
+                previous_date + timedelta(hours=1), str_format="%Y-%m-%dT%H:00:00Z"
+            ),
+        )
 
     @staticmethod
     def test_data(data: pd.DataFrame, bucket_name: str, destination_file: str):

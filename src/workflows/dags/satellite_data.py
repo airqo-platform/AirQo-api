@@ -1,24 +1,14 @@
 from datetime import datetime, timedelta
 from airflow.sdk import dag, task
 import pandas as pd
-from pathlib import Path
-from airflow.sdk.exceptions import AirflowSkipException
 
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
 from airqo_etl_utils.satellite_utils import SatelliteUtils
 from airqo_etl_utils.date import DateUtils
 from airqo_etl_utils.datautils import DataUtils
-from airqo_etl_utils.sources import fetch_from_adapter
-from airqo_etl_utils.sources.cams_cds_adapter import CAMS_VARIABLES
 from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
-from airqo_etl_utils.constants import (
-    DataType,
-    DeviceCategory,
-    DeviceNetwork,
-    Frequency,
-)
+from airqo_etl_utils.constants import DataType, DeviceCategory, Frequency
 from airqo_etl_utils.config import configuration as Config
-from airqo_etl_utils.utils import delete_old_files
 from dag_docs import satellite_data_location_approximations_doc
 
 
@@ -33,10 +23,10 @@ def retrieve_satellite_data():
     @task()
     def fetch_data():
         # TODO: Break this down into smaller tasks, challenge is xcom support only df & json atm
-        return SatelliteUtils.extract_satellite_data(
+        return SatelliteUtils.extract_satellite_data_before(
+            datetime.now(),
+            days=30,
             locations=Config.satellite_cities,
-            start_date=datetime.now() - timedelta(days=30),
-            end_date=datetime.now(),
             satellite_collections=Config.satellite_collections,
         )
 
@@ -63,39 +53,23 @@ def copernicus_hourly_measurements():
         retry_delay=timedelta(minutes=5),
     )
     def extract_data(**kwargs) -> pd.DataFrame:
-        result = fetch_from_adapter(DeviceNetwork.COPERNICUS)
-        if result.error:
-            raise RuntimeError(f"CAMS download failed: {result.error}")
+        SatelliteUtils.download_copernicus_files()
 
     @task(
         retries=1,
         retry_delay=timedelta(minutes=5),
     )
     def clean_data(**kwargs) -> pd.DataFrame:
-        data_to_read = {
-            short_name: meta["default_path"]
-            for short_name, meta in CAMS_VARIABLES.items()
-        }
-        files_to_delete = []
-        dfs: list[pd.DataFrame] = []
-        for variable, destination in data_to_read.items():
-            dfs.append(SatelliteUtils.process_netcdf(destination, variable))
-            files_to_delete.append(destination)
-
-        merged_df = SatelliteUtils.clean_netcdf_data(dfs)
-        if not merged_df.empty:
-            delete_old_files(files_to_delete)
-        return merged_df
+        return SatelliteUtils.clean_copernicus_files()
 
     @task(
         retries=1,
         retry_delay=timedelta(minutes=5),
     )
     def store_data(data, **kwargs) -> pd.DataFrame:
-        formated_data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.RAW, DeviceCategory.SATELLITE, Frequency.RAW
         )
-        send_to_destination(BIGQUERY, formated_data, target=table)
 
     extract = extract_data()
     cleaned = clean_data()
@@ -111,50 +85,28 @@ def copernicus_hourly_measurements():
     default_args=AirflowUtils.dag_default_configs(),
 )
 def NOMADS_daily_measurements():
-    from airflow.models import Variable
-
     @task(
         retries=2,
         retry_delay=timedelta(minutes=5),
     )
     def extract_data(**kwargs) -> str:
-        res = fetch_from_adapter(DeviceNetwork.NOMADS)
-        file = None
-        if res and res.error is None:
-            file = res.data.get("meta", {}).get("file", {})
-            if file:
-                old_file = Variable.get("nomads_file_path", default_var=None)
-                if old_file and old_file == file:
-                    raise AirflowSkipException(
-                        f"File {file} has not changed. Skipping workflow."
-                    )
-        Variable.set("nomads_file_path", file)
-
-        return file
+        return SatelliteUtils.download_nomads_file()
 
     @task(
         retries=1,
         retry_delay=timedelta(minutes=5),
     )
     def clean_data(file, **kwargs) -> pd.DataFrame:
-        if not file or not Path(file).exists():
-            raise AirflowSkipException(
-                f"File {file} does not exist. Skipping workflow."
-            )
-        clean_data = SatelliteUtils.process_nomads_data_files(file)
-        if not clean_data.empty:
-            delete_old_files([file])
-        return clean_data
+        return SatelliteUtils.clean_nomads_file(file)
 
     @task(
         retries=1,
         retry_delay=timedelta(minutes=5),
     )
     def store_data(data, **kwargs) -> pd.DataFrame:
-        formated_data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.RAW, DeviceCategory.SATELLITE, Frequency.RAW
         )
-        send_to_destination(BIGQUERY, formated_data, target=table)
 
     file = extract_data()
     cleaned = clean_data(file)
@@ -174,23 +126,18 @@ def satellite_data_location_approximations():
 
     @task(retries=1, retry_delay=timedelta(minutes=5))
     def approximate_locations(**kwargs) -> pd.DataFrame:
-        logical_date = DateUtils.get_dag_run_time(**kwargs)
-        hour_of_day: datetime = logical_date - timedelta(hours=1)
         # TODO: Periodically review data sources for more accurate satellite data and or forecast data.
-        # Pass only dates since most satellite data only have date with times set to 00:00:00,
-        # so we approximate the satellite data locations for the whole day of the logical date, which is the previous day of the current date.
-        start_date_time = DateUtils.date_to_str(hour_of_day, str_format="%Y-%m-%d")
-        end_date_time = DateUtils.date_to_str(hour_of_day, str_format="%Y-%m-%d")
+        # Most satellite data carries a date with the time 00:00:00, so the task approximates the locations for the whole day of the hour before its run.
+        day = DateUtils.date_before(DateUtils.get_dag_run_time(**kwargs), hours=1)
         return SatelliteUtils.approximate_satellite_data_locations_for_airquality_measurements(
-            start_date=start_date_time, end_date=end_date_time
+            start_date=day, end_date=day
         )
 
     @task(retries=1, retry_delay=timedelta(minutes=5))
     def load_to_bigquery(data):
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.AVERAGED, DeviceCategory.SATELLITE, Frequency.HOURLY
         )
-        send_to_destination(BIGQUERY, data, target=table)
 
     data = approximate_locations()
     load_to_bigquery(data)

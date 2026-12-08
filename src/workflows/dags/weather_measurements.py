@@ -122,25 +122,11 @@ def weather_data_cleanup_measurements():
 
     @task()
     def remove_duplicated_raw_data(data: pd.DataFrame) -> pd.DataFrame:
-        exclude_cols = [data.station_code.name]
-        return DataUtils.remove_duplicates(
-            data=data,
-            timestamp_col=data.timestamp.name,
-            id_col=data.station_code.name,
-            group_col=data.station_code.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_weather_measurements(data)
 
     @task()
     def remove_duplicated_hourly_data(data: pd.DataFrame) -> pd.DataFrame:
-        exclude_cols = [data.station_code.name]
-        return DataUtils.remove_duplicates(
-            data=data,
-            timestamp_col=data.timestamp.name,
-            id_col=data.station_code.name,
-            group_col=data.station_code.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_weather_measurements(data)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load_raw_data(data: pd.DataFrame):
@@ -178,15 +164,7 @@ def weather_data_cleanup_measurements():
 def weather_data_realtime():
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def extract(**kwargs) -> pd.DataFrame:
-
-        logical_date = DateUtils.get_dag_run_time(**kwargs)
-        hour_of_day = logical_date - timedelta(hours=1)
-        start_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:00:00Z"
-        )
-        end_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:59:59Z"
-        )
+        start_date_time, end_date_time = DateUtils.get_hour_date_time_values(**kwargs)
 
         return WeatherDataUtils.query_raw_data_from_tahmo(
             start_date_time=start_date_time, end_date_time=end_date_time

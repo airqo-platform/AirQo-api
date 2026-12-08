@@ -19,6 +19,7 @@ from .constants import (
     SITE_DAILY_FORECAST_MET_COLUMNS,
 )
 from .datautils import DataUtils
+from .date import DateUtils
 from airqo_etl_utils.utils import Utils
 from airqo_etl_utils.sources import fetch_from_adapter
 from airqo_etl_utils.sources.met_no_adapter import MET_NO
@@ -27,6 +28,21 @@ logger = logging.getLogger("airflow.task")
 
 
 class WeatherDataUtils:
+    @staticmethod
+    def extract_hourly_weather_data(
+        start_date: datetime, end_date: datetime
+    ) -> pd.DataFrame:
+        """Return the hourly weather data from the start of the hour of ``start_date`` to the end of the hour of ``end_date``."""
+        return WeatherDataUtils.extract_weather_data(
+            DataType.AVERAGED,
+            start_date_time=DateUtils.format_datetime_by_unit_str(
+                start_date, "hours_start"
+            ),
+            end_date_time=DateUtils.format_datetime_by_unit_str(end_date, "hours_end"),
+            frequency=Frequency.HOURLY,
+            remove_outliers=False,
+        )
+
     @staticmethod
     def extract_weather_data(
         data_type: DataType,

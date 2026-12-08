@@ -49,11 +49,9 @@ def train_forecasting_models():
         The lookback window is controlled by:
         configuration.HOURLY_FORECAST_TRAINING_JOB_SCOPE
         """
-        current_date = datetime.today()
-        start_date = current_date - relativedelta(
-            months=int(configuration.HOURLY_FORECAST_TRAINING_JOB_SCOPE)
+        start_date = DateUtils.date_before(
+            datetime.today(), months=configuration.HOURLY_FORECAST_TRAINING_JOB_SCOPE
         )
-        start_date = DateUtils.date_to_str(start_date, str_format="%Y-%m-%d")
         return BigQueryApi().fetch_device_data_for_forecast_job(start_date, "train")
 
     @task()
@@ -109,11 +107,9 @@ def train_forecasting_models():
         The lookback window is controlled by:
         configuration.DAILY_FORECAST_TRAINING_JOB_SCOPE
         """
-        current_date = datetime.today()
-        start_date = current_date - relativedelta(
-            months=int(configuration.DAILY_FORECAST_TRAINING_JOB_SCOPE)
+        start_date = DateUtils.date_before(
+            datetime.today(), months=configuration.DAILY_FORECAST_TRAINING_JOB_SCOPE
         )
-        start_date = DateUtils.date_to_str(start_date, str_format="%Y-%m-%d")
         return BigQueryApi().fetch_device_data_for_forecast_job(start_date, "train")
 
     @task()

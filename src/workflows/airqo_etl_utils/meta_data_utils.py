@@ -17,6 +17,7 @@ from .airqo_data_drift_compute import AirQoDataDriftCompute
 from .weather_data_utils import WeatherDataUtils
 from .constants import MetaDataType, DataType, DeviceCategory, Frequency, DeviceNetwork
 from .config import configuration as Config
+from .storage import FileStorage, GCSFileStorage
 
 import logging
 
@@ -211,14 +212,29 @@ class MetaDataUtils:
         return computed_data
 
     @staticmethod
+    def store_in_temp_storage(data: pd.DataFrame, destination_file: str) -> None:
+        """Upload ``data`` as one CSV file to the temporary storage bucket, and upload nothing for a table without rows."""
+        storage: FileStorage = GCSFileStorage()
+        if not data.empty and storage is not None:
+            storage.upload_dataframe(
+                Config.AIRFLOW_XCOM_BUCKET,
+                data,
+                destination_file=destination_file,
+                format="csv",
+            )
+
+    @staticmethod
     def update_computed_data_table(data: pd.DataFrame) -> None:
         """
         Updates the computed data table in BigQuery to mark records as having their auto baseline computed.
+        A table of data without rows ends the function before the update.
         Args:
             data (pd.DataFrame): DataFrame containing the records to be updated.
         Returns:
             None
         """
+        if data.empty:
+            return
         data = data[["reference_data_id"]]
         data.rename(columns={"reference_data_id": "run_id"}, inplace=True)
         data = data.to_dict(orient="list")

@@ -72,13 +72,9 @@ def data_warehouse_consolidated_data():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load(data: pd.DataFrame):
-        from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
-
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.CONSOLIDATED, DeviceCategory.GENERAL, Frequency.HOURLY
         )
-
-        send_to_destination(BIGQUERY, data, target=table)
 
     hourly_low_cost_data = extract_hourly_low_cost_data()
     hourly_bam_data = extract_hourly_bam_data()
@@ -124,19 +120,7 @@ def data_warehouse_cleanup_consolidated_data():
     @task()
     def remove_duplicates(data: pd.DataFrame) -> pd.DataFrame:
 
-        exclude_cols = [
-            data.device_number.name,
-            data.device_latitude.name,
-            data.device_longitude.name,
-            data.network.name,
-        ]
-        return DataUtils.remove_duplicates(
-            data=data,
-            timestamp_col=data.timestamp.name,
-            id_col=data.device_id.name,
-            group_col=data.site_id.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_consolidated_measurements(data)
 
     @task(
         retries=3,
@@ -230,13 +214,9 @@ def data_warehouse_historical_consolidated_data():
         retry_delay=timedelta(minutes=5),
     )
     def load(data: pd.DataFrame):
-        from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
-
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.CONSOLIDATED, DeviceCategory.GENERAL, Frequency.HOURLY
         )
-
-        send_to_destination(BIGQUERY, data, target=table)
 
     hourly_low_cost_data = extract_hourly_low_cost_data()
     hourly_bam_data = extract_hourly_bam_data()
@@ -279,19 +259,7 @@ def data_warehouse_historical_cleanup_consolidated_data():
 
     @task()
     def remove_duplicates(data: pd.DataFrame) -> pd.DataFrame:
-        exclude_cols = [
-            data.device_number.name,
-            data.device_latitude.name,
-            data.device_longitude.name,
-            data.network.name,
-        ]
-        return DataUtils.remove_duplicates(
-            data=data,
-            timestamp_col=data.timestamp.name,
-            id_col=data.device_id.name,
-            group_col=data.site_id.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_consolidated_measurements(data)
 
     @task(
         retries=3,

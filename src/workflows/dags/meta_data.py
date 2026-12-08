@@ -21,7 +21,6 @@ from airqo_etl_utils.constants import (
 )
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.config import configuration as Config
-from airqo_etl_utils.storage import GCSFileStorage, FileStorage
 
 
 @dag(
@@ -264,14 +263,7 @@ def cache_devices_data():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def store_devices(devices: pd.DataFrame) -> None:
-        storage: FileStorage = GCSFileStorage()
-        if not devices.empty and storage is not None:
-            storage.upload_dataframe(
-                Config.AIRFLOW_XCOM_BUCKET,
-                devices,
-                destination_file="devices.csv",
-                format="csv",
-            )
+        MetaDataUtils.store_in_temp_storage(devices, destination_file="devices.csv")
 
     extracted_devices = extract_devices()
     store_devices(extracted_devices)
@@ -298,16 +290,15 @@ def compute_store_devices_metadata():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def store_computed_metadata(data: pd.DataFrame) -> None:
-        if not data.empty:
-            data, table = DataUtils.format_data_for_bigquery(
-                data,
-                DataType.EXTRAS,
-                DeviceCategory.LOWCOST,
-                Frequency.WEEKLY,
-                device_network=DeviceNetwork.AIRQO,
-                extra_type=MetaDataType.DEVICES,
-            )
-            send_to_destination(BIGQUERY, data, target=table)
+        DataUtils.send_to_bigquery(
+            data,
+            DataType.EXTRAS,
+            DeviceCategory.LOWCOST,
+            Frequency.WEEKLY,
+            device_network=DeviceNetwork.AIRQO,
+            extra_type=MetaDataType.DEVICES,
+            skip_empty=True,
+        )
 
     extracted_devices = extract_compute_devices_metadata()
     store_computed_metadata(extracted_devices)
@@ -334,16 +325,15 @@ def compute_store_devices_metadata_monthly():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def store_computed_metadata(data: pd.DataFrame) -> None:
-        if not data.empty:
-            data, table = DataUtils.format_data_for_bigquery(
-                data,
-                DataType.EXTRAS,
-                DeviceCategory.LOWCOST,
-                Frequency.MONTHLY,
-                device_network=DeviceNetwork.AIRQO,
-                extra_type=MetaDataType.DEVICES,
-            )
-            send_to_destination(BIGQUERY, data, target=table)
+        DataUtils.send_to_bigquery(
+            data,
+            DataType.EXTRAS,
+            DeviceCategory.LOWCOST,
+            Frequency.MONTHLY,
+            device_network=DeviceNetwork.AIRQO,
+            extra_type=MetaDataType.DEVICES,
+            skip_empty=True,
+        )
 
     extracted_devices = extract_compute_devices_metadata()
     store_computed_metadata(extracted_devices)
@@ -368,21 +358,19 @@ def compute_store_devices_baseline_weekly():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def store_computed_baseline_data(data: pd.DataFrame) -> None:
-        if not data.empty:
-            data, table = DataUtils.format_data_for_bigquery(
-                data,
-                DataType.EXTRAS,
-                DeviceCategory.LOWCOST,
-                Frequency.WEEKLY,
-                device_network=DeviceNetwork.AIRQO,
-                extra_type=MetaDataType.DATAQUALITYCHECKS,
-            )
-            send_to_destination(BIGQUERY, data, target=table)
+        DataUtils.send_to_bigquery(
+            data,
+            DataType.EXTRAS,
+            DeviceCategory.LOWCOST,
+            Frequency.WEEKLY,
+            device_network=DeviceNetwork.AIRQO,
+            extra_type=MetaDataType.DATAQUALITYCHECKS,
+            skip_empty=True,
+        )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def update_computed_data_table(data: pd.DataFrame) -> None:
-        if not data.empty:
-            MetaDataUtils.update_computed_data_table(data)
+        MetaDataUtils.update_computed_data_table(data)
 
     extracted_devices = extract_compute_devices_baeline()
     store_computed_baseline_data(extracted_devices)
@@ -409,16 +397,15 @@ def compute_store_devices_baseline_monthly():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def store_computed_baseline_data(data: pd.DataFrame) -> None:
-        if not data.empty:
-            data, table = DataUtils.format_data_for_bigquery(
-                data,
-                DataType.EXTRAS,
-                DeviceCategory.LOWCOST,
-                Frequency.MONTHLY,
-                device_network=DeviceNetwork.AIRQO,
-                extra_type=MetaDataType.DATAQUALITYCHECKS,
-            )
-            send_to_destination(BIGQUERY, data, target=table)
+        DataUtils.send_to_bigquery(
+            data,
+            DataType.EXTRAS,
+            DeviceCategory.LOWCOST,
+            Frequency.MONTHLY,
+            device_network=DeviceNetwork.AIRQO,
+            extra_type=MetaDataType.DATAQUALITYCHECKS,
+            skip_empty=True,
+        )
 
     extracted_devices = extract_compute_devices_baeline()
     store_computed_baseline_data(extracted_devices)
@@ -440,14 +427,7 @@ def cache_sites_data():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def store_sites(sites: pd.DataFrame) -> None:
-        storage: FileStorage = GCSFileStorage()
-        if not sites.empty and storage is not None:
-            storage.upload_dataframe(
-                Config.AIRFLOW_XCOM_BUCKET,
-                sites,
-                destination_file="sites.csv",
-                format="csv",
-            )
+        MetaDataUtils.store_in_temp_storage(sites, destination_file="sites.csv")
 
     extracted_sites = extract_sites()
     store_sites(extracted_sites)

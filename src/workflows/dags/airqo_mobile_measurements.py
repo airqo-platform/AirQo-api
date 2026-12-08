@@ -1,5 +1,5 @@
 from airflow.sdk import dag, task
-from datetime import timedelta, datetime
+from datetime import timedelta
 import pandas as pd
 
 from airqo_etl_utils.constants import (
@@ -8,7 +8,6 @@ from airqo_etl_utils.constants import (
     DataType,
 )
 from airqo_etl_utils.datautils import DataUtils
-from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
 from airqo_etl_utils.date import DateUtils
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
 from task_docs import (
@@ -29,14 +28,8 @@ def airqo_raw_data_measurements_mobile():
         retry_delay=timedelta(minutes=5),
     )
     def extract_raw_data(**kwargs):
-        logical_date = DateUtils.get_dag_run_time(**kwargs)
-        hour_of_day = logical_date - timedelta(minutes=5)
-
-        start_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:00:00Z"
-        )
-        end_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:59:59Z"
+        start_date_time, end_date_time = DateUtils.get_hour_date_time_values(
+            minutes_before=5, **kwargs
         )
 
         return DataUtils.extract_devices_data(
@@ -50,12 +43,9 @@ def airqo_raw_data_measurements_mobile():
         doc_md=clean_data_raw_data_doc,
     )
     def clean_data_raw_data(data: pd.DataFrame):
-        if data.empty:
-            # Mark the dag run as successful and exit
-            return pd.DataFrame()
-        return DataUtils.clean_low_cost_sensor_data(
-            data=data, device_category=DeviceCategory.MOBILE, data_type=DataType.RAW
-        )
+        from airqo_etl_utils.airqo_utils import AirQoDataUtils
+
+        return AirQoDataUtils.clean_mobile_raw_data(data)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_raw_measurements_to_api(data: pd.DataFrame):
@@ -73,11 +63,13 @@ def airqo_raw_data_measurements_mobile():
         retry_delay=timedelta(minutes=5),
     )
     def send_raw_measurements_to_bigquery(airqo_data: pd.DataFrame, **kwargs):
-        if not airqo_data.empty:
-            data, table = DataUtils.format_data_for_bigquery(
-                airqo_data, DataType.RAW, DeviceCategory.MOBILE, Frequency.RAW
-            )
-            send_to_destination(BIGQUERY, data, target=table)
+        DataUtils.send_to_bigquery(
+            airqo_data,
+            DataType.RAW,
+            DeviceCategory.MOBILE,
+            Frequency.RAW,
+            skip_empty=True,
+        )
 
     raw_data = extract_raw_data()
     cleaned_data = clean_data_raw_data(raw_data)

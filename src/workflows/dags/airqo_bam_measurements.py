@@ -7,16 +7,8 @@ import pandas as pd
 from airqo_etl_utils.data_validator import DataValidationUtils
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.date import DateUtils
-from airqo_etl_utils.destinations import (
-    AIRQO_API,
-    BIGQUERY,
-    EVENTS_ENDPOINT,
-    KAFKA,
-    RELOAD,
-    send_to_destination,
-)
+from airqo_etl_utils.destinations import BIGQUERY, RELOAD, send_to_destination
 from datetime import timedelta
-from airflow.sdk.exceptions import AirflowFailException
 from airqo_etl_utils.constants import Frequency, DeviceNetwork, DeviceCategory, DataType
 
 
@@ -46,10 +38,9 @@ def airqo_bam_historical_measurements():
         data = DataUtils.clean_bam_data(
             data=data, datatype=DataType.RAW, frequency=Frequency.RAW
         )
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.RAW, DeviceCategory.BAM, Frequency.RAW
         )
-        send_to_destination(BIGQUERY, data, target=table)
 
     @task()
     def clean_bam_data(data: pd.DataFrame) -> pd.DataFrame:
@@ -59,10 +50,9 @@ def airqo_bam_historical_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def save_clean_bam_data(data: pd.DataFrame):
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.AVERAGED, DeviceCategory.BAM, Frequency.HOURLY
         )
-        send_to_destination(BIGQUERY, data, target=table)
 
     unclean_data = extract_bam_data()
     save_unclean_data(unclean_data)
@@ -101,10 +91,9 @@ def airqo_bam_realtime_measurements():
         data = DataUtils.clean_bam_data(
             data=data, datatype=DataType.RAW, frequency=Frequency.RAW
         )
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.RAW, DeviceCategory.BAM, Frequency.RAW
         )
-        send_to_destination(BIGQUERY, data, target=table)
 
     @task()
     def clean_bam_data(data: pd.DataFrame):
@@ -114,38 +103,23 @@ def airqo_bam_realtime_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def save_clean_bam_data(data: pd.DataFrame):
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.AVERAGED, DeviceCategory.BAM, Frequency.HOURLY
         )
-        send_to_destination(BIGQUERY, data, target=table)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_api(data: pd.DataFrame):
-        data = DataUtils.process_data_for_api(data, frequency=Frequency.HOURLY)
-        send_to_destination(AIRQO_API, data, target=EVENTS_ENDPOINT)
+        DataUtils.send_to_api(data, frequency=Frequency.HOURLY)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def update_latest_data_topic(data: pd.DataFrame, **kwargs):
         from airqo_etl_utils.airqo_utils import AirQoDataUtils
-        from airqo_etl_utils.schemas import PublishedMeasurement
 
         data = AirQoDataUtils.process_latest_data(
             data=data, device_category=DeviceCategory.BAM
         )
-        data = DataUtils.process_data_for_message_broker(
-            data=data,
-        )
-
-        if data.empty:
-            raise AirflowFailException(
-                "Processing for message broker failed. Please check if kafka is up and running."
-            )
-
-        send_to_destination(
-            KAFKA,
-            data,
-            target=Config.AVERAGED_HOURLY_MEASUREMENTS_TOPIC,
-            record_model=PublishedMeasurement,
+        DataUtils.send_to_message_broker(
+            data, topic=Config.AVERAGED_HOURLY_MEASUREMENTS_TOPIC
         )
 
     unclean_data = extract_bam_data()
@@ -196,35 +170,11 @@ def airqo_bam_measurements_cleanup():
 
     @task()
     def remove_duplicated_raw_data(data: pd.DataFrame) -> pd.DataFrame:
-        exclude_cols = [
-            data.device_number.name,
-            data.latitude.name,
-            data.longitude.name,
-            data.network.name,
-        ]
-        return DataUtils.remove_duplicates(
-            data=data,
-            timestamp_col=data.timestamp.name,
-            id_col=data.device_id.name,
-            group_col=data.site_id.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_device_measurements(data)
 
     @task()
     def remove_duplicated_hourly_data(data: pd.DataFrame) -> pd.DataFrame:
-        exclude_cols = [
-            data.device_number.name,
-            data.latitude.name,
-            data.longitude.name,
-            data.network.name,
-        ]
-        return DataUtils.remove_duplicates(
-            data=data,
-            timestamp_col=data.timestamp.name,
-            id_col=data.device_id.name,
-            group_col=data.site_id.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_device_measurements(data)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load_raw_data(data: pd.DataFrame):

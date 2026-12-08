@@ -20,6 +20,101 @@ logger = logging.getLogger("airflow.task")
 
 
 class SatelliteUtils:
+    # The NOMADS workflow keeps the place of the file that it read last in this Airflow variable.
+    NOMADS_FILE_VARIABLE = "nomads_file_path"
+
+    @staticmethod
+    def extract_satellite_data_before(
+        current_date: datetime,
+        days: int,
+        locations: List[Dict[str, Any]],
+        satellite_collections: Dict[str, List[str]],
+    ) -> pd.DataFrame:
+        """Extract the satellite data of ``locations`` for the ``days`` before ``current_date``."""
+        return SatelliteUtils.extract_satellite_data(
+            locations=locations,
+            start_date=current_date - timedelta(days=days),
+            end_date=current_date,
+            satellite_collections=satellite_collections,
+        )
+
+    @staticmethod
+    def download_copernicus_files() -> None:
+        """Download the Copernicus files of the latest forecast run.
+
+        Raises:
+            RuntimeError: If a download failed.
+        """
+        result = fetch_from_adapter(DeviceNetwork.COPERNICUS)
+        if result.error:
+            raise RuntimeError(f"CAMS download failed: {result.error}")
+
+    @staticmethod
+    def clean_copernicus_files() -> pd.DataFrame:
+        """Read each downloaded Copernicus file, merge the variables, and delete the files after they gave data."""
+        from airqo_etl_utils.sources.cams_cds_adapter import CAMS_VARIABLES
+        from airqo_etl_utils.utils import delete_old_files
+
+        data_to_read = {
+            short_name: meta["default_path"]
+            for short_name, meta in CAMS_VARIABLES.items()
+        }
+        files_to_delete = []
+        dfs: list[pd.DataFrame] = []
+        for variable, destination in data_to_read.items():
+            dfs.append(SatelliteUtils.process_netcdf(destination, variable))
+            files_to_delete.append(destination)
+
+        merged_df = SatelliteUtils.clean_netcdf_data(dfs)
+        if not merged_df.empty:
+            delete_old_files(files_to_delete)
+        return merged_df
+
+    @staticmethod
+    def download_nomads_file() -> str:
+        """Download the latest NOMADS wind file, store its place as the last file read, and return that place.
+
+        Raises:
+            AirflowSkipException: If the file is the one that the last run read.
+        """
+        from airflow.models import Variable
+        from airflow.sdk.exceptions import AirflowSkipException
+
+        res = fetch_from_adapter(DeviceNetwork.NOMADS)
+        file = None
+        if res and res.error is None:
+            file = res.data.get("meta", {}).get("file", {})
+            if file:
+                old_file = Variable.get(
+                    SatelliteUtils.NOMADS_FILE_VARIABLE, default_var=None
+                )
+                if old_file and old_file == file:
+                    raise AirflowSkipException(
+                        f"File {file} has not changed. Skipping workflow."
+                    )
+        Variable.set(SatelliteUtils.NOMADS_FILE_VARIABLE, file)
+
+        return file
+
+    @staticmethod
+    def clean_nomads_file(file: str) -> pd.DataFrame:
+        """Read the wind data of the NOMADS ``file``, and delete the file after it gave data.
+
+        Raises:
+            AirflowSkipException: If ``file`` is empty or absent.
+        """
+        from airflow.sdk.exceptions import AirflowSkipException
+        from airqo_etl_utils.utils import delete_old_files
+
+        if not file or not Path(file).exists():
+            raise AirflowSkipException(
+                f"File {file} does not exist. Skipping workflow."
+            )
+        clean_data = SatelliteUtils.process_nomads_data_files(file)
+        if not clean_data.empty:
+            delete_old_files([file])
+        return clean_data
+
     @staticmethod
     def process_time_series(
         time_series: Dict[str, Any], fields: List[str]

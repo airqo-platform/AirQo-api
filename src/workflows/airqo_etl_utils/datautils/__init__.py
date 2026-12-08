@@ -9,6 +9,7 @@ from . import api_format as _api_format
 from . import cleaning as _cleaning
 from . import formatting as _formatting
 from . import quality as _quality
+from . import sending as _sending
 
 from .metadata import _MetadataMixin
 from .extract import _ExtractMixin
@@ -17,6 +18,7 @@ from .api_format import _ApiFormatMixin
 from .cleaning import _CleaningMixin
 from .formatting import _FormattingMixin
 from .quality import _QualityMixin
+from .sending import _SendingMixin
 
 
 class DataUtils(
@@ -27,6 +29,7 @@ class DataUtils(
     _CleaningMixin,
     _FormattingMixin,
     _QualityMixin,
+    _SendingMixin,
 ):
     """The class gives every method of the concern modules under one name."""
 
@@ -40,6 +43,7 @@ for _module in (
     _cleaning,
     _formatting,
     _quality,
+    _sending,
 ):
     _module.DataUtils = DataUtils
 
