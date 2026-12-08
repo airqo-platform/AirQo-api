@@ -91,6 +91,8 @@ function loadUtil({
   standaloneDocs = [],
   categoryBySite = {},
   operatorBySite = {},
+  // Extra per-site aggregate fields, e.g. { publicData, pollutants }
+  feedBySite = {},
   // When set, aggregate returns just this device (monitor detail lookups).
   detailDevice = null,
 } = {}) {
@@ -102,6 +104,7 @@ function loadUtil({
         _id: s._id,
         category: categoryBySite[s._id] || "lowcost",
         ...(operatorBySite[s._id] && { operator: operatorBySite[s._id] }),
+        ...(feedBySite[s._id] || {}),
       }));
     },
     exists: async () => (hasActiveDevice ? { _id: "device-1" } : null),
@@ -460,6 +463,120 @@ describe("networkCoverageUtil", () => {
       });
 
       expect(result.data.operator).to.equal("kaikai.dev");
+    });
+  });
+
+  describe("public data and pollutants from vendor feeds", () => {
+    const sites = [
+      { ...SITES[3], network: "airgradient" },
+      { ...SITES[2] },
+    ];
+    const byId = (result, id) =>
+      result.data.countries
+        .flatMap((c) => c.monitors)
+        .find((m) => m.id === id);
+
+    it("marks a site public when a device is on the vendor's public feed", async () => {
+      const util = loadUtil({
+        sites,
+        feedBySite: { "site-bjl-1": { publicData: true } },
+      });
+      const legacy = await util.list({ query: { tenant: "airqo" } });
+      const nulls = await util.list({
+        query: { tenant: "airqo", unsetAsNull: "true" },
+      });
+
+      expect(byId(legacy, "site-bjl-1").publicData).to.equal("Yes");
+      expect(byId(nulls, "site-bjl-1").publicData).to.equal("Yes");
+      // No feed information: unchanged behaviour
+      expect(byId(legacy, "site-ksm-1").publicData).to.equal("No");
+      expect(byId(nulls, "site-ksm-1").publicData).to.equal(null);
+    });
+
+    it("keeps a private-share feed unset", async () => {
+      const util = loadUtil({
+        sites,
+        feedBySite: { "site-bjl-1": { publicData: false } },
+      });
+      const result = await util.list({
+        query: { tenant: "airqo", unsetAsNull: "true" },
+      });
+
+      expect(byId(result, "site-bjl-1").publicData).to.equal(null);
+    });
+
+    it("lets a registry publicData win over the feed", async () => {
+      const util = loadUtil({
+        sites,
+        feedBySite: { "site-bjl-1": { publicData: true } },
+        enrichmentDocs: [{ site_id: "site-bjl-1", publicData: "No" }],
+      });
+      const result = await util.list({ query: { tenant: "airqo" } });
+
+      expect(byId(result, "site-bjl-1").publicData).to.equal("No");
+    });
+
+    it("lists the pollutants the site's device feeds report, without repeats", async () => {
+      const util = loadUtil({
+        sites,
+        feedBySite: {
+          "site-bjl-1": {
+            pollutants: [["PM2.5", "PM10"], null, ["PM2.5", "CO2"]],
+          },
+        },
+      });
+      const result = await util.list({ query: { tenant: "airqo" } });
+
+      expect(byId(result, "site-bjl-1").pollutants).to.deep.equal([
+        "PM2.5",
+        "PM10",
+        "CO2",
+      ]);
+      expect(byId(result, "site-ksm-1").pollutants).to.deep.equal([]);
+    });
+
+    it("prefers a non-empty registry pollutant list", async () => {
+      const util = loadUtil({
+        sites,
+        feedBySite: { "site-bjl-1": { pollutants: [["PM2.5"]] } },
+        enrichmentDocs: [{ site_id: "site-bjl-1", pollutants: ["PM2.5", "NO2"] }],
+      });
+      const result = await util.list({ query: { tenant: "airqo" } });
+
+      expect(byId(result, "site-bjl-1").pollutants).to.deep.equal([
+        "PM2.5",
+        "NO2",
+      ]);
+    });
+
+    it("falls back to the feed when the registry list is empty", async () => {
+      const util = loadUtil({
+        sites,
+        feedBySite: { "site-bjl-1": { pollutants: [["PM2.5"]] } },
+        enrichmentDocs: [{ site_id: "site-bjl-1", pollutants: [] }],
+      });
+      const result = await util.list({ query: { tenant: "airqo" } });
+
+      expect(byId(result, "site-bjl-1").pollutants).to.deep.equal(["PM2.5"]);
+    });
+
+    it("uses feed public data and pollutants in monitor detail", async () => {
+      const util = loadUtil({
+        siteById: sites[0],
+        detailDevice: {
+          _id: "site-bjl-1",
+          category: "lowcost",
+          publicData: true,
+          pollutants: [["PM1", "PM2.5"]],
+        },
+      });
+      const result = await util.getMonitor({
+        query: { tenant: "airqo" },
+        params: { monitorId: "site-bjl-1" },
+      });
+
+      expect(result.data.publicData).to.equal("Yes");
+      expect(result.data.pollutants).to.deep.equal(["PM1", "PM2.5"]);
     });
   });
 

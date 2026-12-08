@@ -199,6 +199,7 @@ const processDevice = async (device) => {
   // ── External device path ───────────────────────────────────────────────────
   if (externalAdapter?.online_check_via_feed) {
     let feedOperator = null;
+    let feedPollutants = [];
     try {
       const externalResult = await withTimeout(
         createFeedUtil.fetchExternalDeviceData({ device, adapter: externalAdapter }),
@@ -209,6 +210,7 @@ const processDevice = async (device) => {
       if (externalResult.success && !isEmpty(externalResult.data)) {
         const data = externalResult.data;
         feedOperator = createFeedUtil.extractFeedOperator(data, externalAdapter);
+        feedPollutants = createFeedUtil.extractFeedPollutants(data, externalAdapter);
         const tsValue =
           data.timestamp || data.time || data.created_at || data.recordedAt || data.ts || null;
         dateValidStatus = classifyFeedTimestamp(tsValue);
@@ -253,7 +255,11 @@ const processDevice = async (device) => {
       lastFeedTime,
       updateReason,
       dateValidStatus,
-      feedOperator
+      {
+        feedOperator,
+        feedPollutants,
+        feedPublic: createFeedUtil.isPublicFeed(device, externalAdapter),
+      }
     );
     return;
   }
@@ -276,7 +282,7 @@ const writeDeviceUpdate = async (
   lastFeedTime,
   reason,
   dateValidStatus = null,
-  feedOperator = null
+  { feedOperator = null, feedPollutants = [], feedPublic = null } = {}
 ) => {
   try {
     const { setUpdate, incUpdate } = getUptimeAccuracyUpdateObject({
@@ -304,6 +310,14 @@ const writeDeviceUpdate = async (
     // leaves it out.
     if (feedOperator) {
       updateFields.feed_operator = feedOperator;
+    }
+    // Same rule: only replaced by a response that reports pollutants.
+    if (feedPollutants.length > 0) {
+      updateFields.feed_pollutants = feedPollutants;
+    }
+    // Derived from the device's own feed URL, so always current.
+    if (feedPublic !== null) {
+      updateFields.feed_public_data = feedPublic;
     }
 
     if (lastFeedTime) {

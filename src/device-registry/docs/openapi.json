@@ -450,6 +450,15 @@
           "feed_operator": {
             "type": "string"
           },
+          "feed_pollutants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "feed_public_data": {
+            "type": "boolean"
+          },
           "generation_count": {
             "type": "number"
           },

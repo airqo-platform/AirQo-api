@@ -300,6 +300,12 @@ const deviceSchema = new mongoose.Schema(
     // operator_field, e.g. AirGradient's publicContributorName). Written by the
     // raw online-status checks; unset when the vendor doesn't name one.
     feed_operator: { type: String, trim: true },
+    // Whether the vendor publishes this device's data on its public map, from
+    // the adapter's public_feed_path. Unset for networks without one.
+    feed_public_data: { type: Boolean },
+    // Pollutants the vendor's latest feed reported values for (the adapter's
+    // pollutant_fields labels). Unset until a feed reports any.
+    feed_pollutants: { type: [String], default: undefined },
     // Set by update-raw-online-status-job when the upstream feed provider
     // (e.g. ThingSpeak) returns 404 for this device's channel — almost always
     // means the channel was deleted upstream. Cleared automatically the next
