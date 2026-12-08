@@ -5,14 +5,14 @@ from pathlib import Path
 import zipfile
 import tempfile
 
-import ee
 import numpy as np
 import pandas as pd
 import xarray as xr
-from google.oauth2 import service_account
 
 from airqo_etl_utils.config import configuration
 from airqo_etl_utils.constants import DataType, DeviceNetwork
+from airqo_etl_utils.sources import DataSourceAdapter, fetch_from_adapter
+from airqo_etl_utils.sources.earth_engine_adapter import EARTH_ENGINE
 from airqo_etl_utils.sql import query_manager
 import logging
 
@@ -20,43 +20,6 @@ logger = logging.getLogger("airflow.task")
 
 
 class SatelliteUtils:
-    @staticmethod
-    def initialize_earth_engine():
-        ee.Initialize(
-            credentials=service_account.Credentials.from_service_account_file(
-                configuration.GOOGLE_APPLICATION_CREDENTIALS,
-                scopes=["https://www.googleapis.com/auth/earthengine"],
-            ),
-            project=configuration.GOOGLE_CLOUD_PROJECT_ID,
-        )
-
-    @staticmethod
-    def extract_data_for_image(image: ee.Image, aoi: ee.Geometry.Point) -> ee.Feature:
-        return ee.Feature(
-            None,
-            image.reduceRegion(
-                reducer=ee.Reducer.mean(),
-                geometry=aoi,
-                scale=1113.2,  # TODO: Review this, possibly a need for custom scales.
-            ).set("date", image.date().format("YYYY-MM-dd")),
-        )
-
-    @staticmethod
-    def get_satellite_data(
-        aoi: ee.Geometry.Point,
-        collection: str,
-        fields: List[str],
-        start_date: datetime,
-        end_date: datetime,
-    ) -> ee.FeatureCollection:
-        return (
-            ee.ImageCollection(collection)
-            .filterDate(start_date.strftime("%Y-%m-%d"), end_date.strftime("%Y-%m-%d"))
-            .filterBounds(aoi)
-            .select(fields)
-            .map(lambda image: SatelliteUtils.extract_data_for_image(image, aoi))
-        )
-
     @staticmethod
     def process_time_series(
         time_series: Dict[str, Any], fields: List[str]
@@ -98,15 +61,25 @@ class SatelliteUtils:
         start_date: datetime,
         end_date: datetime,
     ) -> List[Dict[str, Any]]:
-        aoi = ee.Geometry.Point(location["coords"])
         all_data = []
+        dates = [(start_date.strftime("%Y-%m-%d"), end_date.strftime("%Y-%m-%d"))]
 
         for collection, fields in collections.items():
             prefixed_fields = [f"{collection}_{field}" for field in fields]
-            satellite_data = SatelliteUtils.get_satellite_data(
-                aoi, collection, fields, start_date, end_date
+            result = fetch_from_adapter(
+                EARTH_ENGINE,
+                dates=dates,
+                device={
+                    "coords": location["coords"],
+                    "collection": collection,
+                    "fields": fields,
+                },
             )
-            time_series = satellite_data.getInfo()
+            if result.error == DataSourceAdapter.FETCH_FAILED:
+                raise RuntimeError(
+                    f"The Earth Engine data of {collection} was not retrieved."
+                )
+            time_series = {"features": result.data["records"]}
             daily_data = SatelliteUtils.process_time_series(time_series, fields)
             prefixed_daily_data = {
                 date: {
@@ -129,7 +102,6 @@ class SatelliteUtils:
         end_date: datetime,
         satellite_collections: Dict[str, List[str]],
     ) -> pd.DataFrame:
-        SatelliteUtils.initialize_earth_engine()
         all_data = []
         for location in locations:
             all_data.extend(

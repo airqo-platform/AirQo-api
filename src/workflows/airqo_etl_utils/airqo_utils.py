@@ -15,7 +15,9 @@ from .constants import (
     CityModels,
     CountryModels,
     DataSource,
+    MetaDataType,
 )
+from .sources.airqo_metadata_adapter import fetch_registry_metadata
 from .sql import query_manager
 from airqo_etl_utils.storage import get_configured_storage
 from .data_validator import DataValidationUtils
@@ -1020,8 +1022,7 @@ class AirQoDataUtils:
             "status": "deployed",
             "online_status": "offline",
         }
-        data_api = DataApi()
-        devices = data_api.get_devices(params=params)
+        devices = fetch_registry_metadata(MetaDataType.DEVICES, params=params)
         if devices is None or len(devices) == 0:
             return pd.DataFrame()
         return pd.DataFrame(devices)

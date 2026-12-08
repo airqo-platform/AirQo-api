@@ -46,34 +46,6 @@ class Utils:
     """Utility methods for air quality data processing, security, and API interactions."""
 
     @staticmethod
-    def get_country_boundaries(country: str) -> Dict[str, Any]:
-        """Fetch the geographic bounding box of a country using the Nominatim OSM API.
-
-        Args:
-            country: The name of the country.
-
-        Returns:
-            Dict with keys "west", "east", "south", "north" (float values).
-
-        Raises:
-            IndexError: If the API response does not contain valid bounding box data.
-            requests.exceptions.RequestException: If the HTTP request fails.
-        """
-        from airqo_etl_utils.http_client import HttpClient
-
-        data = HttpClient().get_json(
-            f"https://nominatim.openstreetmap.org/search",
-            params={"q": country, "format": "json"},
-        )
-        bounding_box = data[0]["boundingbox"]
-        return {
-            "west": float(bounding_box[0]),
-            "east": float(bounding_box[1]),
-            "south": float(bounding_box[2]),
-            "north": float(bounding_box[3]),
-        }
-
-    @staticmethod
     def epa_pollutant_category(value: float, pollutant: Pollutant) -> str:
         """Classify air quality based on pollutant concentration using EPA standards.
 

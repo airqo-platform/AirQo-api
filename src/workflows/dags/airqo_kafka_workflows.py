@@ -18,12 +18,12 @@ from typing import List, Dict, Any
 )
 def airqo_devices_data():
     import pandas as pd
-    from airqo_etl_utils.data_api import DataApi
+    from airqo_etl_utils.constants import MetaDataType
+    from airqo_etl_utils.sources.airqo_metadata_adapter import fetch_registry_metadata
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def extract_devices() -> pd.DataFrame:
-        airqo_api = DataApi()
-        return airqo_api.get_devices()
+        return fetch_registry_metadata(MetaDataType.DEVICES)
 
     @task()
     def transform_devices(devices: List[Dict[str, Any]], **kwargs) -> pd.DataFrame:

@@ -15,7 +15,7 @@ AIRQO_METADATA = "airqo_metadata"
 class AirQoMetadataAdapter(DataSourceAdapter):
     """Fetch devices, sites, grids, cohorts or AirQlouds from the AirQo device registry.
 
-    ``device`` holds ``kind`` (a ``MetaDataType``) and, for grids, cohorts and AirQlouds, an optional ``network``.
+    ``device`` holds ``kind`` (a ``MetaDataType``), for grids, cohorts and AirQlouds an optional ``network``, and for devices an optional ``params`` filter.
     """
 
     def __init__(self) -> None:
@@ -29,9 +29,12 @@ class AirQoMetadataAdapter(DataSourceAdapter):
     ) -> Result:
         kind = device.get("kind")
         network = device.get("network")
+        params = device.get("params")
 
         try:
-            if kind == MetaDataType.DEVICES:
+            if kind == MetaDataType.DEVICES and params:
+                records = self.api.get_devices(params=params)
+            elif kind == MetaDataType.DEVICES:
                 records = self.api.get_devices()
             elif kind == MetaDataType.SITES:
                 records = self.api.get_sites()
@@ -54,10 +57,14 @@ class AirQoMetadataAdapter(DataSourceAdapter):
 
 
 def fetch_registry_metadata(
-    kind: MetaDataType, network: Optional[DeviceNetwork] = None
+    kind: MetaDataType,
+    network: Optional[DeviceNetwork] = None,
+    params: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     """Return the registry records of one kind, and raise when the registry call failed."""
-    result = get_adapter(AIRQO_METADATA).fetch({"kind": kind, "network": network})
+    result = get_adapter(AIRQO_METADATA).fetch(
+        {"kind": kind, "network": network, "params": params}
+    )
     if result.error == DataSourceAdapter.FETCH_FAILED:
         raise RuntimeError(f"The registry {kind} were not retrieved.")
     return result.data["records"]
