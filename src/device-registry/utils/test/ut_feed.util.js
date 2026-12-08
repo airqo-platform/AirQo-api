@@ -234,6 +234,18 @@ describe("feed.util extractFeedPollutants", () => {
     expect(extractFeedPollutants(response, ag)).to.deep.equal(["PM2.5"]);
   });
 
+  it("skips whitespace-only strings and non-scalar values", () => {
+    const response = { pm01: "   ", pm02: [5], pm10: [], rco2: { v: 1 }, tvoc: NaN };
+    expect(extractFeedPollutants(response, ag)).to.deep.equal([]);
+  });
+
+  it("keeps a zero reading", () => {
+    expect(extractFeedPollutants({ pm02: 0, pm10: "0" }, ag)).to.deep.equal([
+      "PM2.5",
+      "PM10",
+    ]);
+  });
+
   it("accepts numeric strings and array responses", () => {
     expect(extractFeedPollutants([{ pm02: "7.0" }], ag)).to.deep.equal([
       "PM2.5",

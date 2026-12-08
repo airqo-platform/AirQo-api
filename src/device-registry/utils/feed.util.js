@@ -792,9 +792,14 @@ const createFeed = {
     for (const [field, label] of Object.entries(fields)) {
       if (!Object.prototype.hasOwnProperty.call(data, field)) continue;
       const value = data[field];
-      // Numbers or numeric strings; null means the sensor reported nothing
-      if (value === null || value === "" || typeof value === "boolean") continue;
-      if (!Number.isFinite(Number(value))) continue;
+      // Only numbers or nonblank numeric strings count as readings; null,
+      // blank strings, booleans, arrays and objects mean nothing was reported.
+      const isReading =
+        (typeof value === "number" && Number.isFinite(value)) ||
+        (typeof value === "string" &&
+          value.trim() !== "" &&
+          Number.isFinite(Number(value)));
+      if (!isReading) continue;
       if (typeof label === "string" && label && !labels.includes(label)) {
         labels.push(label);
       }
