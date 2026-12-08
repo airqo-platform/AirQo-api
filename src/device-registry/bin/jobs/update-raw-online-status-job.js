@@ -574,10 +574,15 @@ const processIndividualDevice = async (
         let lastFeedTime = null;
         let dateValidStatus = null;
         let feedOperator = null;
+        let feedPollutants = [];
 
         if (externalResult.success && !isEmpty(externalResult.data)) {
           const data = externalResult.data;
           feedOperator = createFeedUtil.extractFeedOperator(
+            data,
+            externalAdapter,
+          );
+          feedPollutants = createFeedUtil.extractFeedPollutants(
             data,
             externalAdapter,
           );
@@ -627,6 +632,18 @@ const processIndividualDevice = async (
         // that leaves it out.
         if (feedOperator) {
           updateFields.feed_operator = feedOperator;
+        }
+        // Same rule: only replaced by a response that reports pollutants.
+        if (feedPollutants.length > 0) {
+          updateFields.feed_pollutants = feedPollutants;
+        }
+        // Derived from the device's own feed URL, so always current.
+        const feedPublic = createFeedUtil.isPublicFeed(
+          device,
+          externalAdapter,
+        );
+        if (feedPublic !== null) {
+          updateFields.feed_public_data = feedPublic;
         }
         if (
           STATUSES_FOR_PRIMARY_UPDATE.includes(device.status) ||

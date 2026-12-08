@@ -427,6 +427,39 @@ describe("updateRawOnlineStatusJob", () => {
       expect($set).to.have.property("rawOnlineStatus", true);
     });
 
+    it("saves public data and pollutants for a world-path device", async () => {
+      fetchExternalStub.resolves({
+        success: true,
+        data: {
+          timestamp: new Date().toISOString(),
+          pm02: 7.0,
+          pm10: 7.3,
+          rco2: null,
+        },
+      });
+
+      const $set = await runWith(airgradientDevice());
+
+      expect($set).to.have.property("feed_public_data", true);
+      expect($set.feed_pollutants).to.deep.equal(["PM2.5", "PM10"]);
+    });
+
+    it("marks a private-share device as not public and skips empty pollutants", async () => {
+      fetchExternalStub.resolves({
+        success: true,
+        data: { timestamp: new Date().toISOString() },
+      });
+
+      const $set = await runWith({
+        ...airgradientDevice(),
+        api_code:
+          "https://api.airgradient.com/public/api/v1/locations/1/measures/current",
+      });
+
+      expect($set).to.have.property("feed_public_data", false);
+      expect($set).to.not.have.property("feed_pollutants");
+    });
+
     it("leaves feed_operator alone when the feed names no operator", async () => {
       fetchExternalStub.resolves({
         success: true,

@@ -327,13 +327,36 @@ function readUnsetAsNull(query = {}) {
  *   2. DEVICE_CATEGORY_TO_TYPE[deviceCategory] — canonical device-category mapping
  *   3. "LCS" — safe default
  */
-function buildAirQoMonitorItem(
-  siteDoc,
-  registryDoc,
-  deviceCategory,
-  feedOperator
-) {
+/**
+ * Feed-derived values for a site, from its active devices' vendor feeds.
+ * `pollutants` arrives as one array per device and is flattened here.
+ */
+function readSiteFeed({ operator, publicData, pollutants } = {}) {
+  const labels = [];
+  for (const list of Array.isArray(pollutants) ? pollutants : []) {
+    for (const label of Array.isArray(list) ? list : []) {
+      if (typeof label === "string" && label && !labels.includes(label)) {
+        labels.push(label);
+      }
+    }
+  }
+  return {
+    operator: operator || undefined,
+    publicData: publicData === true,
+    pollutants: labels,
+  };
+}
+
+function buildAirQoMonitorItem(siteDoc, registryDoc, deviceCategory, feed) {
   const reg = registryDoc || {};
+  const {
+    operator: feedOperator,
+    publicData: feedPublic,
+    pollutants: feedPollutants,
+  } = readSiteFeed(feed);
+  // A vendor's public map listing counts as public data when the registry
+  // says nothing.
+  const publicData = reg.publicData || (feedPublic ? "Yes" : undefined);
   const country = siteDoc.country || "";
 
   // Registry type wins when explicitly set to a valid enum value — allows curators
@@ -372,7 +395,11 @@ function buildAirQoMonitorItem(
     manufacturer:
       reg.manufacturer ||
       inferManufacturer(reg.network || siteDoc.network, deviceCategory),
-    pollutants: Array.isArray(reg.pollutants) ? reg.pollutants : [],
+    // Registry list first; otherwise what the vendor feed reports.
+    pollutants:
+      Array.isArray(reg.pollutants) && reg.pollutants.length > 0
+        ? reg.pollutants
+        : feedPollutants,
     resolution: reg.resolution || "",
     transmission: reg.transmission || "",
     site: reg.site || siteDoc.location_name || siteDoc.description || "",
@@ -385,14 +412,14 @@ function buildAirQoMonitorItem(
     calibrationLastDate: reg.calibrationLastDate || "",
     calibrationMethod: reg.calibrationMethod || "",
     uptime30d: reg.uptime30d || "",
-    publicData: reg.publicData || "No",
+    publicData: publicData || "No",
     organisation: reg.organisation || siteDoc.data_provider || "",
     coLocation: reg.coLocation || "Not available",
     coLocationNote: reg.coLocationNote || "",
     viewDataUrl: reg.viewDataUrl || "",
     // lastActive's stand-in here is the site's updatedAt.
     _unset: listUnsetFields({
-      publicData: reg.publicData,
+      publicData,
       lastActive: siteDoc.lastActive,
     }),
   };
@@ -774,12 +801,17 @@ async function fetchAllSources(tenant) {
           // $max skips missing values; it only decides between devices at
           // one site that name different operators.
           operator: { $max: "$feed_operator" },
+          // true when any active device at the site is on a public feed
+          publicData: { $max: "$feed_public_data" },
+          pollutants: { $push: "$feed_pollutants" },
         },
       },
       {
         $project: {
           category: CATEGORY_FROM_PRIORITY_SWITCH,
           operator: 1,
+          publicData: 1,
+          pollutants: 1,
         },
       },
     ]);
@@ -792,10 +824,11 @@ async function fetchAllSources(tenant) {
   const categoryBySiteId = new Map(
     siteDevices.map(({ _id, category }) => [String(_id), category || "lowcost"])
   );
-  const operatorBySiteId = new Map(
-    siteDevices
-      .filter(({ operator }) => operator)
-      .map(({ _id, operator }) => [String(_id), operator])
+  const feedBySiteId = new Map(
+    siteDevices.map(({ _id, operator, publicData, pollutants }) => [
+      String(_id),
+      { operator, publicData, pollutants },
+    ])
   );
   const activeSiteIds = siteDevices.map(({ _id }) => _id);
 
@@ -953,7 +986,7 @@ async function fetchAllSources(tenant) {
     standaloneEntries,
     registryBySiteId,
     categoryBySiteId,
-    operatorBySiteId,
+    feedBySiteId,
     cityGridsBySiteId,
     sdgByGridId,
     populationByCity,
@@ -982,7 +1015,7 @@ async function computeAllMonitors(tenant) {
     standaloneEntries,
     registryBySiteId,
     categoryBySiteId,
-    operatorBySiteId,
+    feedBySiteId,
     populationByCity,
   } = await fetchAllSources(tenant);
 
@@ -991,7 +1024,7 @@ async function computeAllMonitors(tenant) {
       site,
       registryBySiteId.get(String(site._id)),
       categoryBySiteId.get(String(site._id)),
-      operatorBySiteId.get(String(site._id))
+      feedBySiteId.get(String(site._id))
     )
   );
   const externalMonitors = standaloneEntries.map(buildStandaloneMonitorItem);
@@ -1247,12 +1280,16 @@ const networkCoverageUtil = {
               _id: "$site_id",
               maxPriority: { $max: "$_categoryPriority" },
               operator: { $max: "$feed_operator" },
+              publicData: { $max: "$feed_public_data" },
+              pollutants: { $push: "$feed_pollutants" },
             },
           },
           {
             $project: {
               category: CATEGORY_FROM_PRIORITY_SWITCH,
               operator: 1,
+              publicData: 1,
+              pollutants: 1,
             },
           },
         ]);
@@ -1289,7 +1326,7 @@ const networkCoverageUtil = {
               site,
               registryDoc,
               primaryDevice.category || "lowcost",
-              primaryDevice.operator
+              primaryDevice
             ),
             { unsetAsNull: readUnsetAsNull(request.query) }
           ),
