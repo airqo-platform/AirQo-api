@@ -1,3 +1,4 @@
+import logging
 from typing import Any, Dict, List, Optional, Tuple
 
 from .adapter import DataSourceAdapter
@@ -6,12 +7,13 @@ from .http_client import HttpClient
 from ..config import configuration
 from ..utils import Result
 
+logger = logging.getLogger("airflow.task")
+
 
 class OpenWeatherAdapter(DataSourceAdapter):
-    """Adapter for OpenWeather API.
+    """Fetch the current weather of one place from the OpenWeather API.
 
-    Expects `device` to contain either `latitude` and `longitude` or a
-    `site_coordinates` tuple.
+    ``device`` holds ``latitude`` and ``longitude``, or a ``site_coordinates`` pair.
     """
 
     def __init__(self) -> None:
@@ -46,10 +48,13 @@ class OpenWeatherAdapter(DataSourceAdapter):
             }
 
             resp = self.http.get_json(configuration.OPENWEATHER_BASE_URL, params=params)
-            # Return whatever the API returned under records for downstream consumers
             return Result(data={"records": resp or {}, "meta": {}}, error=None)
         except Exception as e:
-            return Result(data={"records": [], "meta": {}}, error=str(e))
+            # The message of a failed request can hold the address with its key, so the log line holds the kind of the error only.
+            logger.error(
+                f"OpenWeather: the weather at {lat}, {lon} was not retrieved: {type(e).__name__}"
+            )
+            return Result(data={"records": [], "meta": {}}, error=self.FETCH_FAILED)
 
 
 # Self-register with the adapter registry

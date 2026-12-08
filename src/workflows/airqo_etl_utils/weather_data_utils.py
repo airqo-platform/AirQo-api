@@ -19,7 +19,6 @@ from .constants import (
     SITE_DAILY_FORECAST_MET_COLUMNS,
 )
 from .datautils import DataUtils
-from .openweather_api import OpenWeatherApi
 from airqo_etl_utils.utils import Utils
 from airqo_etl_utils.sources import fetch_from_adapter
 from airqo_etl_utils.http_client import HttpClient
@@ -176,11 +175,15 @@ class WeatherDataUtils:
                 ValueError: If the `sites` DataFrame does not contain the required columns.
             """
 
-            with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
-                results = executor.map(
-                    OpenWeatherApi.get_current_weather_for_each_site,
-                    batch_of_coordinates,
+            def current_weather(site_coordinates: tuple) -> Dict[str, Any]:
+                result = fetch_from_adapter(
+                    DeviceNetwork.OPENWEATHER,
+                    site={"site_coordinates": site_coordinates},
                 )
+                return (result.data or {}).get("records") or {}
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
+                results = executor.map(current_weather, batch_of_coordinates)
             return [
                 {
                     "timestamp": datetime.fromtimestamp(
