@@ -63,6 +63,24 @@ The AirQlouds-sites link task and the devices summary task write through
 - A failed write raises, so the task fails. This differs from the AirQo API
   destination.
 
+## The Kafka destination
+
+`kafka_destination.py` publishes a table of pipeline data to a Kafka topic.
+The tasks that publish measurements and devices use it.
+
+- `target` is the name of the Kafka topic.
+- It publishes through `MessageBrokerUtils.publish_to_topic()`, which builds
+  the producer, groups the rows into messages of at most 1 MB under the key
+  `data`, adds the format number of the message as `schema_version`, and
+  flushes at the end.
+- `column_key` names a column. With it, each row is one message, and the
+  value of the column is the key of the message.
+- `record_model` names a record model. With it, the destination compares the
+  first rows with the model and writes one warning for a difference. The
+  rows are published as they are.
+- An error on one message leaves the task as a success, and the publisher
+  writes the error to the log. A failed flush raises, so the task fails.
+
 ## How to add a destination
 
 1. Create `my_destination.py` with a class that implements

@@ -1,4 +1,4 @@
-from typing import Any, Dict, Type
+from typing import Any, Dict, Optional, Type
 
 from .base import RecordModel
 from ..constants import DeviceNetwork
@@ -29,6 +29,14 @@ class WeatherObservation(RecordModel):
     variable: str
     value: Any
     time: Any
+
+
+class PublishedMeasurement(RecordModel):
+    """One measurement in a Kafka message, with the fields that the device registry requires as text."""
+
+    device_name: str
+    timestamp: str
+    site_id: Optional[str] = None
 
 
 SOURCE_RECORD_MODELS: Dict[str, Type[RecordModel]] = {

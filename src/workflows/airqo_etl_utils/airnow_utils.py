@@ -15,11 +15,12 @@ from airqo_etl_utils.destinations import (
     AIRQO_API,
     BIGQUERY,
     EVENTS_ENDPOINT,
+    KAFKA,
     send_to_destination,
 )
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.date import DateUtils
-from airqo_etl_utils.message_broker_utils import MessageBrokerUtils
+from airqo_etl_utils.schemas import PublishedMeasurement
 from airqo_etl_utils.sources import fetch_from_adapter
 from airqo_etl_utils.utils import Utils
 
@@ -143,5 +144,9 @@ class AirnowDataUtils:
                 "Processing for message broker failed. Please check if kafka is up and running."
             )
 
-        broker = MessageBrokerUtils()
-        broker.publish_to_topic(topic=Config.HOURLY_MEASUREMENTS_TOPIC, data=data)
+        send_to_destination(
+            KAFKA,
+            data,
+            target=Config.HOURLY_MEASUREMENTS_TOPIC,
+            record_model=PublishedMeasurement,
+        )

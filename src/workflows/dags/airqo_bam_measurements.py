@@ -11,6 +11,7 @@ from airqo_etl_utils.destinations import (
     AIRQO_API,
     BIGQUERY,
     EVENTS_ENDPOINT,
+    KAFKA,
     RELOAD,
     send_to_destination,
 )
@@ -126,7 +127,7 @@ def airqo_bam_realtime_measurements():
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def update_latest_data_topic(data: pd.DataFrame, **kwargs):
         from airqo_etl_utils.airqo_utils import AirQoDataUtils
-        from airqo_etl_utils.message_broker_utils import MessageBrokerUtils
+        from airqo_etl_utils.schemas import PublishedMeasurement
 
         data = AirQoDataUtils.process_latest_data(
             data=data, device_category=DeviceCategory.BAM
@@ -140,9 +141,11 @@ def airqo_bam_realtime_measurements():
                 "Processing for message broker failed. Please check if kafka is up and running."
             )
 
-        broker = MessageBrokerUtils()
-        broker.publish_to_topic(
-            topic=Config.AVERAGED_HOURLY_MEASUREMENTS_TOPIC, data=data
+        send_to_destination(
+            KAFKA,
+            data,
+            target=Config.AVERAGED_HOURLY_MEASUREMENTS_TOPIC,
+            record_model=PublishedMeasurement,
         )
 
     unclean_data = extract_bam_data()

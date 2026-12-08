@@ -21,6 +21,8 @@ class MessageBrokerUtils:
     """
 
     MAX_MESSAGE_SIZE = 1 * 1024 * 1024
+    # A consumer reads this number to tell which format a message with a list of records has.
+    MESSAGE_SCHEMA_VERSION = 1
 
     def __init__(self):
         """
@@ -181,7 +183,12 @@ class MessageBrokerUtils:
             logger.info("No key provided, splitting data into chunks and publishing")
             for chunk_data in self._generate_chunks(dataframe_list):
                 message_counts += len(chunk_data)
-                message = json.dumps({"data": chunk_data}).encode("utf-8")
+                message = json.dumps(
+                    {
+                        "schema_version": self.MESSAGE_SCHEMA_VERSION,
+                        "data": chunk_data,
+                    }
+                ).encode("utf-8")
 
                 selected_partition = (
                     None if auto_partition else self.__get_least_loaded_partition()

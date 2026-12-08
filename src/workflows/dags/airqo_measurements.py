@@ -12,9 +12,11 @@ from airqo_etl_utils.destinations import (
     AIRQO_API,
     BIGQUERY,
     EVENTS_ENDPOINT,
+    KAFKA,
     RELOAD,
     send_to_destination,
 )
+from airqo_etl_utils.schemas import PublishedMeasurement
 from airqo_etl_utils.data_validator import DataValidationUtils
 from airqo_etl_utils.weather_data_utils import WeatherDataUtils
 from dag_docs import (
@@ -132,19 +134,21 @@ def airqo_historical_hourly_measurements():
     def send_hourly_measurements_to_message_broker(
         data: pd.DataFrame, **kwargs
     ) -> None:
-        from airqo_etl_utils.message_broker_utils import MessageBrokerUtils
-
         data = DataUtils.process_data_for_message_broker(
             data=data,
         )
 
-        if not data:
+        if data.empty:
             raise AirflowFailException(
                 "Processing for message broker failed. Please check if kafka is up and running."
             )
 
-        broker = MessageBrokerUtils()
-        broker.publish_to_topic(topic=Config.HOURLY_MEASUREMENTS_TOPIC, data=data)
+        send_to_destination(
+            KAFKA,
+            data,
+            target=Config.HOURLY_MEASUREMENTS_TOPIC,
+            record_model=PublishedMeasurement,
+        )
 
     extracted_device_measurements = extract_device_measurements()
     extracted_weather_data = extract_weather_data()
@@ -418,8 +422,6 @@ def airqo_realtime_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_message_broker(data: pd.DataFrame):
-        from airqo_etl_utils.message_broker_utils import MessageBrokerUtils
-
         data = DataUtils.process_data_for_message_broker(data=data)
 
         if data.empty:
@@ -427,8 +429,12 @@ def airqo_realtime_measurements():
                 "Processing for message broker failed. Please check if kafka is up and running."
             )
 
-        broker = MessageBrokerUtils()
-        broker.publish_to_topic(topic=Config.HOURLY_MEASUREMENTS_TOPIC, data=data)
+        send_to_destination(
+            KAFKA,
+            data,
+            target=Config.HOURLY_MEASUREMENTS_TOPIC,
+            record_model=PublishedMeasurement,
+        )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_bigquery(data: pd.DataFrame):
@@ -447,8 +453,6 @@ def airqo_realtime_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def update_latest_data_topic(data: pd.DataFrame, **kwargs):
-        from airqo_etl_utils.message_broker_utils import MessageBrokerUtils
-
         data = AirQoDataUtils.process_latest_data(
             data=data, device_category=DeviceCategory.LOWCOST
         )
@@ -461,9 +465,11 @@ def airqo_realtime_measurements():
                 "Processing for message broker failed. Please check if kafka is up and running."
             )
 
-        broker = MessageBrokerUtils()
-        broker.publish_to_topic(
-            topic=Config.AVERAGED_HOURLY_MEASUREMENTS_TOPIC, data=data
+        send_to_destination(
+            KAFKA,
+            data,
+            target=Config.AVERAGED_HOURLY_MEASUREMENTS_TOPIC,
+            record_model=PublishedMeasurement,
         )
 
     raw_data = extract_raw_data()
