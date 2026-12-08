@@ -3,6 +3,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 from .adapter import DataSourceAdapter
+from ..config import configuration
 from ..constants import DeviceNetwork
 from .http_client import HttpClient
 from ..utils import Result, Utils
@@ -16,7 +17,7 @@ logger = logging.getLogger("airflow.task")
 # nominal run time; we use this delay to select the latest *available* cycle.
 _GDAS_CYCLES = (0, 6, 12, 18)  # UTC hours
 _AVAILABILITY_DELAY_HRS = 3.5
-_NOMADS_BASE_URL = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gdas_0p25.pl"
+_NOMADS_BASE_URL = configuration.NOMADS_BASE_URL
 
 
 class NomadsAdapter(DataSourceAdapter):

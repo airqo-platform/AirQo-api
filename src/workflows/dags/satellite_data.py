@@ -8,10 +8,15 @@ from airqo_etl_utils.workflows_custom_utils import AirflowUtils
 from airqo_etl_utils.satellite_utils import SatelliteUtils
 from airqo_etl_utils.date import DateUtils
 from airqo_etl_utils.datautils import DataUtils
-from airqo_etl_utils.sources.nomads_adapter import NomadsAdapter
-from airqo_etl_utils.sources.cams_cds_adapter import CAMSAdapter, CAMS_VARIABLES
+from airqo_etl_utils.sources import fetch_from_adapter
+from airqo_etl_utils.sources.cams_cds_adapter import CAMS_VARIABLES
 from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
-from airqo_etl_utils.constants import DataType, DeviceCategory, Frequency
+from airqo_etl_utils.constants import (
+    DataType,
+    DeviceCategory,
+    DeviceNetwork,
+    Frequency,
+)
 from airqo_etl_utils.config import configuration as Config
 from airqo_etl_utils.utils import delete_old_files
 from dag_docs import satellite_data_location_approximations_doc
@@ -58,8 +63,7 @@ def copernicus_hourly_measurements():
         retry_delay=timedelta(minutes=5),
     )
     def extract_data(**kwargs) -> pd.DataFrame:
-        adapter = CAMSAdapter()
-        result = adapter.fetch()
+        result = fetch_from_adapter(DeviceNetwork.COPERNICUS)
         if result.error:
             raise RuntimeError(f"CAMS download failed: {result.error}")
 
@@ -114,8 +118,7 @@ def NOMADS_daily_measurements():
         retry_delay=timedelta(minutes=5),
     )
     def extract_data(**kwargs) -> str:
-        adapter = NomadsAdapter()
-        res = adapter.fetch()
+        res = fetch_from_adapter(DeviceNetwork.NOMADS)
         file = None
         if res and res.error is None:
             file = res.data.get("meta", {}).get("file", {})

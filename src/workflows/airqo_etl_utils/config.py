@@ -151,6 +151,10 @@ class Config:
     OPENWEATHER_DATA_BATCH_SIZE = os.getenv("OPENWEATHER_DATA_BATCH_SIZE")
     # MET Weather API
     MET_NO_BASE_URL = os.getenv("MET_NO_BASE_URL")
+    # NOMADS
+    NOMADS_BASE_URL = os.getenv(
+        "NOMADS_BASE_URL", "https://nomads.ncep.noaa.gov/cgi-bin/filter_gdas_0p25.pl"
+    )
     # Kafka
     BOOTSTRAP_SERVERS = os.getenv("BOOTSTRAP_SERVERS", "localhost:9092")
     TOPIC_PARTITIONS = os.getenv("TOPIC_PARTITIONS", "0,1,2").split(",")

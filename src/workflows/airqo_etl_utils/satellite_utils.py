@@ -1,6 +1,5 @@
 from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Any, Tuple
-import cdsapi
 import netCDF4 as nc
 from pathlib import Path
 import zipfile
@@ -150,45 +149,6 @@ class SatelliteUtils:
         ]
 
         return df_fixed
-
-    @staticmethod
-    def retrieve_cams_variable(variable_name: str, output_zip_path: str) -> None:
-        """
-        Downloads atmospheric composition forecast data for a specified variable from the CAMS (Copernicus Atmosphere Monitoring Service) using the CDS API.
-
-        Args:
-            variable_name(str): The name of the atmospheric variable to retrieve (e.g. 'pm10', 'pm2p5', etc.).
-            output_zip_path(str): The local file path where the downloaded NetCDF ZIP file will be saved.
-
-        Raises:
-            Exception: If the data retrieval fails, an exception is raised with a message including the variable name and the underlying error.
-        """
-        try:
-            cams_api = cdsapi.Client()
-            today = datetime.today()
-            yesterday = today - timedelta(days=1)
-            date_range = f"{yesterday:%Y-%m-%d}/{today:%Y-%m-%d}"
-            latest_time = (
-                "0"
-                if (hour_val := datetime.now(timezone.utc).hour % 12) == 0
-                else str(hour_val)
-            )
-            request_payload = {
-                "date": date_range,
-                "type": "forecast",
-                "format": "netcdf_zip",
-                "leadtime_hour": [latest_time],
-                "time": ["00:00", latest_time],
-                "variable": variable_name,
-                # 'area':[46.07, -57.13, -45.83, 121.46],
-            }
-            cams_api.retrieve(
-                "cams-global-atmospheric-composition-forecasts",
-                request_payload,
-                output_zip_path,
-            )
-        except Exception as e:
-            raise Exception(f"Failed to download {variable_name}: {e}")
 
     @staticmethod
     def process_netcdf(zip_file_path: str, variable_short_name: str) -> pd.DataFrame:
