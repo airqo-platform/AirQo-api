@@ -21,14 +21,12 @@ from .constants import (
 from .datautils import DataUtils
 from airqo_etl_utils.utils import Utils
 from airqo_etl_utils.sources import fetch_from_adapter
-from airqo_etl_utils.http_client import HttpClient
+from airqo_etl_utils.sources.met_no_adapter import MET_NO
 
 logger = logging.getLogger("airflow.task")
 
 
 class WeatherDataUtils:
-    MET_NO_HEADERS = {"User-Agent": "AirQo-workflows/1.0 (data-engineering@airqo.net)"}
-
     @staticmethod
     def extract_weather_data(
         data_type: DataType,
@@ -366,24 +364,19 @@ class WeatherDataUtils:
         if coordinate_buckets.empty:
             return pd.DataFrame()
 
-        # Keep MET.no concurrency moderate and align the HTTP pool with the worker count.
+        # The load on MET Norway stays moderate: at most 8 requests run at one time.
         max_workers = min(8, max(1, len(coordinate_buckets)))
-        client = HttpClient(
-            timeout=20,
-            pool_connections=max_workers,
-            pool_maxsize=max_workers,
-        )
 
         def fetch_bucket(row: pd.Series) -> pd.DataFrame:
             try:
-                payload = client.get_json(
-                    Config.MET_NO_BASE_URL,
-                    params={
-                        "lat": row["met_no_query_latitude"],
-                        "lon": row["met_no_query_longitude"],
+                result = fetch_from_adapter(
+                    MET_NO,
+                    site={
+                        "latitude": row["met_no_query_latitude"],
+                        "longitude": row["met_no_query_longitude"],
                     },
-                    headers=WeatherDataUtils.MET_NO_HEADERS,
                 )
+                payload = (result.data or {}).get("records") or []
                 return WeatherDataUtils._parse_met_no_hourly_payload(
                     payload,
                     query_latitude=row["met_no_query_latitude"],
@@ -440,22 +433,17 @@ class WeatherDataUtils:
             return pd.DataFrame()
 
         max_workers = min(8, max(1, len(coordinate_buckets)))
-        client = HttpClient(
-            timeout=20,
-            pool_connections=max_workers,
-            pool_maxsize=max_workers,
-        )
 
         def fetch_bucket(row: pd.Series) -> pd.DataFrame:
             try:
-                payload = client.get_json(
-                    Config.MET_NO_BASE_URL,
-                    params={
-                        "lat": row["met_no_query_latitude"],
-                        "lon": row["met_no_query_longitude"],
+                result = fetch_from_adapter(
+                    MET_NO,
+                    site={
+                        "latitude": row["met_no_query_latitude"],
+                        "longitude": row["met_no_query_longitude"],
                     },
-                    headers=WeatherDataUtils.MET_NO_HEADERS,
                 )
+                payload = (result.data or {}).get("records") or []
                 return WeatherDataUtils._parse_met_no_hourly_payload(
                     payload,
                     query_latitude=row["met_no_query_latitude"],

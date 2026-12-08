@@ -46,6 +46,7 @@ from . import airbeam_adapter as _airbeam  # noqa: F401
 from . import airqo_metadata_adapter as _airqo_metadata  # noqa: F401
 from . import purpleair_adapter as _purpleair  # noqa: F401
 from . import plumelabs_adapter as _plumelabs  # noqa: F401
+from . import met_no_adapter as _met_no  # noqa: F401
 
 __all__ = [
     "DataSourceAdapter",
