@@ -1,3 +1,5 @@
+import base64
+
 import pandas as pd
 from unittest.mock import patch, MagicMock, call
 
@@ -114,7 +116,8 @@ def test_tahmo_station_requests(mock_config, mock_get_json):
     )
 
     url = "https://api.example.com/tahmo/services/measurements/v2/stations/TA00001/measurements/controlled"
-    headers = {"authorization": "Basic dGVzdF9rZXk6dGVzdF9zZWNyZXQ="}
+    credentials = base64.b64encode(b"test_key:test_secret").decode()
+    headers = {"authorization": f"Basic {credentials}"}
     assert mock_get_json.call_args_list == [
         call(
             url,
