@@ -24,7 +24,7 @@ class KafkaDestination(DestinationAdapter):
         record_model: Optional[Type[RecordModel]] = None,
         **kwargs: Any,
     ) -> Result:
-        """Publish ``data`` to the Kafka topic ``target`` and report the number of ``rows`` handed to the producer.
+        """Publish ``data`` to the Kafka topic ``target``, and raise when the broker did not confirm every message.
 
         ``column_key`` names the column whose value is the key of each message, and ``record_model`` names the shape that the destination compares the first rows with.
         """

@@ -188,15 +188,73 @@ def test_measurement_that_differs_from_the_record_model_is_logged_and_published(
     assert len(producer.produce.call_args_list) == 1
 
 
-def test_failed_message_leaves_the_task_as_a_success(producer):
-    """Fails when an error on one message fails the task or stops the flush of the other messages."""
-    producer.produce.side_effect = BufferError("the queue is full")
-    send = _task(
+def _realtime_publish():
+    return _task(
         "airqo_measurements.py",
         "AirQo-Realtime-Low-Cost-Measurements",
         "send_hourly_measurements_to_message_broker",
     )
 
-    send(_measurements())
 
-    producer.flush.assert_called_once_with()
+def _two_hours() -> pd.DataFrame:
+    """Give the measurements of one device for two hours in the shape that the preparation for the message broker returns."""
+    return pd.DataFrame(
+        {
+            "device_name": ["aq_g5_01", "aq_g5_01"],
+            "site_id": ["site_01", "site_01"],
+            "timestamp": ["2026-07-01T00:00:00Z", "2026-07-01T01:00:00Z"],
+            "pm2_5": [12.5, 14.0],
+        }
+    )
+
+
+def _hours_sent(producer) -> list:
+    """Give, for each message that reached the producer, the hours of the measurements that it carries."""
+    return [
+        sorted({row["timestamp"] for row in json.loads(call.kwargs["value"])["data"]})
+        for call in producer.produce.call_args_list
+    ]
+
+
+def test_measurements_of_each_hour_go_out_in_their_own_message(producer):
+    """Fails when the measurements of two hours share one message, so that a resend of one hour repeats the other hour."""
+    producer.prepare.return_value = _two_hours()
+
+    _realtime_publish()(_measurements())
+
+    assert _hours_sent(producer) == [
+        ["2026-07-01T00:00:00Z"],
+        ["2026-07-01T01:00:00Z"],
+    ]
+
+
+def test_undelivered_hour_is_sent_again_alone_and_the_task_succeeds(producer):
+    """Fails when a resend repeats an hour that the broker confirmed, or when the task fails although the resend delivered the lost hour."""
+    producer.prepare.return_value = _two_hours()
+    flushes = []
+
+    def report_first_hour_lost_once():
+        flushes.append(len(producer.produce.call_args_list))
+        if len(flushes) == 1:
+            first = producer.produce.call_args_list[0]
+            first.kwargs["on_delivery"]("the message timed out", None)
+
+    producer.flush.side_effect = report_first_hour_lost_once
+
+    _realtime_publish()(_measurements())
+
+    assert _hours_sent(producer) == [
+        ["2026-07-01T00:00:00Z"],
+        ["2026-07-01T01:00:00Z"],
+        ["2026-07-01T00:00:00Z"],
+    ]
+
+
+def test_message_that_stays_undelivered_fails_the_task_after_the_resends(producer):
+    """Fails when a task ends as a success although the producer refused a message in every attempt, or when the publisher gives up before its resends."""
+    producer.produce.side_effect = BufferError("the queue is full")
+
+    with pytest.raises(RuntimeError):
+        _realtime_publish()(_measurements())
+
+    assert producer.produce.call_count == 3

@@ -72,8 +72,13 @@ class _SendingMixin:
             raise AirflowFailException(
                 "Processing for message broker failed. Please check if kafka is up and running."
             )
+        # One message carries the measurements of one hour, so a resend repeats only the hour that the broker lost.
         send_to_destination(
-            KAFKA, data, target=topic, record_model=PublishedMeasurement
+            KAFKA,
+            data,
+            target=topic,
+            record_model=PublishedMeasurement,
+            group_by="timestamp",
         )
 
     def send_devices_to_message_broker(devices: pd.DataFrame, topic: str) -> None:

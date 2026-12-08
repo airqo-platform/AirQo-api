@@ -149,4 +149,5 @@ class AirnowDataUtils:
             data,
             target=Config.HOURLY_MEASUREMENTS_TOPIC,
             record_model=PublishedMeasurement,
+            group_by="timestamp",
         )

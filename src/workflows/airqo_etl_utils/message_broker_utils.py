@@ -8,7 +8,7 @@ from confluent_kafka import Producer, Consumer, TopicPartition
 
 from .config import configuration
 
-from typing import Any, Generator, Optional, List
+from typing import Any, Dict, Generator, Optional, List, Tuple
 
 logger = logging.getLogger("airflow.task")
 
@@ -23,6 +23,8 @@ class MessageBrokerUtils:
     MAX_MESSAGE_SIZE = 1 * 1024 * 1024
     # The number names the format of a message that carries a list of records.
     MESSAGE_SCHEMA_VERSION = 1
+    # The publisher sends an undelivered message again this many times before the publish fails.
+    RESEND_ATTEMPTS = 2
 
     def __init__(self):
         """
@@ -41,24 +43,6 @@ class MessageBrokerUtils:
     def __get_least_loaded_partition(self) -> int:
         """Select the least loaded partition."""
         return min(self.partition_loads, key=self.partition_loads.get)
-
-    def __on_delivery(self, err, msg):
-        """
-        Delivery callback for Kafka message send operations.
-
-        Args:
-            err: Error information if the message failed delivery, otherwise None.
-            msg: The message that was sent.
-
-        Logs:
-            Success or failure of the message delivery.
-        """
-        if err is not None:
-            logger.error(f"Message delivery failed: {err}")
-        else:
-            logger.info(
-                f"Message delivered to {msg.topic()} [{msg.partition()}] at offset {msg.offset()}"
-            )
 
     def _generate_chunks(
         self, dataframe_list: List[dict]
@@ -87,38 +71,78 @@ class MessageBrokerUtils:
         if chunk:  # yield the last chunk
             yield chunk
 
-    def _send_message(
-        self, producer: Producer, topic: str, key: Any, message: str, partition=None
-    ) -> None:
-        """
-        Sends a message to the specified Kafka topic using the provided producer.
+    def _keyed_messages(self, rows: List[dict], column_key: str) -> List[Tuple]:
+        """Give one message for each row, with the value of ``column_key`` as the key of the message."""
+        messages = []
+        for row in rows:
+            key = row.get(column_key, None)
+            if key is None:
+                logger.warning(f"No key found for column '{column_key}' in row: {row}")
+                continue
+            messages.append((key, json.dumps(row, allow_nan=True).encode("utf-8")))
+        return messages
 
-        Args:
-            producer: The Kafka Producer instance used to send the message.
-            topic: The Kafka topic to send the message to.
-            key: The key of the message (can be None if no key is needed).
-            message: The message to send, typically serialized to JSON.
-            partition: Optionally specify the partition to send the message to. If None, Kafka will decide the partition.
+    def _grouped_messages(self, rows: List[dict], group_by: Optional[str]) -> List[Tuple]:
+        """Give the messages that carry ``rows`` as lists of records, with the rows of one value of ``group_by`` together and each message inside the size limit."""
+        groups: Dict[Any, List[dict]] = {}
+        for row in rows:
+            groups.setdefault(row.get(group_by) if group_by else None, []).append(row)
 
-        Raises:
-            Exception: If an error occurs while sending the message, the exception is logged.
-        """
-        try:
-            if partition is not None:
-                producer.produce(
-                    topic=topic,
-                    key=key,
-                    value=message,
-                    partition=partition,
-                    on_delivery=self.__on_delivery,
-                )
-            else:
-                producer.produce(
-                    topic=topic, key=key, value=message, on_delivery=self.__on_delivery
-                )
-                producer.poll(1.0)
-        except Exception as e:
-            logger.exception(f"Error while sending message to topic {topic}: {e}")
+        messages = []
+        for group in groups.values():
+            for chunk_data in self._generate_chunks(group):
+                message = json.dumps(
+                    {
+                        "schema_version": self.MESSAGE_SCHEMA_VERSION,
+                        "data": chunk_data,
+                    }
+                ).encode("utf-8")
+                messages.append((None, message))
+        return messages
+
+    def _send_messages(
+        self,
+        producer: Producer,
+        topic: str,
+        messages: List[Tuple],
+        auto_partition: bool,
+    ) -> List[Tuple]:
+        """Send ``messages`` to ``topic``, wait for the broker to confirm them, and return the messages that the producer refused or the broker reported as undelivered."""
+        failed: List[Tuple] = []
+        for message in messages:
+            key, value = message
+
+            def on_delivery(err, msg, message=message):
+                if err is not None:
+                    failed.append(message)
+                    logger.error(f"Message delivery failed: {err}")
+                else:
+                    logger.info(
+                        f"Message delivered to {msg.topic()} [{msg.partition()}] at offset {msg.offset()}"
+                    )
+
+            try:
+                if auto_partition:
+                    producer.produce(
+                        topic=topic, key=key, value=value, on_delivery=on_delivery
+                    )
+                    producer.poll(1.0)
+                else:
+                    partition = self.__get_least_loaded_partition()
+                    producer.produce(
+                        topic=topic,
+                        key=key,
+                        value=value,
+                        partition=partition,
+                        on_delivery=on_delivery,
+                    )
+                    self.partition_loads[partition] += 1
+            except Exception as e:
+                failed.append(message)
+                logger.exception(f"Error while sending message to topic {topic}: {e}")
+
+        producer.flush()
+        return failed
 
     def publish_to_topic(
         self,
@@ -126,19 +150,21 @@ class MessageBrokerUtils:
         data: pd.DataFrame,
         column_key: Optional[str] = None,
         auto_partition: Optional[bool] = True,
+        group_by: Optional[str] = None,
     ):
         """
-        Publishes data to a Kafka topic. If a `column_key` is provided, each row's key will be
-        extracted from the specified column, otherwise data is split into chunks and sent without keys.
+        Publishes data to a Kafka topic. If a `column_key` is provided, each row is one message with the
+        value of that column as its key, otherwise the rows go out as lists of records without keys.
 
         Args:
             topic: The Kafka topic to publish data to.
             data: A Pandas DataFrame containing the data to be published.
-            column_key: Optional column name to be used as the message key. If None, data is chunked and sent without keys.
+            column_key: Optional column name to be used as the message key.
             auto_partition: If True, Kafka will automatically select the partition. If False, partitions are selected manually based on load.
+            group_by: Optional column name. The rows of one value of this column share a message, and a group above the size limit goes out as several messages.
 
         Raises:
-            Exception: If an error occurs while sending a message, the exception is logged.
+            RuntimeError: If a message stays undelivered after the publisher sent it again ``RESEND_ATTEMPTS`` times.
         """
         producer_config = self.config.copy()
         producer_config.update(
@@ -159,47 +185,31 @@ class MessageBrokerUtils:
         logger.info(f"Preparing to publish data to topic: {topic}")
         data.replace(np.nan, None, inplace=True)
         dataframe_list = data.to_dict("records")
-        message_counts = 0
         if column_key:
             logger.info(f"Using '{column_key}' as the key for messages")
-            for row in dataframe_list:
-                key = row.get(column_key, None)
-                if key is None:
-                    logger.warning(
-                        f"No key found for column '{column_key}' in row: {row}"
-                    )
-                    continue
-                message = json.dumps(row, allow_nan=True).encode("utf-8")
-
-                selected_partition = (
-                    None if auto_partition else self.__get_least_loaded_partition()
-                )
-                self._send_message(producer, topic, key, message, selected_partition)
-                if not auto_partition:
-                    self.partition_loads[selected_partition] += 1
-                message_counts += 1
-
+            messages = self._keyed_messages(dataframe_list, column_key)
         else:
-            logger.info("No key provided, splitting data into chunks and publishing")
-            for chunk_data in self._generate_chunks(dataframe_list):
-                message_counts += len(chunk_data)
-                message = json.dumps(
-                    {
-                        "schema_version": self.MESSAGE_SCHEMA_VERSION,
-                        "data": chunk_data,
-                    }
-                ).encode("utf-8")
+            logger.info("No key provided, publishing the rows as lists of records")
+            messages = self._grouped_messages(dataframe_list, group_by)
+        logger.info(f"{len(messages)} messages hold {len(dataframe_list)} rows.")
 
-                selected_partition = (
-                    None if auto_partition else self.__get_least_loaded_partition()
-                )
-                self._send_message(producer, topic, None, message, selected_partition)
+        # A resend carries only the undelivered messages, so a consumer receives each delivered message once.
+        undelivered = self._send_messages(producer, topic, messages, auto_partition)
+        for _ in range(self.RESEND_ATTEMPTS):
+            if not undelivered:
+                break
+            logger.warning(
+                f"Sending {len(undelivered)} undelivered messages to topic {topic} again."
+            )
+            undelivered = self._send_messages(
+                producer, topic, undelivered, auto_partition
+            )
 
-                if not auto_partition:
-                    self.partition_loads[selected_partition] += 1
-
-        logger.info(f"{message_counts} messages have been loaded.")
-        producer.flush()
+        # A consumer must receive every message of a publish, so a lost message fails the task of the caller.
+        if undelivered:
+            raise RuntimeError(
+                f"{len(undelivered)} messages were not delivered to topic {topic}."
+            )
 
     def consume_from_topic(
         self,
