@@ -1,13 +1,18 @@
 ## This module contains DAGS for prediction/inference jobs of AirQo.
-from airflow.decorators import dag, task
-from airflow.utils.trigger_rule import TriggerRule
+from airflow.sdk import TriggerRule, dag, task
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
 from airqo_etl_utils.bigquery_api import BigQueryApi
 from airqo_etl_utils.config import configuration as Config
-from airqo_etl_utils.ml_utils import BaseMlUtils, ForecastModelTrainer, ForecastUtils
+from airqo_etl_utils.destinations import BIGQUERY, send_to_destination
+from airqo_etl_utils.lazy_imports import LazyAttr
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
+
+# The machine learning module loads when a task runs, so that Airflow reads this file fast.
+BaseMlUtils = LazyAttr("airqo_etl_utils.ml_utils", "BaseMlUtils")
+ForecastModelTrainer = LazyAttr("airqo_etl_utils.ml_utils", "ForecastModelTrainer")
+ForecastUtils = LazyAttr("airqo_etl_utils.ml_utils", "ForecastUtils")
 
 from airqo_etl_utils.constants import Frequency
 from airqo_etl_utils.date import DateUtils
@@ -43,11 +48,10 @@ def make_forecasts():
     ### Hourly forecast tasks
     @task()
     def get_historical_data_for_hourly_forecasts():
-        start_date = datetime.now(timezone.utc) - timedelta(
-            hours=int(Config.HOURLY_FORECAST_PREDICTION_JOB_SCOPE)
+        start_date = DateUtils.date_before(
+            datetime.now(timezone.utc),
+            hours=Config.HOURLY_FORECAST_PREDICTION_JOB_SCOPE,
         )
-
-        start_date = DateUtils.date_to_str(start_date, str_format="%Y-%m-%d")
         return BigQueryApi().fetch_device_data_for_forecast_job(start_date, "predict")
 
     @task()
@@ -81,8 +85,9 @@ def make_forecasts():
 
     @task()
     def save_hourly_forecasts_to_bigquery(data):
-        bigquery_api = BigQueryApi()
-        bigquery_api.load_data(data, Config.BIGQUERY_HOURLY_FORECAST_EVENTS_TABLE)
+        send_to_destination(
+            BIGQUERY, data, target=Config.BIGQUERY_HOURLY_FORECAST_EVENTS_TABLE
+        )
 
     @task()
     def save_hourly_forecasts_to_mongo(data):
@@ -91,13 +96,10 @@ def make_forecasts():
     # Daily forecast tasks
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def get_historical_data_for_daily_forecasts(**kwargs):
-
-        logical_date = DateUtils.get_dag_run_time(**kwargs)
-        start_date = logical_date - timedelta(
-            days=int(Config.DAILY_FORECAST_PREDICTION_JOB_SCOPE)
+        start_date = DateUtils.date_before(
+            DateUtils.get_dag_run_time(**kwargs),
+            days=Config.DAILY_FORECAST_PREDICTION_JOB_SCOPE,
         )
-
-        start_date = DateUtils.date_to_str(start_date, str_format="%Y-%m-%d")
         return BigQueryApi().fetch_device_data_for_forecast_job(start_date, "predict")
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
@@ -131,8 +133,9 @@ def make_forecasts():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def save_daily_forecasts_to_bigquery(data):
-        bigquery_api = BigQueryApi()
-        bigquery_api.load_data(data, Config.BIGQUERY_DAILY_FORECAST_EVENTS_TABLE)
+        send_to_destination(
+            BIGQUERY, data, target=Config.BIGQUERY_DAILY_FORECAST_EVENTS_TABLE
+        )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def save_daily_forecasts_to_mongo(data):
@@ -203,25 +206,15 @@ def make_site_daily_forecasts():
     @task()
     def fetch_site_prediction_data(**kwargs):
         """Fetch site-level prediction history for the configured lookback window."""
-        logical_date = DateUtils.get_dag_run_time(**kwargs)
-        lookback_days = int(Config.DAILY_FORECAST_PREDICTION_JOB_SCOPE or 30)
-        return ForecastModelTrainer.fetch_site_prediction_data(
-            execution_date=logical_date,
-            lookback_days=lookback_days,
+        return ForecastModelTrainer.fetch_site_daily_prediction_data_for_run(
+            DateUtils.get_dag_run_time(**kwargs)
         )
 
     @task()
     def generate_site_forecasts(data):
         """Generate forward site-level daily forecasts without MET enrichment."""
-        horizon = int(Config.DAILY_FORECAST_HORIZON or 7)
-        forecast_start_date = DateUtils.date_to_str(
-            datetime.now(timezone.utc), str_format="%Y-%m-%d"
-        )
-        return ForecastModelTrainer.generate_site_daily_forecasts(
-            data,
-            horizon=horizon,
-            forecast_start_date=forecast_start_date,
-            include_met_no_weather=False,
+        return ForecastModelTrainer.generate_site_daily_forecasts_from(
+            data, datetime.now(timezone.utc)
         )
 
     @task()
@@ -251,11 +244,7 @@ def make_site_daily_forecasts():
     @task()
     def update_site_forecasts_met_in_mongodb(data):
         """Update site-level daily forecasts in MongoDB with MET.no weather data."""
-        if data is None:
-            return {"updated": False, "reason": "met_unavailable"}
-
-        details = ForecastModelTrainer.save_site_daily_forecasts_to_mongo(data)
-        return {"updated": True, "details": details}
+        return ForecastModelTrainer.update_site_daily_forecasts_with_met(data)
 
     site_data = fetch_site_prediction_data()
     site_forecasts = generate_site_forecasts(site_data)
@@ -289,23 +278,14 @@ def make_site_hourly_forecasts():
     @task(doc_md=fetch_site_hourly_prediction_data_doc)
     def fetch_site_prediction_data(**kwargs: Any) -> Any:
         """Fetch site-level hourly PM2.5 history from BigQuery."""
-        logical_date = DateUtils.get_dag_run_time(**kwargs)
-        lookback_days = int(Config.SITE_HOURLY_FORECAST_LOOKBACK_DAYS or 14)
-        return ForecastModelTrainer.fetch_site_hourly_prediction_data(
-            execution_date=logical_date,
-            lookback_days=lookback_days,
-            min_hours=2,
+        return ForecastModelTrainer.fetch_site_hourly_prediction_data_for_run(
+            DateUtils.get_dag_run_time(**kwargs)
         )
 
     @task(doc_md=generate_site_hourly_forecasts_doc)
     def generate_site_forecasts(data: Any) -> Any:
         """Generate recursive hourly PM2.5 forecasts without MET enrichment."""
-        horizon_hours = int(Config.SITE_HOURLY_FORECAST_HORIZON_HOURS or 240)
-        return ForecastModelTrainer.generate_site_hourly_forecasts(
-            data,
-            horizon_hours=horizon_hours,
-            include_met_no_weather=False,
-        )
+        return ForecastModelTrainer.generate_site_hourly_forecasts_for_horizon(data)
 
     @task(doc_md=save_site_hourly_forecasts_to_mongodb_doc)
     def save_site_forecasts_to_mongodb(data: Any) -> Dict[str, Any]:
@@ -341,11 +321,7 @@ def make_site_hourly_forecasts():
     @task(doc_md=update_site_hourly_forecasts_met_in_mongodb_doc)
     def update_site_forecasts_met_in_mongodb(data: Optional[Any]) -> Dict[str, Any]:
         """Replace stored forecasts with MET-enriched rows; no-op when data is None."""
-        if data is None:
-            return {"updated": False, "reason": "met_unavailable"}
-
-        details = ForecastModelTrainer.save_site_hourly_forecasts_to_mongo(data)
-        return {"updated": True, "details": details}
+        return ForecastModelTrainer.update_site_hourly_forecasts_with_met(data)
 
     site_data = fetch_site_prediction_data()
     site_forecasts = generate_site_forecasts(site_data)

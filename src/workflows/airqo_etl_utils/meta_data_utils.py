@@ -8,6 +8,7 @@ from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from .data_api import DataApi
+from .sources.airqo_metadata_adapter import fetch_registry_metadata
 from .date import DateUtils
 from .bigquery_api import BigQueryApi
 from .datautils import DataUtils
@@ -16,6 +17,7 @@ from .airqo_data_drift_compute import AirQoDataDriftCompute
 from .weather_data_utils import WeatherDataUtils
 from .constants import MetaDataType, DataType, DeviceCategory, Frequency, DeviceNetwork
 from .config import configuration as Config
+from .storage import FileStorage, GCSFileStorage
 
 import logging
 
@@ -210,14 +212,29 @@ class MetaDataUtils:
         return computed_data
 
     @staticmethod
+    def store_in_temp_storage(data: pd.DataFrame, destination_file: str) -> None:
+        """Upload ``data`` as one CSV file to the temporary storage bucket. An empty table ends the function before the upload."""
+        storage: FileStorage = GCSFileStorage()
+        if not data.empty and storage is not None:
+            storage.upload_dataframe(
+                Config.AIRFLOW_XCOM_BUCKET,
+                data,
+                destination_file=destination_file,
+                format="csv",
+            )
+
+    @staticmethod
     def update_computed_data_table(data: pd.DataFrame) -> None:
         """
         Updates the computed data table in BigQuery to mark records as having their auto baseline computed.
+        A table of data without rows ends the function before the update.
         Args:
             data (pd.DataFrame): DataFrame containing the records to be updated.
         Returns:
             None
         """
+        if data.empty:
+            return
         data = data[["reference_data_id"]]
         data.rename(columns={"reference_data_id": "run_id"}, inplace=True)
         data = data.to_dict(orient="list")
@@ -382,8 +399,7 @@ class MetaDataUtils:
         network: Optional[DeviceNetwork] = None,
     ) -> pd.DataFrame:
         # Airclouds are deprecated.
-        data_api = DataApi()
-        airqlouds = data_api.get_airqlouds(network=network)
+        airqlouds = fetch_registry_metadata(MetaDataType.AIRQLOUDS, network)
         airqlouds = [
             {**airqloud, **{"sites": ",".join(map(str, airqloud.get("sites", [""])))}}
             for airqloud in airqlouds
@@ -405,8 +421,7 @@ class MetaDataUtils:
         Returns:
             pd.DataFrame: A DataFrame containing the grid data, with site lists represented as comma-separated strings.
         """
-        data_api = DataApi()
-        grids = data_api.get_grids(network=network)
+        grids = fetch_registry_metadata(MetaDataType.GRIDS, network)
         grids = [
             {**grid, **{"sites": ",".join(map(str, grid.get("sites", [""])))}}
             for grid in grids
@@ -429,8 +444,7 @@ class MetaDataUtils:
         Returns:
             pd.DataFrame: A DataFrame containing the cohort data, with device lists represented as comma-separated strings.
         """
-        data_api = DataApi()
-        cohorts = data_api.get_cohorts(network=network)
+        cohorts = fetch_registry_metadata(MetaDataType.COHORTS, network)
         cohorts = [
             {**cohort, **{"devices": ",".join(map(str, cohort.get("devices", [""])))}}
             for cohort in cohorts
@@ -635,7 +649,7 @@ class MetaDataUtils:
             None
         """
         data_api = DataApi()
-        airqlouds = data_api.get_airqlouds(network=network)
+        airqlouds = fetch_registry_metadata(MetaDataType.AIRQLOUDS, network)
         for airqloud in airqlouds:
             data_api.refresh_airqloud(airqloud_id=airqloud.get("id"))
 
@@ -654,7 +668,7 @@ class MetaDataUtils:
             None
         """
         data_api = DataApi()
-        grids = data_api.get_grids(network=network)
+        grids = fetch_registry_metadata(MetaDataType.GRIDS, network)
         for grid in grids:
             data_api.refresh_grid(grid_id=grid.get("id"))
 

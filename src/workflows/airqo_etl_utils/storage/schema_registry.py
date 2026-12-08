@@ -6,29 +6,10 @@ from typing import List, Optional, Set, Tuple
 
 from airqo_etl_utils.config import configuration
 from airqo_etl_utils.constants import ColumnDataType
-from airqo_etl_utils.utils import Utils
+from airqo_etl_utils.schemas.tables import ALL_TABLE_MODELS
 from airqo_etl_utils.cache import TTLCache
 
 logger = logging.getLogger("airflow.task")
-
-# The set of schema files merged when table="all", matching BigQueryApi.get_columns()
-_ALL_SCHEMA_FILES = [
-    "measurements",
-    "raw_measurements",
-    "weather_data",
-    "latest_measurements",
-    "data_warehouse",
-    "sites",
-    "sensor_positions",
-    "devices",
-    "mobile_measurements",
-    "airqo_mobile_measurements",
-    "bam_measurements",
-    "bam_raw_measurements",
-    "daily_24_hourly_forecasts",
-    "device_computed_metadata",
-    "measurements_baseline",
-]
 
 _schema_cache: Optional[TTLCache] = None
 _schema_cache_lock = threading.Lock()
@@ -58,23 +39,9 @@ def _get_schema_cache() -> TTLCache:
 
 
 def load_schema_for_table(table: str) -> List[dict]:
-    """Load and return the raw BigQuery schema field list for a given table.
+    """Return the BigQuery column definitions of a table from its table model, and of the tables in ``ALL_TABLE_MODELS`` for the table name ``"all"``.
 
-    Reads JSON schema files from the ``schema/`` directory via
-    ``Utils.load_schema``. For the ``"all"`` pseudo-table, all known schema
-    files are loaded and merged. Results are held in the module-level
-    TTLCache so that repeated calls within the same Airflow task incur only a
-    single round of disk I/O.
-
-    Args:
-        table: A BigQuery table identifier exactly as it appears in
-            ``configuration.SCHEMA_FILE_MAPPING``, or the special string
-            ``"all"`` to merge every known schema file.
-
-    Returns:
-        A list of BigQuery schema field dicts, each containing at minimum
-        ``"name"``, ``"type"``, and ``"mode"`` keys. Returns an empty list
-        when the table has no schema mapping or a schema file cannot be read.
+    A table without a table model in ``configuration.TABLE_MODELS`` gives an empty list.
     """
     cache_key = f"schema:{table}"
     cached = _get_schema_cache().get(cache_key)
@@ -82,22 +49,16 @@ def load_schema_for_table(table: str) -> List[dict]:
         return cached
 
     if table == "all":
-        schema: List[dict] = []
-        for file_stem in _ALL_SCHEMA_FILES:
-            try:
-                schema.extend(Utils.load_schema(file_name=f"{file_stem}.json"))
-            except Exception as e:
-                logger.warning(f"Failed to load schema file {file_stem}.json: {e}")
+        table_models = ALL_TABLE_MODELS
     else:
-        schema_file = configuration.SCHEMA_FILE_MAPPING.get(table)
-        if schema_file is None:
-            logger.warning(f"No schema file mapped for table '{table}'")
+        table_model = configuration.TABLE_MODELS.get(table)
+        if table_model is None:
+            logger.warning(f"No table model mapped for table '{table}'")
             return []
-        try:
-            schema = Utils.load_schema(file_name=schema_file)
-        except Exception as e:
-            logger.warning(f"Failed to load schema file {schema_file}: {e}")
-            return []
+        table_models = [table_model]
+    schema: List[dict] = [
+        column for model in table_models for column in model.columns()
+    ]
 
     _get_schema_cache().set(cache_key, schema)
     return schema
@@ -177,13 +138,12 @@ def get_columns_by_type(
 def validate_dataframe(table: str, df) -> Tuple[bool, List[str]]:
     """Validate that ``df`` contains all columns required by ``table``'s schema.
 
-    Uses the full JSON schema (loaded via :func:`load_schema_for_table`) to
-    determine the required column set rather than a simplified in-memory
-    mapping, providing accurate validation against the actual BigQuery schema.
+    Uses the columns of the table model (loaded via :func:`load_schema_for_table`)
+    to determine the required column set.
 
     Args:
         table: BigQuery table identifier as it appears in
-            ``configuration.SCHEMA_FILE_MAPPING``.
+            ``configuration.TABLE_MODELS``.
         df: pandas ``DataFrame`` to validate.
 
     Returns:

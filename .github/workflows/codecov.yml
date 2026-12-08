@@ -103,11 +103,43 @@ jobs:
       REDIS_SERVER: ${{ secrets.REDIS_SERVER }}
       REDIS_PORT: ${{ secrets.REDIS_PORT }}
 
-  # setup for workflows and predict microservices
+  # A failed workflows test fails this job, which runs the tests inside the workflows image.
+  workflows-tests:
+    runs-on: ubuntu-latest
+    name: Tests for workflows
+    steps:
+      - uses: actions/checkout@v3
+
+      # The job runs when a workflows file or this file changed, and in every case when the base commit is unknown.
+      - name: Check for changes in workflows
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] \
+            || ! git fetch --no-tags --depth=1 origin "$BASE_SHA" 2>/dev/null; then
+            echo "Base commit unavailable; running workflows tests."
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --no-renames --name-only "$BASE_SHA" HEAD \
+            | grep -E "^(src/workflows/|\.github/workflows/codecov\.yml$)"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No workflows changes; skipping its tests."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the image and run the tests
+        if: steps.changes.outputs.run == 'true'
+        working-directory: src/workflows
+        run: ./run-tests.sh airqo_etl_utils/tests -q
+
+  # setup for the predict microservice
   workflows-predict:
     strategy:
       matrix:
-        microservice: [workflows, predict]
+        microservice: [predict]
     runs-on: ubuntu-latest
     continue-on-error: true
     name: Code coverage for ${{ matrix.microservice }}
@@ -123,11 +155,7 @@ jobs:
         run: |
           cd src/${{ matrix.microservice }}
           pip install -r requirements.txt
-          if [ "${{ matrix.microservice }}" == "workflows" ]; then
-            pytest --cov airqo_etl_utils/tests/ --cov-report=xml
-          else
-            pytest --cov api/tests/ --cov-report=xml
-          fi
+          pytest --cov api/tests/ --cov-report=xml
 
       - name: Upload coverage reports to Codecov
         uses: codecov/codecov-action@v3

@@ -17,7 +17,7 @@ from .constants import (
     Frequency,
 )
 from .date import DateUtils
-from airqo_etl_utils.utils import Utils
+from .schemas.tables import ALL_TABLE_MODELS
 import logging
 
 logger = logging.getLogger("airflow.task")
@@ -26,7 +26,7 @@ logger = logging.getLogger("airflow.task")
 class BigQueryApi:
     def __init__(self):
         self.client = bigquery.Client()
-        self.schema_mapping = configuration.SCHEMA_FILE_MAPPING
+        self.schema_mapping = configuration.TABLE_MODELS
         self.hourly_measurements_table = configuration.BIGQUERY_HOURLY_EVENTS_TABLE
         self.hourly_uncalibrated_measurements_table = (
             configuration.BIGQUERY_HOURLY_UNCALIBRATED_EVENTS_TABLE
@@ -37,10 +37,6 @@ class BigQueryApi:
         )
         self.raw_measurements_table = configuration.BIGQUERY_RAW_EVENTS_TABLE
         self.latest_measurements_table = configuration.BIGQUERY_LATEST_EVENTS_TABLE
-        self.bam_hourly_measurements_table = (
-            configuration.BIGQUERY_HOURLY_BAM_EVENTS_TABLE
-        )
-        self.raw_bam_measurements_table = configuration.BIGQUERY_RAW_BAM_DATA_TABLE
         self.sensor_positions_table = configuration.SENSOR_POSITIONS_TABLE
         self.unclean_mobile_raw_measurements_table = (
             configuration.BIGQUERY_UNCLEAN_RAW_MOBILE_EVENTS_TABLE
@@ -55,19 +51,13 @@ class BigQueryApi:
             configuration.BIGQUERY_AIRQO_MOBILE_EVENTS_AVERAGED_TABLE
         )
         self.hourly_weather_table = configuration.BIGQUERY_HOURLY_WEATHER_TABLE
-        self.raw_weather_table = configuration.BIGQUERY_RAW_WEATHER_TABLE
         self.consolidated_data_table = configuration.BIGQUERY_ANALYTICS_TABLE
         self.sites_table = configuration.BIGQUERY_SITES_SITES_TABLE
-        self.airqlouds_table = configuration.BIGQUERY_AIRQLOUDS_TABLE
         self.airqlouds_sites_table = configuration.BIGQUERY_AIRQLOUDS_SITES_TABLE
-        self.grids_table = configuration.BIGQUERY_GRIDS_TABLE
-        self.cohorts_table = configuration.BIGQUERY_COHORTS_TABLE
         self.grids_sites_table = configuration.BIGQUERY_GRIDS_SITES_TABLE
         self.cohorts_devices_table = configuration.BIGQUERY_COHORTS_DEVICES_TABLE
         self.sites_meta_data_table = configuration.BIGQUERY_SITES_META_DATA_TABLE
-        self.devices_table = configuration.BIGQUERY_DEVICES_DEVICES_TABLE
         self.devices_summary_table = configuration.BIGQUERY_DEVICES_SUMMARY_TABLE
-        self.openweathermap_table = configuration.BIGQUERY_OPENWEATHERMAP_TABLE
         self.satellite_data_table = configuration.BIGQUERY_SATELLITE_DATA_TABLE
         self.package_directory, _ = os.path.split(__file__)
 
@@ -220,41 +210,20 @@ class BigQueryApi:
         Retrieves a list of columns that match a schema of a given table and or match data type as well. The schemas should match the tables in bigquery.
 
         Args:
-            table (str): The data asset name as it appears in BigQuery, in the format 'project.dataset.table'.
+            table (str): The data asset name as it appears in BigQuery, in the format 'project.dataset.table'. The name "all" gives the columns of the table models in ``ALL_TABLE_MODELS``, which is a part of the registered tables.
             column_type (List[ColumnDataType]): A list of predetermined ColumnDataType Enums to filter by. Defaults to [ColumnDataType.NONE].
 
         Returns:
             List[str]: A list of column names that match the passed specifications.
         """
-        schema_file = self.schema_mapping.get(table, None)
+        table_model = self.schema_mapping.get(table, None)
         columns: List[str] = []
 
-        if schema_file is None and table != "all":
+        if table_model is None and table != "all":
             raise Exception("Invalid table")
 
-        if schema_file:
-            schema = Utils.load_schema(file_name=schema_file)
-        else:
-            schema = []
-            for file in [
-                "measurements",
-                "raw_measurements",
-                "weather_data",
-                "latest_measurements",
-                "data_warehouse",
-                "sites",
-                "sensor_positions",
-                "devices",
-                "mobile_measurements",
-                "airqo_mobile_measurements",
-                "bam_measurements",
-                "bam_raw_measurements",
-                "daily_24_hourly_forecasts",
-                "device_computed_metadata",
-                "measurements_baseline",
-            ]:
-                file_schema = Utils.load_schema(file_name=f"{file}.json")
-                schema.extend(file_schema)
+        table_models = [table_model] if table_model else ALL_TABLE_MODELS
+        schema = [column for model in table_models for column in model.columns()]
 
         # Convert column_type list to strings for comparison
         column_type_strings = [ct.str.upper() for ct in column_type]
@@ -302,7 +271,17 @@ class BigQueryApi:
 
         Raises:
             google.cloud.exceptions.GoogleCloudError: If the job fails.
+            ValueError: If ``dataframe`` has no rows and ``job_action`` is ``JobAction.OVERWRITE``.
         """
+        # An overwrite promises that the table holds the new rows, so an overwrite without rows fails the caller.
+        if dataframe.empty and job_action == JobAction.OVERWRITE:
+            raise ValueError(f"The overwrite of {table} received no rows.")
+
+        # A run without data is a success, and an empty table leaves the existing data in place.
+        if dataframe.empty:
+            logger.info(f"No data to load into {table}.")
+            return
+
         # Delegate to the configured storage adapter
         dataframe.reset_index(drop=True, inplace=True)
         dataframe = self.validate_data(dataframe=dataframe, table=table)
@@ -552,22 +531,28 @@ class BigQueryApi:
         existing_data.reset_index(inplace=True)
         new_data.reset_index(inplace=True)
 
-    def update_sites_meta_data(self, dataframe: pd.DataFrame) -> None:
+    def update_sites_meta_data(self, dataframe: pd.DataFrame, table=None) -> None:
         """
         Updates the site metadata by validating, deduplicating, and merging it with existing records.
 
         Args:
             dataframe (pd.DataFrame): The input data containing site metadata.
+            table (Optional[str]): Fully qualified BigQuery table name, which ``configuration.TABLE_MODELS`` must map to the site metadata table model. If None, uses the default self.sites_meta_data_table. Defaults to None.
 
         Returns:
             None
+
+        Raises:
+            Exception: If ``configuration.TABLE_MODELS`` holds no entry for ``table``.
 
         This function ensures that the provided dataframe is validated, removes duplicates based on 'site_id',
         and merges it with existing site metadata in the database. The updated data is then loaded back
         into the database with an overwrite operation.
         """
+        if table is None:
+            table = self.sites_meta_data_table
+
         dataframe.reset_index(drop=True, inplace=True)
-        table = self.sites_meta_data_table
         dataframe = self.validate_data(dataframe=dataframe, table=table)
 
         unique_id = "site_id"
@@ -709,6 +694,10 @@ class BigQueryApi:
             This approach to reloading data depends on the presence of a datetime column to define the scope of data to be deleted.
             Ensure that the DataFrame contains valid datetime values in the specified column.
         """
+        # A run without rows has nothing to put back, so the rows of the table stay.
+        if dataframe.empty:
+            logger.info(f"No data to reload into {table}.")
+            return
 
         if start_date_time is None or end_date_time is None:
             if primary_datetime_column not in dataframe.columns:

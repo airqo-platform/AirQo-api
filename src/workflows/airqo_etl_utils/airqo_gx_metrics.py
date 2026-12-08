@@ -1,8 +1,3 @@
-from great_expectations.expectations.expectation_configuration import (
-    ExpectationConfiguration,
-)
-
-
 class AirQoGxExpectations:
     def __init__(self, expectation_suite_name):
         """
@@ -25,6 +20,11 @@ class AirQoGxExpectations:
         Returns:
             ExpectationConfiguration: The configuration of the added expectation.
         """
+        # Great Expectations loads when a check runs, so that Airflow reads the workflow files faster.
+        from great_expectations.expectations.expectation_configuration import (
+            ExpectationConfiguration,
+        )
+
         expectation_config = ExpectationConfiguration(
             type=expectation_type, kwargs=kwargs
         )

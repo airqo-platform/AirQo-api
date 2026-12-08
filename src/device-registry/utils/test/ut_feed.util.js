@@ -172,3 +172,88 @@ describe("feed.util extractFeedOperator", () => {
     expect(extractFeedOperator("text", adapter)).to.be.null;
   });
 });
+
+describe("feed.util isPublicFeed", () => {
+  const { isPublicFeed } = require("@utils/feed.util");
+  const { NETWORK_ADAPTERS } = require("@config/definitions/networks");
+  const ag = NETWORK_ADAPTERS.airgradient;
+
+  it("is true for an AirGradient world-path device", () => {
+    const device = {
+      api_code:
+        "https://api.airgradient.com/public/api/v1/world/locations/168386/measures/current",
+    };
+    expect(isPublicFeed(device, ag)).to.equal(true);
+  });
+
+  it("is false for an AirGradient private-share device", () => {
+    const device = {
+      api_code:
+        "https://api.airgradient.com/public/api/v1/locations/168386/measures/current",
+    };
+    expect(isPublicFeed(device, ag)).to.equal(false);
+  });
+
+  it("is false when the device has no api_code", () => {
+    expect(isPublicFeed({}, ag)).to.equal(false);
+  });
+
+  it("is null for networks without a public feed path", () => {
+    expect(isPublicFeed({ api_code: "x/world/locations/1" }, {})).to.be.null;
+    expect(isPublicFeed({ api_code: "x" }, null)).to.be.null;
+  });
+});
+
+describe("feed.util extractFeedPollutants", () => {
+  const { extractFeedPollutants } = require("@utils/feed.util");
+  const { NETWORK_ADAPTERS } = require("@config/definitions/networks");
+  const ag = NETWORK_ADAPTERS.airgradient;
+
+  it("lists the pollutants in AirGradient's sample response", () => {
+    const response = {
+      pm01: 11.7,
+      pm02: 25.7,
+      pm10: 27.3,
+      pm003Count: 828,
+      rco2: 426,
+      tvoc: 120.6,
+      noxIndex: 1,
+      publicContributorName: "kaikai.dev",
+    };
+    expect(extractFeedPollutants(response, ag)).to.deep.equal([
+      "PM1",
+      "PM2.5",
+      "PM10",
+      "CO2",
+      "TVOC",
+    ]);
+  });
+
+  it("skips fields that are missing, null, blank or not numeric", () => {
+    const response = { pm02: 7, pm10: null, rco2: "", tvoc: "n/a", pm01: true };
+    expect(extractFeedPollutants(response, ag)).to.deep.equal(["PM2.5"]);
+  });
+
+  it("skips whitespace-only strings and non-scalar values", () => {
+    const response = { pm01: "   ", pm02: [5], pm10: [], rco2: { v: 1 }, tvoc: NaN };
+    expect(extractFeedPollutants(response, ag)).to.deep.equal([]);
+  });
+
+  it("keeps a zero reading", () => {
+    expect(extractFeedPollutants({ pm02: 0, pm10: "0" }, ag)).to.deep.equal([
+      "PM2.5",
+      "PM10",
+    ]);
+  });
+
+  it("accepts numeric strings and array responses", () => {
+    expect(extractFeedPollutants([{ pm02: "7.0" }], ag)).to.deep.equal([
+      "PM2.5",
+    ]);
+  });
+
+  it("returns an empty list without pollutant_fields or data", () => {
+    expect(extractFeedPollutants({ pm02: 7 }, {})).to.deep.equal([]);
+    expect(extractFeedPollutants(null, ag)).to.deep.equal([]);
+  });
+});

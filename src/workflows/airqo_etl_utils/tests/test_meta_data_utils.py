@@ -1,7 +1,8 @@
 import pytest
 import pandas as pd
 import json
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch, MagicMock, call
+from airqo_etl_utils.data_api import DataApi
 from airqo_etl_utils.meta_data_utils import MetaDataUtils
 from airqo_etl_utils.constants import (
     MetaDataType,
@@ -427,3 +428,153 @@ class TestMetaDataUtils:
 
         assert isinstance(result, pd.DataFrame)
         assert result.empty
+
+    def test_extract_grids_from_api(self):
+        """Fails when the grids table changes, or when the registry request names a network."""
+        grids = [
+            {
+                "id": "grid1",
+                "name": "kampala",
+                "network": "airqo",
+                "sites": ["site1", "site2"],
+            },
+            {"id": "grid2", "name": "jinja", "network": "airqo", "sites": []},
+        ]
+        with patch.object(DataApi, "get_grids", return_value=grids) as mock_get_grids:
+            result = MetaDataUtils.extract_grids_from_api()
+
+        mock_get_grids.assert_called_once_with(network=None)
+        expected = pd.DataFrame(
+            [
+                {
+                    "id": "grid1",
+                    "name": "kampala",
+                    "network": "airqo",
+                    "sites": "site1,site2",
+                },
+                {"id": "grid2", "name": "jinja", "network": "airqo", "sites": ""},
+            ]
+        )
+        pd.testing.assert_frame_equal(result, expected)
+
+    def test_extract_cohorts_from_api(self):
+        """Fails when the cohorts table changes, or when the registry request names a network."""
+        cohorts = [
+            {
+                "id": "cohort1",
+                "name": "kampala",
+                "network": "airqo",
+                "devices": ["device1", "device2"],
+            }
+        ]
+        with patch.object(
+            DataApi, "get_cohorts", return_value=cohorts
+        ) as mock_get_cohorts:
+            result = MetaDataUtils.extract_cohorts_from_api()
+
+        mock_get_cohorts.assert_called_once_with(network=None)
+        assert list(result.columns) == [
+            "id",
+            "name",
+            "network",
+            "devices",
+            "last_updated",
+        ]
+        expected = pd.DataFrame(
+            [
+                {
+                    "id": "cohort1",
+                    "name": "kampala",
+                    "network": "airqo",
+                    "devices": "device1,device2",
+                }
+            ]
+        )
+        pd.testing.assert_frame_equal(result.drop(columns=["last_updated"]), expected)
+
+    def test_extract_airqlouds_from_api(self):
+        """Fails when the AirQlouds table changes, or when the registry request names a network."""
+        airqlouds = [
+            {
+                "id": "airqloud1",
+                "name": "kampala",
+                "network": "airqo",
+                "sites": ["site1", "site2"],
+            }
+        ]
+        with patch.object(
+            DataApi, "get_airqlouds", return_value=airqlouds
+        ) as mock_get_airqlouds:
+            result = MetaDataUtils.extract_airqlouds_from_api()
+
+        mock_get_airqlouds.assert_called_once_with(network=None)
+        assert list(result.columns) == [
+            "id",
+            "name",
+            "network",
+            "sites",
+            "last_updated",
+        ]
+        expected = pd.DataFrame(
+            [
+                {
+                    "id": "airqloud1",
+                    "name": "kampala",
+                    "network": "airqo",
+                    "sites": "site1,site2",
+                }
+            ]
+        )
+        pd.testing.assert_frame_equal(result.drop(columns=["last_updated"]), expected)
+
+    @pytest.mark.parametrize(
+        "extract, registry_method",
+        [
+            (MetaDataUtils.extract_grids_from_api, "get_grids"),
+            (MetaDataUtils.extract_cohorts_from_api, "get_cohorts"),
+            (MetaDataUtils.extract_airqlouds_from_api, "get_airqlouds"),
+        ],
+    )
+    def test_extract_from_api_fails_when_the_registry_call_fails(
+        self, extract, registry_method
+    ):
+        """Fails when a failed registry call gives a table and lets the refresh task succeed."""
+        with patch.object(DataApi, registry_method, side_effect=AttributeError()):
+            with pytest.raises(RuntimeError):
+                extract()
+
+    def test_refresh_grids(self):
+        """Fails when the refresh leaves out a grid of the network, or reads the grids of another network."""
+        grids = [
+            {"id": "grid1", "name": "kampala", "network": "airqo", "sites": []},
+            {"id": "grid2", "name": "jinja", "network": "airqo", "sites": []},
+        ]
+        with patch.object(
+            DataApi, "get_grids", return_value=grids
+        ) as mock_get_grids, patch.object(DataApi, "refresh_grid") as mock_refresh:
+            MetaDataUtils.refresh_grids(DeviceNetwork.AIRQO)
+
+        mock_get_grids.assert_called_once_with(network=DeviceNetwork.AIRQO)
+        assert mock_refresh.call_args_list == [
+            call(grid_id="grid1"),
+            call(grid_id="grid2"),
+        ]
+
+    def test_refresh_airqlouds(self):
+        """Fails when the refresh leaves out an AirQloud of the network, or reads the AirQlouds of another network."""
+        airqlouds = [
+            {"id": "airqloud1", "name": "kampala", "network": "airqo", "sites": []},
+            {"id": "airqloud2", "name": "jinja", "network": "airqo", "sites": []},
+        ]
+        with patch.object(
+            DataApi, "get_airqlouds", return_value=airqlouds
+        ) as mock_get_airqlouds, patch.object(
+            DataApi, "refresh_airqloud"
+        ) as mock_refresh:
+            MetaDataUtils.refresh_airqlouds(DeviceNetwork.AIRQO)
+
+        mock_get_airqlouds.assert_called_once_with(network=DeviceNetwork.AIRQO)
+        assert mock_refresh.call_args_list == [
+            call(airqloud_id="airqloud1"),
+            call(airqloud_id="airqloud2"),
+        ]

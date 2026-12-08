@@ -8,6 +8,11 @@ from .date import DateUtils
 
 
 class AirflowUtils:
+    # The training worker serves this queue, so that a model training run leaves the workers of the data pipelines free.
+    ML_TRAINING_QUEUE = "ml_training"
+    # The pool has as many slots as the training worker runs tasks, so a training task waits in Airflow and not in the queue.
+    ML_TRAINING_POOL = "ml_training"
+
     @staticmethod
     def dag_default_configs() -> dict:
         return {

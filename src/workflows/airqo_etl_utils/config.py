@@ -11,6 +11,7 @@ from .constants import (
     QualityCategorization,
     Pollutant,
 )
+from .schemas import tables
 import pymongo as pm
 import tweepy
 import urllib3
@@ -150,6 +151,10 @@ class Config:
     OPENWEATHER_DATA_BATCH_SIZE = os.getenv("OPENWEATHER_DATA_BATCH_SIZE")
     # MET Weather API
     MET_NO_BASE_URL = os.getenv("MET_NO_BASE_URL")
+    # NOMADS
+    NOMADS_BASE_URL = os.getenv(
+        "NOMADS_BASE_URL", "https://nomads.ncep.noaa.gov/cgi-bin/filter_gdas_0p25.pl"
+    )
     # Kafka
     BOOTSTRAP_SERVERS = os.getenv("BOOTSTRAP_SERVERS", "localhost:9092")
     TOPIC_PARTITIONS = os.getenv("TOPIC_PARTITIONS", "0,1,2").split(",")
@@ -159,6 +164,7 @@ class Config:
     WEATHER_MEASUREMENTS_TOPIC = os.getenv("WEATHER_MEASUREMENTS_TOPIC")
     INSIGHTS_MEASUREMENTS_TOPIC = os.getenv("INSIGHTS_MEASUREMENTS_TOPIC")
     HOURLY_MEASUREMENTS_TOPIC = os.getenv("HOURLY_MEASUREMENTS_TOPIC")
+    RAW_MEASUREMENTS_TOPIC = os.getenv("RAW_MEASUREMENTS_TOPIC")
     BAM_MEASUREMENTS_TOPIC = os.getenv("BAM_MEASUREMENTS_TOPIC")
     DEVICES_TOPIC = os.getenv("DEVICES_TOPIC")
     CALIBRATED_HOURLY_MEASUREMENTS_TOPIC = os.getenv(
@@ -228,6 +234,7 @@ class Config:
         },
         "plumelabs": {
             "url": PLUME_LABS_BASE_URL,
+            "extras": {"organisations_credentials": PLUME_LABS_ORGANISATIONS_CRED},
         },
         "airbeam": {
             "url": AIR_BEAM_BASE_URL,
@@ -252,6 +259,11 @@ class Config:
         "met_no": {
             "url": MET_NO_BASE_URL,
             "endpoints": {},
+        },
+        "purpleair": {
+            "url": PURPLE_AIR_BASE_URL,
+            "auth": {"X-API-Key": PURPLE_AIR_API_KEY},
+            "endpoints": {"sensor_history": "sensors/{sensor}/history"},
         },
         "airgradient": {
             "url": AIR_GRADIENT_BASE_URL,
@@ -430,7 +442,12 @@ class Config:
     AIRBEAM_BAM_FIELD_MAPPING = {"pm2.5": "pm2_5", "pm10": "pm10", "no2": "no2"}
 
     DATA_RESOLUTION_MAPPING = {
-        "iqair": {"hourly": "instant", "raw": "instant", "current": "current"}
+        "iqair": {
+            "hourly": "hourly",
+            "raw": "instant",
+            "raw_low_cost": "instant",
+            "current": "current",
+        }
     }
 
     AIRQO_DATA_COLUMN_NAME_MAPPING = {
@@ -479,7 +496,7 @@ class Config:
         "pressure": (30, 110),
         "tvoc": (0, 10),
         "co2": (400, 3000),
-        "hcho": (0, float("inf")),
+        "hcho": (0, 1500),
         "intaketemperature": (0, 45),
         "intakehumidity": (0, 99),
     }
@@ -543,43 +560,43 @@ class Config:
         },
     }
 
-    # Schema files mapping
-    SCHEMA_FILE_MAPPING = {
-        BIGQUERY_HOURLY_EVENTS_TABLE: "measurements.json",
-        BIGQUERY_HOURLY_UNCALIBRATED_EVENTS_TABLE: "measurements.json",
-        BIGQUERY_DAILY_EVENTS_TABLE: "measurements.json",
-        BIGQUERY_RAW_EVENTS_TABLE: "raw_measurements.json",
-        BIGQUERY_HOURLY_WEATHER_TABLE: "weather_data.json",
-        BIGQUERY_RAW_WEATHER_TABLE: "weather_data.json",
-        BIGQUERY_LATEST_EVENTS_TABLE: "latest_measurements.json",
-        BIGQUERY_ANALYTICS_TABLE: "data_warehouse.json",
-        BIGQUERY_AIRQLOUDS_TABLE: "airqlouds.json",
-        BIGQUERY_AIRQLOUDS_SITES_TABLE: "airqlouds_sites.json",
-        BIGQUERY_GRIDS_TABLE: "grids.json",
-        BIGQUERY_COHORTS_TABLE: "cohorts.json",
-        BIGQUERY_GRIDS_SITES_TABLE: "grids_sites.json",
-        BIGQUERY_COHORTS_DEVICES_TABLE: "cohorts_devices.json",
-        BIGQUERY_SITES_TABLE: "sites.json",
-        BIGQUERY_SITES_SITES_TABLE: "sites.json",
-        BIGQUERY_SITES_META_DATA_TABLE: "sites_meta_data.json",
-        SENSOR_POSITIONS_TABLE: "sensor_positions.json",
-        BIGQUERY_DEVICES_TABLE: "devices.json",
-        BIGQUERY_DEVICES_DEVICES_TABLE: "devices.json",
-        BIGQUERY_CLEAN_RAW_MOBILE_EVENTS_TABLE: "mobile_measurements.json",
-        BIGQUERY_UNCLEAN_RAW_MOBILE_EVENTS_TABLE: "mobile_measurements.json",
-        BIGQUERY_AIRQO_MOBILE_EVENTS_AVERAGED_TABLE: "airqo_mobile_measurements.json",
-        BIGQUERY_AIRQO_MOBILE_EVENTS_RAW_TABLE: "airqo_mobile_measurements.json",
-        BIGQUERY_HOURLY_BAM_EVENTS_TABLE: "bam_measurements.json",
-        BIGQUERY_RAW_BAM_DATA_TABLE: "bam_raw_measurements.json",
-        BIGQUERY_DAILY_FORECAST_EVENTS_TABLE: "daily_24_hourly_forecasts.json",
-        DAILY_FORECAST_TABLE: "forecast_measurements.json",
-        BIGQUERY_OPENWEATHERMAP_TABLE: "openweathermap_hourly_data.json",
-        BIGQUERY_SATELLITE_COPERNICUS_RAW_EVENTS_TABLE: "satelite_airquality_data_copernicus_temp.json",
-        BIGQUERY_GX_RESULTS_TABLE: "airqo_data_quality_checks.json",
-        BIGQUERY_GX_MEASUREMENTS_BASELINE: "measurements_baseline.json",
-        BIGQUERY_GX_DEVICE_COMPUTED_METADATA: "device_computed_metadata.json",
-        BIGQUERY_GX_SITE_COMPUTED_METADATA: "site_computed_metadata.json",
-        BIGQUERY_SATELLITE_DATA_CLEANED_MERGED_TABLE: "satellite_airquality_cleaned_merged.json",
+    # Tables with the same columns share one table model.
+    TABLE_MODELS = {
+        BIGQUERY_HOURLY_EVENTS_TABLE: tables.MeasurementsTable,
+        BIGQUERY_HOURLY_UNCALIBRATED_EVENTS_TABLE: tables.MeasurementsTable,
+        BIGQUERY_DAILY_EVENTS_TABLE: tables.MeasurementsTable,
+        BIGQUERY_RAW_EVENTS_TABLE: tables.RawMeasurementsTable,
+        BIGQUERY_HOURLY_WEATHER_TABLE: tables.WeatherDataTable,
+        BIGQUERY_RAW_WEATHER_TABLE: tables.WeatherDataTable,
+        BIGQUERY_LATEST_EVENTS_TABLE: tables.LatestMeasurementsTable,
+        BIGQUERY_ANALYTICS_TABLE: tables.DataWarehouseTable,
+        BIGQUERY_AIRQLOUDS_TABLE: tables.AirqloudsTable,
+        BIGQUERY_AIRQLOUDS_SITES_TABLE: tables.AirqloudsSitesTable,
+        BIGQUERY_GRIDS_TABLE: tables.GridsTable,
+        BIGQUERY_COHORTS_TABLE: tables.CohortsTable,
+        BIGQUERY_GRIDS_SITES_TABLE: tables.GridsSitesTable,
+        BIGQUERY_COHORTS_DEVICES_TABLE: tables.CohortsDevicesTable,
+        BIGQUERY_SITES_TABLE: tables.SitesTable,
+        BIGQUERY_SITES_SITES_TABLE: tables.SitesTable,
+        BIGQUERY_SITES_META_DATA_TABLE: tables.SitesMetaDataTable,
+        SENSOR_POSITIONS_TABLE: tables.SensorPositionsTable,
+        BIGQUERY_DEVICES_TABLE: tables.DevicesTable,
+        BIGQUERY_DEVICES_DEVICES_TABLE: tables.DevicesTable,
+        BIGQUERY_CLEAN_RAW_MOBILE_EVENTS_TABLE: tables.MobileMeasurementsTable,
+        BIGQUERY_UNCLEAN_RAW_MOBILE_EVENTS_TABLE: tables.MobileMeasurementsTable,
+        BIGQUERY_AIRQO_MOBILE_EVENTS_AVERAGED_TABLE: tables.AirqoMobileMeasurementsTable,
+        BIGQUERY_AIRQO_MOBILE_EVENTS_RAW_TABLE: tables.AirqoMobileMeasurementsTable,
+        BIGQUERY_HOURLY_BAM_EVENTS_TABLE: tables.BamMeasurementsTable,
+        BIGQUERY_RAW_BAM_DATA_TABLE: tables.BamRawMeasurementsTable,
+        BIGQUERY_DAILY_FORECAST_EVENTS_TABLE: tables.Daily24HourlyForecastsTable,
+        DAILY_FORECAST_TABLE: tables.ForecastMeasurementsTable,
+        BIGQUERY_OPENWEATHERMAP_TABLE: tables.OpenweathermapHourlyDataTable,
+        BIGQUERY_SATELLITE_COPERNICUS_RAW_EVENTS_TABLE: tables.SateliteAirqualityDataCopernicusTempTable,
+        BIGQUERY_GX_RESULTS_TABLE: tables.AirqoDataQualityChecksTable,
+        BIGQUERY_GX_MEASUREMENTS_BASELINE: tables.MeasurementsBaselineTable,
+        BIGQUERY_GX_DEVICE_COMPUTED_METADATA: tables.DeviceComputedMetadataTable,
+        BIGQUERY_GX_SITE_COMPUTED_METADATA: tables.SiteComputedMetadataTable,
+        BIGQUERY_SATELLITE_DATA_CLEANED_MERGED_TABLE: tables.SatelliteAirqualityCleanedMergedTable,
         "all": None,
     }
     DataSource = {

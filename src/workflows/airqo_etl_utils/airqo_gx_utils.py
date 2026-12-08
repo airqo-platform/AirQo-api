@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import pandas as pd
 
-import great_expectations as gx
 from google.cloud import bigquery
 from google.cloud.exceptions import NotFound
 
@@ -86,6 +85,9 @@ class AirQoGx:
         include/gx, which holds the Data Docs site. Every other environment keeps the
         project in memory.
         """
+        # Great Expectations loads when a check runs, so that Airflow reads the workflow files faster.
+        import great_expectations as gx
+
         if configuration.ENVIRONMENT == "development":
             BASE_PATH = Path(__file__).resolve().parents[1]
             self.context = gx.get_context(
@@ -104,6 +106,7 @@ class AirQoGx:
         """
         Add or update expectations in the given expectation suite.
         """
+        import great_expectations as gx
 
         gx_metrics = AirQoGxExpectations(self.expectation_suite_name)
 
@@ -229,6 +232,8 @@ class AirQoGx:
                 self.data_asset_name
             )
 
+        import great_expectations as gx
+
         validation_definition = self.context.validation_definitions.add_or_update(
             gx.ValidationDefinition(
                 name=self.checkpoint_name, data=batch_definition, suite=self.suite
@@ -248,6 +253,8 @@ class AirQoGx:
         """
         Returns a dictionary of expectations, their results and meta data if any.
         """
+        import great_expectations as gx
+
         run_time = datetime.now(timezone.utc)
         batch_parameters = (
             {"dataframe": self.dataframe} if self.execution_engine == "pandas" else None

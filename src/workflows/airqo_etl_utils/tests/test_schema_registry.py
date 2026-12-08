@@ -4,8 +4,6 @@ from airqo_etl_utils.storage import schema_registry
 
 
 def test_validate_dataframe_missing_columns(monkeypatch):
-    # validate_dataframe calls get_columns_by_type; mock that directly since
-    # SCHEMA_FILE_MAPPING maps table names to JSON file paths, not column lists.
     monkeypatch.setattr(
         schema_registry,
         "get_columns_by_type",

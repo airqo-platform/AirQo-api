@@ -6,16 +6,19 @@
 from typing import Dict
 from datetime import datetime, timedelta
 
-from airflow.decorators import dag, task
-from dateutil.relativedelta import relativedelta
+from airflow.sdk import dag, task
 
 import pandas as pd
 from airqo_etl_utils.bigquery_api import BigQueryApi
 from airqo_etl_utils.config import configuration
 from airqo_etl_utils.constants import Frequency
 from airqo_etl_utils.date import DateUtils
-from airqo_etl_utils.ml_utils import ForecastUtils
+from airqo_etl_utils.lazy_imports import LazyAttr
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
+
+# The machine learning module loads when a task runs, so that Airflow reads this file fast.
+ForecastModelTrainer = LazyAttr("airqo_etl_utils.ml_utils", "ForecastModelTrainer")
+ForecastUtils = LazyAttr("airqo_etl_utils.ml_utils", "ForecastUtils")
 
 
 @dag(
@@ -23,6 +26,8 @@ from airqo_etl_utils.workflows_custom_utils import AirflowUtils
     schedule="0 2 3 */3 *",  # Runs at 02:00 on day 3 of every 3rd month
     default_args={
         **AirflowUtils.dag_default_configs(),
+        "queue": AirflowUtils.ML_TRAINING_QUEUE,
+        "pool": AirflowUtils.ML_TRAINING_POOL,
         "retries": 3,  # Retry failed tasks up to 3 times
         "retry_delay": timedelta(minutes=10),  # Wait 10 minutes before retry
         "retry_exponential_backoff": True,  # Use exponential backoff for retries
@@ -49,11 +54,9 @@ def train_forecasting_models():
         The lookback window is controlled by:
         configuration.HOURLY_FORECAST_TRAINING_JOB_SCOPE
         """
-        current_date = datetime.today()
-        start_date = current_date - relativedelta(
-            months=int(configuration.HOURLY_FORECAST_TRAINING_JOB_SCOPE)
+        start_date = DateUtils.date_before(
+            datetime.today(), months=configuration.HOURLY_FORECAST_TRAINING_JOB_SCOPE
         )
-        start_date = DateUtils.date_to_str(start_date, str_format="%Y-%m-%d")
         return BigQueryApi().fetch_device_data_for_forecast_job(start_date, "train")
 
     @task()
@@ -109,11 +112,9 @@ def train_forecasting_models():
         The lookback window is controlled by:
         configuration.DAILY_FORECAST_TRAINING_JOB_SCOPE
         """
-        current_date = datetime.today()
-        start_date = current_date - relativedelta(
-            months=int(configuration.DAILY_FORECAST_TRAINING_JOB_SCOPE)
+        start_date = DateUtils.date_before(
+            datetime.today(), months=configuration.DAILY_FORECAST_TRAINING_JOB_SCOPE
         )
-        start_date = DateUtils.date_to_str(start_date, str_format="%Y-%m-%d")
         return BigQueryApi().fetch_device_data_for_forecast_job(start_date, "train")
 
     @task()
@@ -192,6 +193,8 @@ def train_forecasting_models():
     schedule="0 2 1 */3 *",  # Runs at 02:00 on day 1 of every 3rd month
     default_args={
         **AirflowUtils.dag_default_configs(),
+        "queue": AirflowUtils.ML_TRAINING_QUEUE,
+        "pool": AirflowUtils.ML_TRAINING_POOL,
         "retries": 3,  # Retry failed tasks up to 3 times
         "retry_delay": timedelta(minutes=10),  # Wait 10 minutes before retry
         "retry_exponential_backoff": True,  # Use exponential backoff for retries
@@ -214,8 +217,6 @@ def train_site_forecast_models_quarterly():
     Common flow:
     fetch raw site data -> build features -> train each model -> deploy placeholder
     """
-    from airqo_etl_utils.ml_utils import ForecastModelTrainer
-
     @task()
     def fetch_training_data() -> pd.DataFrame:
         """

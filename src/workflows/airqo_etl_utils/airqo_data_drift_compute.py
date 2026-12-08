@@ -1,6 +1,5 @@
 import pandas as pd
 import numpy as np
-from scipy.stats import ks_2samp
 import json
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -227,6 +226,9 @@ class AirQoDataDriftCompute:
         pollutant = baseline_row.get("pollutant")
         if pollutant not in data.columns:
             raise ValueError(f"Pollutant column '{pollutant}' not found in data.")
+
+        # SciPy loads when the drift is computed, so that Airflow reads the workflow files faster.
+        from scipy.stats import ks_2samp
 
         curr_vals = data[pollutant].values
         ks_stat, p_value = ks_2samp(baseline_raw_values, curr_vals)

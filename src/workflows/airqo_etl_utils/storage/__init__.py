@@ -140,7 +140,7 @@ def get_configured_storage() -> Optional[StorageAdapter]:
             try:
                 from airqo_etl_utils.config import configuration
 
-                schema_mapping = getattr(configuration, "SCHEMA_FILE_MAPPING", None)
+                schema_mapping = getattr(configuration, "TABLE_MODELS", None)
             except Exception:
                 schema_mapping = None
 

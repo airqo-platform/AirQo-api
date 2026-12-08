@@ -115,6 +115,56 @@ spec:
                 - -c
                 - 'celery --app airflow.providers.celery.executors.celery_executor.app inspect ping -d "celery@$HOSTNAME"'
           {{- end }}
+        {{- if .Values.trainingWorker.enabled }}
+        - name: '{{ .Values.app.name }}-celery-ml'
+          image: "{{ .Values.images.repositories.containers }}:{{ .Values.images.tag }}"
+          imagePullPolicy: {{ default "IfNotPresent" .Values.images.pullPolicy }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.app.secret }}
+          env:
+            - name: AIRFLOW__CELERY__RESULT_BACKEND_SQLALCHEMY_ENGINE_OPTIONS
+              value: {{ .Values.celeryWorker.resultBackendEngineOptions | toJson | quote }}
+          command: ["airflow"]
+          args:
+            - celery
+            - worker
+            - "--queues={{ .Values.trainingWorker.queue }}"
+            - "--concurrency={{ .Values.trainingWorker.concurrency }}"
+            - "--celery-hostname=ml-training@%h"
+            # The default worker of the pod holds the port of the task log server.
+            - "--skip-serve-logs"
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - sh
+                  - -c
+                  - "airflow celery stop; sleep 5"
+          {{- with .Values.volumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources:
+            limits:
+              cpu: {{ .Values.resources.trainingWorker.limits.cpu }}
+              memory: {{ .Values.resources.trainingWorker.limits.memory }}
+            requests:
+              cpu: {{ .Values.resources.trainingWorker.requests.cpu }}
+              memory: {{ .Values.resources.trainingWorker.requests.memory }}
+          {{- if .Values.livenessProbes.enabled }}
+          livenessProbe:
+            initialDelaySeconds: 120
+            periodSeconds: 60
+            timeoutSeconds: 30
+            failureThreshold: 5
+            exec:
+              command:
+                - sh
+                - -c
+                - 'celery --app airflow.providers.celery.executors.celery_executor.app inspect ping -d "ml-training@$HOSTNAME"'
+          {{- end }}
+        {{- end }}
         - name: '{{ .Values.app.name }}-webserver'
           image: "{{ .Values.images.repositories.containers }}:{{ .Values.images.tag }}"
           imagePullPolicy: {{ default "IfNotPresent" .Values.images.pullPolicy }}

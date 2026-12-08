@@ -3,7 +3,6 @@ import logging
 import os
 import io
 import tempfile
-import joblib
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Generator, Optional, Iterable
@@ -11,6 +10,13 @@ from typing import Any, Generator, Optional, Iterable
 from .base import FileStorage
 
 logger = logging.getLogger("airflow.task")
+
+
+def _joblib() -> Any:
+    """Return the joblib library, which loads when a model file is saved or read."""
+    import joblib
+
+    return joblib
 
 
 class BytesIteratorIO(io.RawIOBase):
@@ -164,7 +170,7 @@ class GCSFileStorage(FileStorage):
         """Serialize and upload a Python object directly to GCS (in-memory, no tempfile)."""
         try:
             buf = io.BytesIO()
-            joblib.dump(obj, buf)
+            _joblib().dump(obj, buf)
             buf.seek(0)
 
             bucket_obj = self.client.bucket(bucket)
@@ -192,7 +198,7 @@ class GCSFileStorage(FileStorage):
             if local_cache_path and Path(local_cache_path).exists():
                 try:
                     logger.info(f"Using cached object at {local_cache_path}")
-                    return joblib.load(local_cache_path)
+                    return _joblib().load(local_cache_path)
                 except Exception as cache_err:
                     logger.warning(
                         f"Cached file at {local_cache_path} is corrupt ({cache_err}). "
@@ -220,12 +226,12 @@ class GCSFileStorage(FileStorage):
                     tmp_path.unlink(missing_ok=True)
                     raise
                 logger.info(f"Downloaded and cached object at {local_cache_path}")
-                return joblib.load(local_cache_path)
+                return _joblib().load(local_cache_path)
 
             # In-memory download — no disk I/O needed
             data = blob.download_as_bytes()
             buf = io.BytesIO(data)
-            obj = joblib.load(buf)
+            obj = _joblib().load(buf)
             logger.info(f"Loaded object from gs://{bucket}/{source_file}")
             return obj
 
@@ -364,7 +370,7 @@ class AWSFileStorage(FileStorage):
         """Serialize and upload a Python object to S3 (in-memory)."""
         try:
             buf = io.BytesIO()
-            joblib.dump(obj, buf)
+            _joblib().dump(obj, buf)
             buf.seek(0)
 
             self.s3.upload_fileobj(buf, bucket, destination_file)
@@ -388,18 +394,18 @@ class AWSFileStorage(FileStorage):
         try:
             if local_cache_path and Path(local_cache_path).exists():
                 logger.info(f"Using cached object at {local_cache_path}")
-                return joblib.load(local_cache_path)
+                return _joblib().load(local_cache_path)
 
             if local_cache_path:
                 self.s3.download_file(bucket, source_file, local_cache_path)
                 logger.info(f"Downloaded and cached object at {local_cache_path}")
-                return joblib.load(local_cache_path)
+                return _joblib().load(local_cache_path)
 
             # In-memory download
             buf = io.BytesIO()
             self.s3.download_fileobj(bucket, source_file, buf)
             buf.seek(0)
-            obj = joblib.load(buf)
+            obj = _joblib().load(buf)
             logger.info(f"Loaded object from s3://{bucket}/{source_file}")
             return obj
 
@@ -537,7 +543,7 @@ class AzureBlobFileStorage(FileStorage):
         """Serialize and upload a Python object to Azure Blob (in-memory)."""
         try:
             buf = io.BytesIO()
-            joblib.dump(obj, buf)
+            _joblib().dump(obj, buf)
             buf.seek(0)
 
             container_client = self.client.get_container_client(bucket)
@@ -563,7 +569,7 @@ class AzureBlobFileStorage(FileStorage):
         try:
             if local_cache_path and Path(local_cache_path).exists():
                 logger.info(f"Using cached object at {local_cache_path}")
-                return joblib.load(local_cache_path)
+                return _joblib().load(local_cache_path)
 
             container_client = self.client.get_container_client(bucket)
             blob_client = container_client.get_blob_client(source_file)
@@ -573,13 +579,13 @@ class AzureBlobFileStorage(FileStorage):
                     download_stream = blob_client.download_blob()
                     f.write(download_stream.readall())
                 logger.info(f"Downloaded and cached object at {local_cache_path}")
-                return joblib.load(local_cache_path)
+                return _joblib().load(local_cache_path)
 
             # In-memory download
             download_stream = blob_client.download_blob()
             data = download_stream.readall()
             buf = io.BytesIO(data)
-            obj = joblib.load(buf)
+            obj = _joblib().load(buf)
             logger.info(f"Loaded object from azure://{bucket}/{source_file}")
             return obj
 
@@ -776,7 +782,7 @@ class GoogleDriveFileStorage(FileStorage):
             # Drive API requires a file on disk for MediaFileUpload
             with NamedTemporaryFile(delete=False, suffix=".pkl") as temp:
                 temp_path = temp.name
-                joblib.dump(obj, temp_path)
+                _joblib().dump(obj, temp_path)
 
             file_metadata = {"name": destination_file, "parents": [bucket]}
             media = MediaFileUpload(
@@ -819,7 +825,7 @@ class GoogleDriveFileStorage(FileStorage):
 
             if local_cache_path and Path(local_cache_path).exists():
                 logger.info(f"Using cached object at {local_cache_path}")
-                return joblib.load(local_cache_path)
+                return _joblib().load(local_cache_path)
 
             file_id = self._get_file_id(source_file, folder_id=bucket)
             if not file_id:
@@ -838,10 +844,10 @@ class GoogleDriveFileStorage(FileStorage):
                 with open(local_cache_path, "wb") as f:
                     f.write(buf.getbuffer())
                 logger.info(f"Downloaded and cached object at {local_cache_path}")
-                return joblib.load(local_cache_path)
+                return _joblib().load(local_cache_path)
 
             buf.seek(0)
-            obj = joblib.load(buf)
+            obj = _joblib().load(buf)
             logger.info(f"Loaded object from Drive folder {bucket}: {source_file}")
             return obj
 

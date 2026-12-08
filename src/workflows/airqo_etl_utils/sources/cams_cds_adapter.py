@@ -17,8 +17,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import concurrent.futures
 
-import cdsapi
-
 from airqo_etl_utils.constants import DeviceNetwork
 from airqo_etl_utils.sources.adapter import DataSourceAdapter
 from ..date import DateUtils
@@ -264,6 +262,9 @@ class CAMSAdapter(DataSourceAdapter):
             leadtime_hour,
             output_path,
         )
+        # The Copernicus library loads when a download runs, so that Airflow reads the workflow files faster.
+        import cdsapi
+
         try:
             client = cdsapi.Client()
             client.retrieve(_CAMS_DATASET, request_payload, output_path)

@@ -1,4 +1,4 @@
-from airflow.decorators import dag, task
+from airflow.sdk import dag, task
 
 from airqo_etl_utils.config import configuration as Config
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
@@ -7,10 +7,8 @@ import pandas as pd
 from airqo_etl_utils.data_validator import DataValidationUtils
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.date import DateUtils
-from airqo_etl_utils.data_api import DataApi
-from airqo_etl_utils.bigquery_api import BigQueryApi
+from airqo_etl_utils.destinations import BIGQUERY, RELOAD, send_to_destination
 from datetime import timedelta
-from airflow.exceptions import AirflowFailException
 from airqo_etl_utils.constants import Frequency, DeviceNetwork, DeviceCategory, DataType
 
 
@@ -37,16 +35,11 @@ def airqo_bam_historical_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def save_unclean_data(data: pd.DataFrame):
-        big_query_api = BigQueryApi()
         data = DataUtils.clean_bam_data(
             data=data, datatype=DataType.RAW, frequency=Frequency.RAW
         )
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.RAW, DeviceCategory.BAM, Frequency.RAW
-        )
-        big_query_api.load_data(
-            dataframe=data,
-            table=table,
         )
 
     @task()
@@ -57,13 +50,8 @@ def airqo_bam_historical_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def save_clean_bam_data(data: pd.DataFrame):
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.AVERAGED, DeviceCategory.BAM, Frequency.HOURLY
-        )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(
-            dataframe=data,
-            table=table,
         )
 
     unclean_data = extract_bam_data()
@@ -103,13 +91,8 @@ def airqo_bam_realtime_measurements():
         data = DataUtils.clean_bam_data(
             data=data, datatype=DataType.RAW, frequency=Frequency.RAW
         )
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.RAW, DeviceCategory.BAM, Frequency.RAW
-        )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(
-            dataframe=data,
-            table=table,
         )
 
     @task()
@@ -120,41 +103,23 @@ def airqo_bam_realtime_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def save_clean_bam_data(data: pd.DataFrame):
-        big_query_api = BigQueryApi()
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.AVERAGED, DeviceCategory.BAM, Frequency.HOURLY
-        )
-        big_query_api.load_data(
-            dataframe=data,
-            table=table,
         )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_api(data: pd.DataFrame):
-        data = DataUtils.process_data_for_api(data, frequency=Frequency.HOURLY)
-        data_api = DataApi()
-        data_api.save_events(measurements=data)
+        DataUtils.send_to_api(data, frequency=Frequency.HOURLY)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def update_latest_data_topic(data: pd.DataFrame, **kwargs):
         from airqo_etl_utils.airqo_utils import AirQoDataUtils
-        from airqo_etl_utils.message_broker_utils import MessageBrokerUtils
 
         data = AirQoDataUtils.process_latest_data(
             data=data, device_category=DeviceCategory.BAM
         )
-        data = DataUtils.process_data_for_message_broker(
-            data=data,
-        )
-
-        if data.empty:
-            raise AirflowFailException(
-                "Processing for message broker failed. Please check if kafka is up and running."
-            )
-
-        broker = MessageBrokerUtils()
-        broker.publish_to_topic(
-            topic=Config.AVERAGED_HOURLY_MEASUREMENTS_TOPIC, data=data
+        DataUtils.send_to_message_broker(
+            data, topic=Config.AVERAGED_HOURLY_MEASUREMENTS_TOPIC
         )
 
     unclean_data = extract_bam_data()
@@ -205,50 +170,30 @@ def airqo_bam_measurements_cleanup():
 
     @task()
     def remove_duplicated_raw_data(data: pd.DataFrame) -> pd.DataFrame:
-        exclude_cols = [
-            data.device_number.name,
-            data.latitude.name,
-            data.longitude.name,
-            data.network.name,
-        ]
-        return DataUtils.remove_duplicates(
-            data=data,
-            timestamp_col=data.timestamp.name,
-            id_col=data.device_id.name,
-            group_col=data.site_id.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_device_measurements(data)
 
     @task()
     def remove_duplicated_hourly_data(data: pd.DataFrame) -> pd.DataFrame:
-        exclude_cols = [
-            data.device_number.name,
-            data.latitude.name,
-            data.longitude.name,
-            data.network.name,
-        ]
-        return DataUtils.remove_duplicates(
-            data=data,
-            timestamp_col=data.timestamp.name,
-            id_col=data.device_id.name,
-            group_col=data.site_id.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_device_measurements(data)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load_raw_data(data: pd.DataFrame):
 
-        big_query_api = BigQueryApi()
-        big_query_api.reload_data(
-            dataframe=data, table=big_query_api.raw_bam_measurements_table
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_RAW_BAM_DATA_TABLE,
+            mode=RELOAD,
         )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load_hourly_data(data: pd.DataFrame):
 
-        big_query_api = BigQueryApi()
-        big_query_api.reload_data(
-            dataframe=data, table=big_query_api.bam_hourly_measurements_table
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_HOURLY_BAM_EVENTS_TABLE,
+            mode=RELOAD,
         )
 
     raw_data = extract_raw_data()

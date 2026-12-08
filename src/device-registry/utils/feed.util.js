@@ -761,6 +761,53 @@ const createFeed = {
   },
 
   /**
+   * Whether the vendor publishes this device's data on its public map, from
+   * the adapter's public_feed_path (e.g. AirGradient's "/world/locations/").
+   *
+   * @param {object}      device  - device with api_code
+   * @param {object|null} adapter - merged network adapter config
+   * @returns {boolean|null} null when the adapter has no public_feed_path
+   */
+  isPublicFeed: (device, adapter) => {
+    const marker = adapter && adapter.public_feed_path;
+    if (!marker || typeof marker !== "string") return null;
+    const apiCode = device && device.api_code;
+    return typeof apiCode === "string" && apiCode.includes(marker);
+  },
+
+  /**
+   * Pollutants a vendor feed response reported values for, using the
+   * adapter's pollutant_fields map (response field → pollutant label).
+   *
+   * @param {object|object[]} rawData - response body from the external API
+   * @param {object|null}     adapter - merged network adapter config
+   * @returns {string[]} labels in map order; empty when none reported
+   */
+  extractFeedPollutants: (rawData, adapter) => {
+    const fields = adapter && adapter.pollutant_fields;
+    if (!fields || typeof fields !== "object") return [];
+    const data = Array.isArray(rawData) ? rawData[0] : rawData;
+    if (!data || typeof data !== "object") return [];
+    const labels = [];
+    for (const [field, label] of Object.entries(fields)) {
+      if (!Object.prototype.hasOwnProperty.call(data, field)) continue;
+      const value = data[field];
+      // Only numbers or nonblank numeric strings count as readings; null,
+      // blank strings, booleans, arrays and objects mean nothing was reported.
+      const isReading =
+        (typeof value === "number" && Number.isFinite(value)) ||
+        (typeof value === "string" &&
+          value.trim() !== "" &&
+          Number.isFinite(Number(value)));
+      if (!isReading) continue;
+      if (typeof label === "string" && label && !labels.includes(label)) {
+        labels.push(label);
+      }
+    }
+    return labels;
+  },
+
+  /**
    * Remap manufacturer field names to AirQo internal field names using the
    * adapter's field_map.  Fields not present in field_map are passed through
    * unchanged so no data is silently dropped.

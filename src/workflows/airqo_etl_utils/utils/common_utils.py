@@ -2,7 +2,6 @@
 
 import asyncio
 import logging
-import json
 import os
 import ast
 from threading import Thread
@@ -47,34 +46,6 @@ class Utils:
     """Utility methods for air quality data processing, security, and API interactions."""
 
     @staticmethod
-    def get_country_boundaries(country: str) -> Dict[str, Any]:
-        """Fetch the geographic bounding box of a country using the Nominatim OSM API.
-
-        Args:
-            country: The name of the country.
-
-        Returns:
-            Dict with keys "west", "east", "south", "north" (float values).
-
-        Raises:
-            IndexError: If the API response does not contain valid bounding box data.
-            requests.exceptions.RequestException: If the HTTP request fails.
-        """
-        from airqo_etl_utils.http_client import HttpClient
-
-        data = HttpClient().get_json(
-            f"https://nominatim.openstreetmap.org/search",
-            params={"q": country, "format": "json"},
-        )
-        bounding_box = data[0]["boundingbox"]
-        return {
-            "west": float(bounding_box[0]),
-            "east": float(bounding_box[1]),
-            "south": float(bounding_box[2]),
-            "north": float(bounding_box[3]),
-        }
-
-    @staticmethod
     def epa_pollutant_category(value: float, pollutant: Pollutant) -> str:
         """Classify air quality based on pollutant concentration using EPA standards.
 
@@ -99,29 +70,6 @@ class Utils:
                     return category.str
 
         return ""
-
-    @staticmethod
-    def load_schema(file_name: str) -> Dict:
-        """Load a JSON schema file from the "schema" directory.
-
-        Args:
-            file_name: The name of the schema file to load.
-
-        Returns:
-            Parsed JSON content of the schema file.
-
-        Raises:
-            FileNotFoundError: If the file is not found.
-        """
-        path, _ = os.path.split(__file__)
-        file_name_path = f"../schema/{file_name}"
-        try:
-            file_json = open(os.path.join(path, file_name_path))
-        except FileNotFoundError:
-            file_json = open(os.path.join(path, file_name))
-            logger.exception(f"Schema not found at {file_name_path}")
-
-        return json.load(file_json)
 
     @staticmethod
     def query_frequency(data_source: DataSource) -> str:

@@ -1,4 +1,7 @@
+from typing import Any, Dict, List, Optional
+
 from .airqo_gx_utils import AirQoGx
+from .config import configuration
 import pandas
 
 
@@ -51,6 +54,22 @@ class AirQoGxExpectations:
             raise ValueError("Unsupported execution engine")
         self.execution_engine = execution_engine
         self.dataframe = None
+
+    @staticmethod
+    def _range_expectations(
+        columns: List[str], aliases: Optional[Dict[str, str]] = None
+    ) -> List[Dict[str, Dict[str, Any]]]:
+        """Build one range check for each column from the limits in ``configuration.VALID_SENSOR_RANGES``.
+
+        ``aliases`` names the limit that a column uses when the limit is held under another name.
+        """
+        expectations = []
+        for column in columns:
+            low, high = configuration.VALID_SENSOR_RANGES[
+                (aliases or {}).get(column, column)
+            ]
+            expectations.append({column: {"min_value": low, "max_value": high}})
+        return expectations
 
     def run_checks(self):
         """
@@ -235,13 +254,9 @@ class AirQoGxExpectations:
                 "device_number",
                 "device_id",
             ],
-            "expect_column_values_to_be_between": [
-                {"co2": {"min_value": 400, "max_value": 3000}},
-                {"tvoc": {"min_value": 0, "max_value": 10}},
-                {"hcho": {"min_value": 0, "max_value": 1500}},
-                {"intakehumidity": {"min_value": 0, "max_value": 99}},
-                {"intaketemperature": {"min_value": 0, "max_value": 45}},
-            ],
+            "expect_column_values_to_be_between": self._range_expectations(
+                ["co2", "tvoc", "hcho", "intakehumidity", "intaketemperature"]
+            ),
         }
         self.expectations = expectations
         self.expectation_suite_name = "gaseous_low_cost_sensor_raw_data_gas"
@@ -308,13 +323,9 @@ class AirQoGxExpectations:
                 "device_number",
                 "device_id",
             ],
-            "expect_column_values_to_be_between": [
-                {"co2": {"min_value": 400, "max_value": 3000}},
-                {"tvoc": {"min_value": 0, "max_value": 10}},
-                {"hcho": {"min_value": 0, "max_value": 1500}},
-                {"intakehumidity": {"min_value": 0, "max_value": 99}},
-                {"intaketemperature": {"min_value": 0, "max_value": 45}},
-            ],
+            "expect_column_values_to_be_between": self._range_expectations(
+                ["co2", "tvoc", "hcho", "intakehumidity", "intaketemperature"]
+            ),
         }
         self.expectations = expectations
         self.expectation_suite_name = "gaseous_low_cost_sensor_averaged_data_gas"
@@ -389,10 +400,9 @@ class AirQoGxExpectations:
                 "timestamp",
                 "device_id",
             ],
-            "expect_column_values_to_be_between": [
-                {"pm2_5": {"min_value": 0, "max_value": 1000}},
-                {"pm10": {"min_value": 0, "max_value": 1000}},
-            ],
+            "expect_column_values_to_be_between": self._range_expectations(
+                ["pm2_5", "pm10"]
+            ),
         }
         self.expectations = expectations
         self.expectation_suite_name = "pm2_5_low_cost_sensor_raw_data"
@@ -467,10 +477,9 @@ class AirQoGxExpectations:
                 "timestamp",
                 "device_id",
             ],
-            "expect_column_values_to_be_between": [
-                {"pm2_5": {"min_value": 0, "max_value": 1000}},
-                {"pm10": {"min_value": 0, "max_value": 1000}},
-            ],
+            "expect_column_values_to_be_between": self._range_expectations(
+                ["pm2_5", "pm10"]
+            ),
         }
         self.expectations = expectations
         self.expectation_suite_name = "pm2_5_low_cost_sensor_averaged_data"
@@ -540,11 +549,15 @@ class AirQoGxExpectations:
                 "timestamp",
                 "device_id",
             ],
-            "expect_column_values_to_be_between": [
-                {"realtime_conc": {"min_value": 0, "max_value": 1000}},
-                {"hourly_conc": {"min_value": 0, "max_value": 1000}},
-                {"short_time_conc": {"min_value": 0, "max_value": 1000}},
-            ],
+            # The BAM concentration columns hold PM2.5 measurements, so they take the PM2.5 limits.
+            "expect_column_values_to_be_between": self._range_expectations(
+                ["realtime_conc", "hourly_conc", "short_time_conc"],
+                aliases={
+                    "realtime_conc": "pm2_5",
+                    "hourly_conc": "pm2_5",
+                    "short_time_conc": "pm2_5",
+                },
+            ),
         }
         self.expectations = expectations
         self.expectation_suite_name = "bam_sensor_raw_data"
@@ -607,10 +620,9 @@ class AirQoGxExpectations:
                 "timestamp",
                 "device_id",
             ],
-            "expect_column_values_to_be_between": [
-                {"pm2_5": {"min_value": 0, "max_value": 1000}},
-                {"pm10": {"min_value": 0, "max_value": 1000}},
-            ],
+            "expect_column_values_to_be_between": self._range_expectations(
+                ["pm2_5", "pm10"]
+            ),
         }
         self.expectations = expectations
         self.expectation_suite_name = "bam_sensor_averaged_data"

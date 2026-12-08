@@ -19,6 +19,12 @@
  *   operator_field        – optional; response field naming who operates the
  *                           device. Saved on the device as feed_operator by the
  *                           raw online-status checks (static config only).
+ *   public_feed_path      – optional; a device whose api_code contains this
+ *                           path is published on the vendor's public map. Saved
+ *                           as feed_public_data (static config only).
+ *   pollutant_fields      – optional; response field → pollutant label. Labels
+ *                           whose field holds a number are saved as
+ *                           feed_pollutants (static config only).
  *
  * Adding a new manufacturer:
  *   1. Add an entry here keyed by network name (lowercase, matches device.network).
@@ -64,6 +70,16 @@ const NETWORK_ADAPTERS = {
     online_check_via_feed: true,
     // e.g. "kaikai.dev" for kaikai's devices in Senegal
     operator_field: "publicContributorName",
+    // World-path devices are listed on AirGradient's public map; private-share
+    // (/locations/ without /world/) devices may not be public.
+    public_feed_path: "/world/locations/",
+    pollutant_fields: {
+      pm01: "PM1",
+      pm02: "PM2.5",
+      pm10: "PM10",
+      rco2: "CO2",
+      tvoc: "TVOC",
+    },
     field_map: {
       // AirGradient field name  →  AirQo internal field name
       pm01: "pm1",

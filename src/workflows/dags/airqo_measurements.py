@@ -1,15 +1,13 @@
-from airflow.decorators import dag, task
+from airflow.sdk import dag, task
 import pandas as pd
 from typing import Tuple, Generator
 
 from airqo_etl_utils.config import configuration as Config
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
-from airflow.exceptions import AirflowFailException
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.airqo_utils import AirQoDataUtils
-from airqo_etl_utils.bigquery_api import BigQueryApi
 from airqo_etl_utils.date import DateUtils
-from airqo_etl_utils.data_api import DataApi
+from airqo_etl_utils.destinations import BIGQUERY, RELOAD, send_to_destination
 from airqo_etl_utils.data_validator import DataValidationUtils
 from airqo_etl_utils.weather_data_utils import WeatherDataUtils
 from dag_docs import (
@@ -32,7 +30,7 @@ from task_docs import (
     extract_devices_missing_calibrated_data_doc,
 )
 from airqo_etl_utils.constants import DeviceNetwork, DeviceCategory, Frequency, DataType
-from datetime import datetime, timedelta
+from datetime import timedelta
 from airqo_etl_utils.date import DateUtils
 
 
@@ -64,19 +62,7 @@ def airqo_historical_hourly_measurements():
             dynamic_query=True,
         )
 
-        exclude_cols = [
-            raw_hourly_data.device_number.name,
-            raw_hourly_data.latitude.name,
-            raw_hourly_data.longitude.name,
-            raw_hourly_data.network.name,
-        ]
-        return DataUtils.remove_duplicates(
-            raw_hourly_data,
-            timestamp_col=raw_hourly_data.timestamp.name,
-            id_col=raw_hourly_data.device_id.name,
-            group_col=raw_hourly_data.site_id.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_device_measurements(raw_hourly_data)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def extract_weather_data(**kwargs):
@@ -106,42 +92,21 @@ def airqo_historical_hourly_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load(data: pd.DataFrame) -> None:
-
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.AVERAGED, DeviceCategory.GENERAL, Frequency.HOURLY
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(dataframe=data, table=table)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_api(airqo_data: pd.DataFrame, **kwargs) -> None:
-        send_to_api_param = kwargs.get("params", {}).get("send_to_api")
-        if send_to_api_param:
-
-            data = DataUtils.process_data_for_api(
-                airqo_data, frequency=Frequency.HOURLY
-            )
-
-            data_api = DataApi()
-            data_api.save_events(measurements=data)
+        DataUtils.send_to_api_on_request(
+            airqo_data, frequency=Frequency.HOURLY, **kwargs
+        )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_message_broker(
         data: pd.DataFrame, **kwargs
     ) -> None:
-        from airqo_etl_utils.message_broker_utils import MessageBrokerUtils
-
-        data = DataUtils.process_data_for_message_broker(
-            data=data,
-        )
-
-        if not data:
-            raise AirflowFailException(
-                "Processing for message broker failed. Please check if kafka is up and running."
-            )
-
-        broker = MessageBrokerUtils()
-        broker.publish_to_topic(topic=Config.HOURLY_MEASUREMENTS_TOPIC, data=data)
+        DataUtils.send_to_message_broker(data, topic=Config.HOURLY_MEASUREMENTS_TOPIC)
 
     extracted_device_measurements = extract_device_measurements()
     extracted_weather_data = extract_weather_data()
@@ -155,6 +120,7 @@ def airqo_historical_hourly_measurements():
     send_hourly_measurements_to_message_broker(calibrated_data)
 
 
+# TODO: Delete this workflow when another workflow restores the raw data that a run missed, for every low-cost network.
 @dag(
     "AirQo-Historical-Raw-Low-Cost-Measurements",
     doc_md=airqo_historical_raw_low_cost_measurements_doc,
@@ -196,15 +162,8 @@ def airqo_historical_raw_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load_data(airqo_data: pd.DataFrame):
-
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             airqo_data, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
-        )
-
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(
-            dataframe=data,
-            table=table,
         )
 
     raw_data = extract_raw_data()
@@ -255,50 +214,30 @@ def airqo_cleanup_measurements():
 
     @task()
     def remove_duplicated_raw_data(data: pd.DataFrame) -> pd.DataFrame:
-        exclude_cols = [
-            data.device_number.name,
-            data.latitude.name,
-            data.longitude.name,
-            data.network.name,
-        ]
-        return DataUtils.remove_duplicates(
-            data=data,
-            timestamp_col=data.timestamp.name,
-            id_col=data.device_id.name,
-            group_col=data.site_id.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_device_measurements(data)
 
     @task()
     def remove_duplicated_hourly_data(data: pd.DataFrame) -> pd.DataFrame:
-        exclude_cols = [
-            data.device_number.name,
-            data.latitude.name,
-            data.longitude.name,
-            data.network.name,
-        ]
-        return DataUtils.remove_duplicates(
-            data=data,
-            timestamp_col=data.timestamp.name,
-            id_col=data.device_id.name,
-            group_col=data.site_id.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_device_measurements(data)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load_raw_data(data: pd.DataFrame):
 
-        big_query_api = BigQueryApi()
-        big_query_api.reload_data(
-            dataframe=data, table=big_query_api.raw_measurements_table
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_RAW_EVENTS_TABLE,
+            mode=RELOAD,
         )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load_hourly_data(data: pd.DataFrame):
 
-        big_query_api = BigQueryApi()
-        big_query_api.reload_data(
-            dataframe=data, table=big_query_api.hourly_measurements_table
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_HOURLY_EVENTS_TABLE,
+            mode=RELOAD,
         )
 
     raw_data = extract_raw_data()
@@ -324,15 +263,10 @@ def airqo_realtime_measurements():
         retry_delay=timedelta(minutes=5),
     )
     def extract_raw_data(**kwargs) -> pd.DataFrame:
-        logical_date = DateUtils.get_dag_run_time(**kwargs)
-        hour_of_day: datetime = logical_date - timedelta(hours=1)
-
-        start_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:00:00Z"
-        )
-        end_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:59:59Z"
-        )
+        (
+            start_date_time,
+            end_date_time,
+        ) = DateUtils.get_hour_date_time_values(**kwargs)
 
         return DataUtils.extract_devices_data(
             start_date_time=start_date_time,
@@ -368,24 +302,18 @@ def airqo_realtime_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def extract_hourly_weather_data(**kwargs):
-        logical_date = DateUtils.get_dag_run_time(**kwargs)
-        hour_of_day = logical_date - timedelta(hours=1)
+        (
+            start_date_time,
+            end_date_time,
+        ) = DateUtils.get_hour_date_time_values(**kwargs)
 
-        start_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:00:00Z"
-        )
-        end_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:59:59Z"
-        )
-
-        weather_data = WeatherDataUtils.extract_weather_data(
+        return WeatherDataUtils.extract_weather_data(
             DataType.AVERAGED,
             start_date_time=start_date_time,
             end_date_time=end_date_time,
             frequency=Frequency.HOURLY,
             remove_outliers=False,
         )
-        return weather_data
 
     @task()
     def merge_data(averaged_hourly_data: pd.DataFrame, weather_data: pd.DataFrame):
@@ -395,14 +323,12 @@ def airqo_realtime_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def save_merged_data(merged_air_weather_data: pd.DataFrame):
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             merged_air_weather_data,
             DataType.AVERAGED,
             DeviceCategory.GENERAL,
             Frequency.RAW,
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(data, table=table)
 
     @task()
     def calibrate(data: pd.DataFrame):
@@ -410,63 +336,31 @@ def airqo_realtime_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_api(data: pd.DataFrame):
-        data = DataUtils.process_data_for_api(data, frequency=Frequency.HOURLY)
-        data_api = DataApi()
-        data_api.save_events(measurements=data)
+        DataUtils.send_to_api(data, frequency=Frequency.HOURLY)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_message_broker(data: pd.DataFrame):
-        from airqo_etl_utils.message_broker_utils import MessageBrokerUtils
-
-        data = DataUtils.process_data_for_message_broker(data=data)
-
-        if data.empty:
-            raise AirflowFailException(
-                "Processing for message broker failed. Please check if kafka is up and running."
-            )
-
-        broker = MessageBrokerUtils()
-        broker.publish_to_topic(topic=Config.HOURLY_MEASUREMENTS_TOPIC, data=data)
+        DataUtils.send_to_message_broker(data, topic=Config.HOURLY_MEASUREMENTS_TOPIC)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_bigquery(data: pd.DataFrame):
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.AVERAGED, DeviceCategory.GENERAL, Frequency.HOURLY
-        )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(
-            dataframe=data,
-            table=table,
         )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_raw_measurements_to_bigquery(data: pd.DataFrame):
-
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(data, table=table)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def update_latest_data_topic(data: pd.DataFrame, **kwargs):
-        from airqo_etl_utils.message_broker_utils import MessageBrokerUtils
-
         data = AirQoDataUtils.process_latest_data(
             data=data, device_category=DeviceCategory.LOWCOST
         )
-        data = DataUtils.process_data_for_message_broker(
-            data=data,
-        )
-
-        if data.empty:
-            raise AirflowFailException(
-                "Processing for message broker failed. Please check if kafka is up and running."
-            )
-
-        broker = MessageBrokerUtils()
-        broker.publish_to_topic(
-            topic=Config.AVERAGED_HOURLY_MEASUREMENTS_TOPIC, data=data
+        DataUtils.send_to_message_broker(
+            data, topic=Config.AVERAGED_HOURLY_MEASUREMENTS_TOPIC
         )
 
     raw_data = extract_raw_data()
@@ -501,15 +395,9 @@ def airqo_raw_data_measurements():
         retry_delay=timedelta(minutes=5),
     )
     def extract_raw_data(**kwargs):
-
-        logical_date = DateUtils.get_dag_run_time(**kwargs)
-        hour_of_day = logical_date - timedelta(minutes=30)
-
-        start_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:00:00Z"
-        )
-        end_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:59:59Z"
+        # Each run reads only the 10 minutes before it, so that two runs of this workflow read different readings.
+        start_date_time, end_date_time = DateUtils.get_slot_date_time_values(
+            minutes=10, **kwargs
         )
 
         return DataUtils.extract_devices_data(
@@ -533,16 +421,20 @@ def airqo_raw_data_measurements():
         retry_delay=timedelta(minutes=5),
     )
     def send_raw_measurements_to_bigquery(airqo_data: pd.DataFrame):
-
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             airqo_data, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(data, table=table)
+
+    @task(retries=3, retry_delay=timedelta(minutes=5))
+    def send_raw_measurements_to_message_broker(airqo_data: pd.DataFrame):
+        DataUtils.send_raw_to_message_broker(
+            airqo_data, topic=Config.RAW_MEASUREMENTS_TOPIC
+        )
 
     raw_data = extract_raw_data()
     clean_data = clean_data_raw_data(raw_data)
     send_raw_measurements_to_bigquery(clean_data)
+    send_raw_measurements_to_message_broker(clean_data)
 
 
 @dag(
@@ -560,16 +452,10 @@ def airqo_gaseous_realtime_measurements():
         retry_delay=timedelta(minutes=5),
     )
     def extract_raw_data(**kwargs) -> pd.DataFrame:
-
-        logical_date = DateUtils.get_dag_run_time(**kwargs)
-        hour_of_day = logical_date - timedelta(hours=1)
-
-        start_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:00:00Z"
-        )
-        end_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:59:59Z"
-        )
+        (
+            start_date_time,
+            end_date_time,
+        ) = DateUtils.get_hour_date_time_values(**kwargs)
         return DataUtils.extract_devices_data(
             start_date_time=start_date_time,
             end_date_time=end_date_time,
@@ -592,12 +478,9 @@ def airqo_gaseous_realtime_measurements():
         retry_delay=timedelta(minutes=5),
     )
     def send_raw_measurements_to_bigquery(airqo_data: pd.DataFrame):
-
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             airqo_data, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(data, table=table)
 
     raw_data = extract_raw_data()
     clean_data = clean_data_raw_data(raw_data)
@@ -613,55 +496,18 @@ def airqo_gaseous_realtime_measurements():
     default_args=AirflowUtils.dag_default_configs(),
 )
 def airqo_bigquery_data_measurements_to_api():
-    from airflow.models import Variable
-
     @task(
         doc_md=extract_hourly_old_historical_data_doc,
         retries=3,
         retry_delay=timedelta(minutes=5),
     )
     def extract_hourly_data(**kwargs) -> pd.DataFrame:
-        # Only used the first time
-        start = kwargs.get("params", {}).get("start_date", "2021-01-01T01:00:00Z")
-        end = kwargs.get("params", {}).get("end_date", "2021-12-31T23:59:59Z")
-        end = datetime.strptime(end, "%Y-%m-%dT%H:%M:%SZ")
-
-        previous_date = Variable.get("new_date_2021", default_var=start)
-        if previous_date == start:
-            Variable.set("new_date_2021", previous_date)
-
-        hour_of_day = datetime.strptime(previous_date, "%Y-%m-%dT%H:%M:%SZ")
-        start_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:00:00Z"
-        )
-        end_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:59:59Z"
-        )
-
-        if hour_of_day > end or (hour_of_day + timedelta(hours=1)) > end:
-            raise AirflowFailException(f"Run expired on {end}")
-
-        return DataUtils.extract_data_from_bigquery(
-            DataType.AVERAGED,
-            start_date_time=start_date_time,
-            end_date_time=end_date_time,
-            frequency=Frequency.HOURLY,
-            device_category=DeviceCategory.GENERAL,
-        )
+        return AirQoDataUtils.extract_old_hourly_data(kwargs.get("params", {}))
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_api(data: pd.DataFrame, **kwargs):
-        data = DataUtils.process_data_for_api(data, frequency=Frequency.HOURLY)
-
-        data_api = DataApi()
-        data_api.save_events(measurements=data)
-        previous_date = datetime.strptime(
-            Variable.get("new_date_2021"), "%Y-%m-%dT%H:%M:%SZ"
-        )
-        previous_date = DateUtils.date_to_str(
-            previous_date + timedelta(hours=1), str_format="%Y-%m-%dT%H:00:00Z"
-        )
-        Variable.set("new_date_2021", previous_date)
+        DataUtils.send_to_api(data, frequency=Frequency.HOURLY)
+        AirQoDataUtils.advance_old_data_position()
 
     hourly_data = extract_hourly_data()
     send_hourly_measurements_to_api(hourly_data)
@@ -669,7 +515,7 @@ def airqo_bigquery_data_measurements_to_api():
 
 @dag(
     "Re-calibrate-missing-calibrated-data",
-    schedule="30 */6 * * *",
+    schedule="30 */3 * * *",
     catchup=False,
     doc_md=re_calibrate_missing_calibrated_data_doc,
     tags=["2025", "hourly-data", "bigquery", "24h-missing-calibrated-data"],
@@ -683,13 +529,9 @@ def calibrate_missing_measurements():
     )
     def extract_devices_missing_calibrated_data(**context) -> pd.DataFrame:
         """Identify device-hour pairs with missing calibrated data in the 24 h preceding the current hour."""
-        runtime = DateUtils.get_dag_run_time(**context)
-        # Floor to the start of the current (possibly incomplete) hour, then go back 24 h.
-        current_hour = runtime.replace(minute=0, second=0, microsecond=0)
-        window_start = current_hour - timedelta(hours=24)
-        start_date = DateUtils.format_datetime_by_unit_str(window_start, "hours_start")
-
-        return AirQoDataUtils.extract_devices_with_missing_data(start_date=start_date)
+        return AirQoDataUtils.extract_devices_missing_calibrated_data(
+            DateUtils.get_dag_run_time(**context)
+        )
 
     @task(retries=3, retry_delay=timedelta(minutes=5), multiple_outputs=True)
     def extract_raw_data(devices: pd.DataFrame) -> dict:
@@ -713,19 +555,7 @@ def calibrate_missing_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def extract_hourly_weather_data(start_date: str, end_date: str, **kwargs):
-        start_date_time = DateUtils.format_datetime_by_unit_str(
-            start_date, "hours_start"
-        )
-        end_date_time = DateUtils.format_datetime_by_unit_str(end_date, "hours_end")
-
-        weather_data = WeatherDataUtils.extract_weather_data(
-            DataType.AVERAGED,
-            start_date_time=start_date_time,
-            end_date_time=end_date_time,
-            frequency=Frequency.HOURLY,
-            remove_outliers=False,
-        )
-        return weather_data
+        return WeatherDataUtils.extract_hourly_weather_data(start_date, end_date)
 
     @task()
     def merge_data(averaged_hourly_data: pd.DataFrame, weather_data: pd.DataFrame):
@@ -735,43 +565,28 @@ def calibrate_missing_measurements():
 
     @task()
     def calibrate(device_data: pd.DataFrame, device_measurements: pd.DataFrame):
-        filtered_data = pd.merge(
-            device_measurements,
-            device_data[["device_id", "timestamp"]],
-            on=["device_id", "timestamp"],
-            how="inner",
-        )
-        return AirQoDataUtils.calibrate_data(data=filtered_data, groupby="country")
+        return AirQoDataUtils.calibrate_missing_data(device_data, device_measurements)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_bigquery(
         calibrated_data: Generator,
     ) -> None:
-        big_query_api = BigQueryApi()
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             calibrated_data,
             DataType.AVERAGED,
             DeviceCategory.GENERAL,
             Frequency.HOURLY,
         )
-        big_query_api.load_data(dataframe=data, table=table)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_raw_measurements_to_bigquery(data: pd.DataFrame):
-
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
         )
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(data, table=table)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_hourly_measurements_to_api(calibrated_data: pd.DataFrame) -> None:
-        data_api = DataApi()
-        data = DataUtils.process_data_for_api(
-            calibrated_data, frequency=Frequency.HOURLY
-        )
-        data_api.save_events(measurements=data)
+        DataUtils.send_to_api(calibrated_data, frequency=Frequency.HOURLY)
 
     devices = extract_devices_missing_calibrated_data()
     raw_data_result = extract_raw_data(devices)
@@ -820,30 +635,13 @@ def extract_push_devices_missing_measurements_api():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def extract_data(devices: pd.DataFrame, **kwargs) -> pd.DataFrame:
-        dag_time = DateUtils.get_dag_run_time(**kwargs)
-        hour_of_day = dag_time - timedelta(hours=6)
-        start_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:00:00Z"
-        )
-        end_date_time = DateUtils.date_to_str(dag_time, str_format="%Y-%m-%dT%H:00:00Z")
-        if devices.empty:
-            raise AirflowFailException("No devices with missing data found")
-
-        return DataUtils.extract_data_from_bigquery(
-            start_date_time=start_date_time,
-            end_date_time=end_date_time,
-            device_category=DeviceCategory.LOWCOST,
-            datatype=DataType.AVERAGED,
-            frequency=Frequency.HOURLY,
-            data_filter={"device_id": devices["device_id"].tolist()},
+        return AirQoDataUtils.extract_measurements_of_offline_devices(
+            devices, DateUtils.get_dag_run_time(**kwargs)
         )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_data_to_api(data: pd.DataFrame) -> None:
-        data_api = DataApi()
-        if not data.empty:
-            data = DataUtils.process_data_for_api(data, frequency=Frequency.HOURLY)
-            data_api.save_events(measurements=data)
+        DataUtils.send_to_api(data, frequency=Frequency.HOURLY, skip_empty=True)
 
     devices = extract_device()
     data = extract_data(devices)

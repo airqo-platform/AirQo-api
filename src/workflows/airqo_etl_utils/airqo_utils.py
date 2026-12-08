@@ -1,8 +1,10 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import ast
 import numpy as np
 import pandas as pd
 from typing import List, Dict, Any, Tuple, Union, Optional
+
+from airflow.sdk.exceptions import AirflowFailException
 
 from airqo_etl_utils.data_api import DataApi
 from .bigquery_api import BigQueryApi
@@ -15,7 +17,9 @@ from .constants import (
     CityModels,
     CountryModels,
     DataSource,
+    MetaDataType,
 )
+from .sources.airqo_metadata_adapter import fetch_registry_metadata
 from .sql import query_manager
 from airqo_etl_utils.storage import get_configured_storage
 from .data_validator import DataValidationUtils
@@ -23,7 +27,6 @@ from .date import DateUtils
 from airqo_etl_utils.storage import FileStorage, GCSFileStorage
 from airqo_etl_utils.utils import Utils, drop_rows_with_bad_data
 from .datautils import DataUtils
-from .weather_data_utils import WeatherDataUtils
 from .meta_data_utils import MetaDataUtils
 
 import logging
@@ -32,6 +35,9 @@ logger = logging.getLogger("airflow.task")
 
 
 class AirQoDataUtils:
+    # The old data stream keeps the hour that it reads next in this Airflow variable.
+    OLD_DATA_POSITION = "new_date_2021"
+
     @staticmethod
     def flag_faults(df: pd.DataFrame) -> pd.DataFrame:
         """
@@ -215,239 +221,6 @@ class AirQoDataUtils:
         )
 
         return DataValidationUtils.remove_outliers_fix_types(hourly_uncalibrated_data)
-
-    @staticmethod
-    def flatten_meta_data(meta_data: list) -> list:
-        """
-        Flatten metadata by expanding device_numbers array into separate records.
-
-        Takes metadata records that contain arrays of device_numbers and creates
-        individual records for each device, preserving all other metadata fields.
-        This is useful for creating device-specific records from site metadata.
-
-        Args:
-            meta_data (list): List of metadata dictionaries, each potentially
-                            containing a "device_numbers" key with array values
-
-        Returns:
-            list: Flattened list where each device gets its own record with
-                  "device_number" field instead of "device_numbers" array.
-                  Non-device fields are preserved in each record.
-
-        Example:
-            Input: [{"site_id": "s1", "device_numbers": [1, 2]}]
-            Output: [{"site_id": "s1", "device_number": 1},
-                    {"site_id": "s1", "device_number": 2}]
-        """
-        data = []
-        for item in meta_data:
-            item = dict(item)
-            device_numbers = item.get("device_numbers", [])
-            if device_numbers:
-                item.pop("device_numbers")
-                for device_number in device_numbers:
-                    data.append({**item, **{"device_number": device_number}})
-        return data
-
-    @staticmethod
-    def extract_mobile_low_cost_sensors_data(
-        meta_data: list, resolution: Frequency
-    ) -> pd.DataFrame:
-        """
-        Extract and aggregate mobile low-cost sensor data from multiple devices.
-
-        Processes metadata for mobile devices to extract measurement data at specified
-        resolution and adds location information (latitude/longitude) to each record.
-        Combines data from all devices into a single DataFrame.
-
-        Args:
-            meta_data (list): List of metadata dictionaries containing device_number,
-                             start_date_time, end_date_time, latitude, and longitude
-            resolution (Frequency): Time resolution for data extraction (e.g., hourly, daily)
-
-        Returns:
-            pd.DataFrame: Combined DataFrame containing measurements from all mobile
-                         low-cost sensors with latitude and longitude columns added.
-                         Returns empty DataFrame if no valid data found.
-
-        Note:
-            Uses DataUtils.extract_devices_data() internally and filters for
-            DeviceCategory.LOWCOST devices only.
-        """
-        data = pd.DataFrame()
-
-        for value in meta_data:
-            value = dict(value)
-            measurements = DataUtils.extract_devices_data(
-                start_date_time=value.get("start_date_time"),
-                end_date_time=value.get("end_date_time"),
-                device_numbers=[value.get("device_number")],
-                resolution=resolution,
-                device_category=DeviceCategory.LOWCOST,
-                date_frequency="1H",
-            )
-            if measurements.empty:
-                continue
-            measurements["latitude"] = value.get("latitude", None)
-            measurements["longitude"] = value.get("longitude", None)
-            data = data.append(measurements, ignore_index=True)
-
-        return data
-
-    @staticmethod
-    def extract_aggregated_mobile_devices_weather_data(
-        data: pd.DataFrame,
-    ) -> pd.DataFrame:
-        """
-        Extract and aggregate weather data for mobile devices based on their locations.
-
-        Groups mobile device data by location coordinates and extracts corresponding
-        weather information. This is used to correlate air quality measurements
-        with local weather conditions for mobile monitoring devices.
-
-        Args:
-            data (pd.DataFrame): DataFrame containing mobile device data with
-                               latitude and longitude columns
-
-        Returns:
-            pd.DataFrame: Aggregated weather data corresponding to the mobile
-                         device locations. Returns empty DataFrame if no weather
-                         data available for the locations.
-
-        Note:
-            Groups data by location coordinates to avoid duplicate weather
-            queries for devices at the same location.
-        """
-        weather_data = pd.DataFrame()
-        for _, station_data in data.groupby(
-            by=["station_code", "start_date_time", "end_date_time"]
-        ):
-            raw_data = WeatherDataUtils.query_raw_data_from_tahmo(
-                start_date_time=station_data.iloc[0]["start_date_time"],
-                end_date_time=station_data.iloc[0]["end_date_time"],
-                station_codes=[station_data.iloc[0]["station_code"]],
-            )
-            if raw_data.empty:
-                continue
-
-            raw_data = DataUtils.transform_weather_data(raw_data)
-            aggregated_data = DataUtils.aggregate_weather_data(raw_data)
-            aggregated_data["timestamp"] = pd.to_datetime(aggregated_data["timestamp"])
-
-            for _, row in station_data.iterrows():
-                device_weather_data = aggregated_data.copy()
-                device_weather_data["device_number"] = row["device_number"]
-                device_weather_data["distance"] = row["distance"]
-                weather_data = weather_data.append(
-                    device_weather_data, ignore_index=True
-                )
-
-        devices_weather_data = pd.DataFrame()
-        for _, device_weather_data in weather_data.groupby("device_number"):
-            for _, time_group in device_weather_data.groupby("timestamp"):
-                time_group.sort_values(ascending=True, by="distance", inplace=True)
-                time_group.fillna(method="bfill", inplace=True)
-                time_group.drop_duplicates(
-                    keep="first", subset=["timestamp"], inplace=True
-                )
-                time_group["device_number"] = device_weather_data.iloc[0][
-                    "device_number"
-                ]
-                del time_group["distance"]
-                devices_weather_data = devices_weather_data.append(
-                    time_group, ignore_index=True
-                )
-
-        return devices_weather_data
-
-    @staticmethod
-    def merge_aggregated_mobile_devices_data_and_weather_data(
-        measurements: pd.DataFrame, weather_data: pd.DataFrame
-    ) -> pd.DataFrame:
-        """
-        Merge mobile device measurements with corresponding weather data.
-
-        Combines air quality measurements from mobile devices with weather data
-        by timestamp and device_number. Handles column name conflicts by prefixing
-        measurement columns with "device_reading_" when similar columns exist
-        in both datasets.
-
-        Args:
-            measurements (pd.DataFrame): Mobile device air quality measurements
-                                       with timestamp and device_number columns
-            weather_data (pd.DataFrame): Weather data with timestamp and
-                                       device_number columns
-
-        Returns:
-            pd.DataFrame: Merged DataFrame containing both air quality measurements
-                         and weather data, joined on timestamp and device_number.
-                         Conflicting column names are prefixed appropriately.
-
-        Note:
-            Preserves timestamp and device_number as common join keys while
-            renaming other intersecting columns to avoid conflicts.
-        """
-        airqo_data_cols = measurements.columns.to_list()
-        weather_data_cols = weather_data.columns.to_list()
-        intersecting_cols = list(set(airqo_data_cols) & set(weather_data_cols))
-        intersecting_cols.remove("timestamp")
-        intersecting_cols.remove("device_number")
-
-        for col in intersecting_cols:
-            measurements.rename(
-                columns={col: f"device_reading_{col}_col"}, inplace=True
-            )
-
-        measurements["timestamp"] = pd.to_datetime(measurements["timestamp"])
-        measurements["device_number"] = measurements["device_number"].apply(
-            lambda x: pd.to_numeric(x, errors="coerce", downcast="integer")
-        )
-
-        weather_data["timestamp"] = pd.to_datetime(weather_data["timestamp"])
-        weather_data["device_number"] = weather_data["device_number"].apply(
-            lambda x: pd.to_numeric(x, errors="coerce", downcast="integer")
-        )
-
-        data = pd.merge(
-            measurements,
-            weather_data,
-            on=["device_number", "timestamp"],
-            how="left",
-        )
-
-        for col in intersecting_cols:
-            data[col].fillna(data[f"device_reading_{col}_col"], inplace=True)
-            del data[f"device_reading_{col}_col"]
-
-        return data
-
-    @staticmethod
-    def restructure_airqo_mobile_data_for_bigquery(data: pd.DataFrame) -> pd.DataFrame:
-        """
-        Restructure mobile device data to match BigQuery table schema.
-
-        Prepares AirQo mobile measurement data for BigQuery ingestion by adding
-        required columns and ensuring schema compatibility with the target table.
-
-        Args:
-            data (pd.DataFrame): Raw mobile device measurement data
-
-        Returns:
-            pd.DataFrame: Restructured DataFrame with proper columns and data types
-                         matching BigQuery airqo_mobile_measurements_table schema.
-                         Missing columns are added with appropriate default values.
-
-        Note:
-            Automatically adds 'network' column set to DeviceNetwork.AIRQO and
-            fills any missing columns based on target BigQuery table schema.
-        """
-        data["timestamp"] = pd.to_datetime(data["timestamp"])
-        data["network"] = DeviceNetwork.AIRQO.str
-        big_query_api = BigQueryApi()
-        cols = big_query_api.get_columns(
-            table=big_query_api.airqo_mobile_measurements_table
-        )
-        return DataValidationUtils.fill_missing_columns(data=data, cols=cols)
 
     @staticmethod
     def process_latest_data(
@@ -1254,11 +1027,111 @@ class AirQoDataUtils:
             "status": "deployed",
             "online_status": "offline",
         }
-        data_api = DataApi()
-        devices = data_api.get_devices(params=params)
+        devices = fetch_registry_metadata(MetaDataType.DEVICES, params=params)
         if devices is None or len(devices) == 0:
             return pd.DataFrame()
         return pd.DataFrame(devices)
+
+    @staticmethod
+    def extract_measurements_of_offline_devices(
+        devices: pd.DataFrame, run_time: datetime
+    ) -> pd.DataFrame:
+        """Return the hourly measurements of ``devices`` for the 6 hours before ``run_time``.
+
+        Raises:
+            AirflowFailException: If ``devices`` holds no device.
+        """
+        start_date_time = DateUtils.date_to_str(
+            run_time - timedelta(hours=6), str_format="%Y-%m-%dT%H:00:00Z"
+        )
+        end_date_time = DateUtils.date_to_str(run_time, str_format="%Y-%m-%dT%H:00:00Z")
+        if devices.empty:
+            raise AirflowFailException("No devices with missing data found")
+
+        return DataUtils.extract_data_from_bigquery(
+            start_date_time=start_date_time,
+            end_date_time=end_date_time,
+            device_category=DeviceCategory.LOWCOST,
+            datatype=DataType.AVERAGED,
+            frequency=Frequency.HOURLY,
+            data_filter={"device_id": devices["device_id"].tolist()},
+        )
+
+    @staticmethod
+    def extract_devices_missing_calibrated_data(run_time: datetime) -> pd.DataFrame:
+        """Return the device hours that lack calibrated data, from 24 hours before the start of the hour of ``run_time``."""
+        current_hour = run_time.replace(minute=0, second=0, microsecond=0)
+        start_date = DateUtils.format_datetime_by_unit_str(
+            current_hour - timedelta(hours=24), "hours_start"
+        )
+        return AirQoDataUtils.extract_devices_with_missing_data(start_date=start_date)
+
+    @staticmethod
+    def calibrate_missing_data(
+        device_data: pd.DataFrame, device_measurements: pd.DataFrame
+    ) -> pd.DataFrame:
+        """Calibrate the measurements of the device hours that ``device_data`` lists."""
+        filtered_data = pd.merge(
+            device_measurements,
+            device_data[["device_id", "timestamp"]],
+            on=["device_id", "timestamp"],
+            how="inner",
+        )
+        return AirQoDataUtils.calibrate_data(data=filtered_data, groupby="country")
+
+    @staticmethod
+    def extract_old_hourly_data(params: Dict[str, Any]) -> pd.DataFrame:
+        """Return the hourly measurements of the hour at the stored position of the old data stream.
+
+        Raises:
+            AirflowFailException: If the end of the hour lies after the ``end_date`` of ``params``.
+        """
+        from airflow.models import Variable
+
+        start = params.get("start_date", "2021-01-01T01:00:00Z")
+        end = datetime.strptime(
+            params.get("end_date", "2021-12-31T23:59:59Z"), "%Y-%m-%dT%H:%M:%SZ"
+        )
+
+        previous_date = Variable.get(
+            AirQoDataUtils.OLD_DATA_POSITION, default_var=start
+        )
+        if previous_date == start:
+            Variable.set(AirQoDataUtils.OLD_DATA_POSITION, previous_date)
+
+        hour_of_day = datetime.strptime(previous_date, "%Y-%m-%dT%H:%M:%SZ")
+        start_date_time = DateUtils.date_to_str(
+            hour_of_day, str_format="%Y-%m-%dT%H:00:00Z"
+        )
+        end_date_time = DateUtils.date_to_str(
+            hour_of_day, str_format="%Y-%m-%dT%H:59:59Z"
+        )
+
+        if hour_of_day + timedelta(minutes=59, seconds=59) > end:
+            raise AirflowFailException(f"Run expired on {end}")
+
+        return DataUtils.extract_data_from_bigquery(
+            DataType.AVERAGED,
+            start_date_time=start_date_time,
+            end_date_time=end_date_time,
+            frequency=Frequency.HOURLY,
+            device_category=DeviceCategory.GENERAL,
+        )
+
+    @staticmethod
+    def advance_old_data_position() -> None:
+        """Move the stored position of the old data stream to the next hour."""
+        from airflow.models import Variable
+
+        previous_date = datetime.strptime(
+            Variable.get(AirQoDataUtils.OLD_DATA_POSITION), "%Y-%m-%dT%H:%M:%SZ"
+        )
+        Variable.set(
+            AirQoDataUtils.OLD_DATA_POSITION,
+            DateUtils.date_to_str(
+                previous_date + timedelta(hours=1), str_format="%Y-%m-%dT%H:00:00Z"
+            ),
+        )
 
     @staticmethod
     def test_data(data: pd.DataFrame, bucket_name: str, destination_file: str):

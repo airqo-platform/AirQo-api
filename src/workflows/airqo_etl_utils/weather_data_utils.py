@@ -19,16 +19,29 @@ from .constants import (
     SITE_DAILY_FORECAST_MET_COLUMNS,
 )
 from .datautils import DataUtils
-from .openweather_api import OpenWeatherApi
+from .date import DateUtils
 from airqo_etl_utils.utils import Utils
-from airqo_etl_utils.sources import get_adapter
-from airqo_etl_utils.http_client import HttpClient
+from airqo_etl_utils.sources import fetch_from_adapter
+from airqo_etl_utils.sources.met_no_adapter import MET_NO
 
 logger = logging.getLogger("airflow.task")
 
 
 class WeatherDataUtils:
-    MET_NO_HEADERS = {"User-Agent": "AirQo-workflows/1.0 (data-engineering@airqo.net)"}
+    @staticmethod
+    def extract_hourly_weather_data(
+        start_date: datetime, end_date: datetime
+    ) -> pd.DataFrame:
+        """Return the hourly weather data from the start of the hour of ``start_date`` to the end of the hour of ``end_date``."""
+        return WeatherDataUtils.extract_weather_data(
+            DataType.AVERAGED,
+            start_date_time=DateUtils.format_datetime_by_unit_str(
+                start_date, "hours_start"
+            ),
+            end_date_time=DateUtils.format_datetime_by_unit_str(end_date, "hours_end"),
+            frequency=Frequency.HOURLY,
+            remove_outliers=False,
+        )
 
     @staticmethod
     def extract_weather_data(
@@ -94,42 +107,6 @@ class WeatherDataUtils:
         return data
 
     @staticmethod
-    def get_weather_stations(meta_data: List[Dict]) -> pd.DataFrame:
-        """
-        Retrieves the nearest weather stations for a list of metadata records and structures the data into a DataFrame.
-
-        This function takes a list of metadata records containing latitude and longitude values,
-        fetches the nearest weather stations for each record using the AirQo API, and returns a Pandas DataFrame
-        with relevant station information.
-
-        Args:
-            meta_data (List[Dict]): A list of dictionaries where each dictionary contains at least the `latitude` and `longitude` keys.
-
-        Returns:
-            pd.DataFrame: A DataFrame containing the original metadata along with the nearest weather station information. The resulting DataFrame includes columns such as `station_code` and `distance` to the station.
-        """
-        data = []
-        data_api = DataApi()
-
-        for record in meta_data:
-            weather_stations = data_api.get_nearest_weather_stations(
-                latitude=record.get("latitude"),
-                longitude=record.get("longitude"),
-            )
-            for station in weather_stations:
-                station = dict(station)
-                data.append(
-                    {
-                        **record,
-                        **{
-                            "station_code": station.get("code"),
-                            "distance": station.get("distance"),
-                        },
-                    }
-                )
-        return pd.DataFrame(data)
-
-    @staticmethod
     def query_raw_data_from_tahmo(
         start_date_time, end_date_time, station_codes: Optional[List] = None
     ) -> pd.DataFrame:
@@ -172,11 +149,9 @@ class WeatherDataUtils:
             data_source=DataSource.TAHMO,
         )
 
-        adapter = get_adapter(DeviceNetwork.TAHMO)
-        if adapter is None:
-            raise ValueError(f"No adapter available for network: {DeviceNetwork.TAHMO}")
-
-        measurements = adapter.fetch(device={"stations": station_codes}, dates=dates)
+        measurements = fetch_from_adapter(
+            DeviceNetwork.TAHMO, dates=dates, stations=station_codes
+        )
 
         if measurements.error is None:
             measurements = pd.DataFrame(measurements.data.get("records", []))
@@ -214,11 +189,15 @@ class WeatherDataUtils:
                 ValueError: If the `sites` DataFrame does not contain the required columns.
             """
 
-            with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
-                results = executor.map(
-                    OpenWeatherApi.get_current_weather_for_each_site,
-                    batch_of_coordinates,
+            def current_weather(site_coordinates: tuple) -> Dict[str, Any]:
+                result = fetch_from_adapter(
+                    DeviceNetwork.OPENWEATHER,
+                    site={"site_coordinates": site_coordinates},
                 )
+                return (result.data or {}).get("records") or {}
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
+                results = executor.map(current_weather, batch_of_coordinates)
             return [
                 {
                     "timestamp": datetime.fromtimestamp(
@@ -401,24 +380,19 @@ class WeatherDataUtils:
         if coordinate_buckets.empty:
             return pd.DataFrame()
 
-        # Keep MET.no concurrency moderate and align the HTTP pool with the worker count.
+        # The load on MET Norway stays moderate: at most 8 requests run at one time.
         max_workers = min(8, max(1, len(coordinate_buckets)))
-        client = HttpClient(
-            timeout=20,
-            pool_connections=max_workers,
-            pool_maxsize=max_workers,
-        )
 
         def fetch_bucket(row: pd.Series) -> pd.DataFrame:
             try:
-                payload = client.get_json(
-                    Config.MET_NO_BASE_URL,
-                    params={
-                        "lat": row["met_no_query_latitude"],
-                        "lon": row["met_no_query_longitude"],
+                result = fetch_from_adapter(
+                    MET_NO,
+                    site={
+                        "latitude": row["met_no_query_latitude"],
+                        "longitude": row["met_no_query_longitude"],
                     },
-                    headers=WeatherDataUtils.MET_NO_HEADERS,
                 )
+                payload = (result.data or {}).get("records") or []
                 return WeatherDataUtils._parse_met_no_hourly_payload(
                     payload,
                     query_latitude=row["met_no_query_latitude"],
@@ -475,22 +449,17 @@ class WeatherDataUtils:
             return pd.DataFrame()
 
         max_workers = min(8, max(1, len(coordinate_buckets)))
-        client = HttpClient(
-            timeout=20,
-            pool_connections=max_workers,
-            pool_maxsize=max_workers,
-        )
 
         def fetch_bucket(row: pd.Series) -> pd.DataFrame:
             try:
-                payload = client.get_json(
-                    Config.MET_NO_BASE_URL,
-                    params={
-                        "lat": row["met_no_query_latitude"],
-                        "lon": row["met_no_query_longitude"],
+                result = fetch_from_adapter(
+                    MET_NO,
+                    site={
+                        "latitude": row["met_no_query_latitude"],
+                        "longitude": row["met_no_query_longitude"],
                     },
-                    headers=WeatherDataUtils.MET_NO_HEADERS,
                 )
+                payload = (result.data or {}).get("records") or []
                 return WeatherDataUtils._parse_met_no_hourly_payload(
                     payload,
                     query_latitude=row["met_no_query_latitude"],

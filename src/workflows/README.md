@@ -50,23 +50,22 @@ source venv/Scripts/activate
 pip install -r dev-requirements.txt
 ```
 
-### Test e.g  quarterly site forecast training locally
+### Running the tests
 
+The unit tests and the DAG import test run inside the workflows image, with only `airqo_etl_utils/` and `dags/` mounted, read-only, and stub settings. No `.env` file or credentials are needed. Docker must be running.
 
 ```bash
-python src/workflows/airqo_etl_utils/tests/forecast.py
-or
-python src/workflows/airqo_etl_utils/tests/test_7days_forecast.py  
-Test all
-python -m pytest airqo_etl_utils\tests
+# Build the image, then run every test
+./run-tests.sh
+
+# Run one test file, with extra pytest arguments
+./run-tests.sh airqo_etl_utils/tests/test_data_sources.py -q
+
+# Run against an image that is already built
+IMAGE=airqo-workflows:test SKIP_BUILD=1 ./run-tests.sh
 ```
 
-Required `.env` values for this test:
-
-- `GOOGLE_APPLICATION_CREDENTIALS`
-- `GOOGLE_CLOUD_PROJECT_ID`
-- `BIGQUERY_ANALYTICS_TABLE`
-- `FORECAST_MODELS_BUCKET`
+The DAG import test (`airqo_etl_utils/tests/test_dag_imports.py`) loads every file in `dags/` and fails on any import error.
 
 ## 2. Running using Docker
 

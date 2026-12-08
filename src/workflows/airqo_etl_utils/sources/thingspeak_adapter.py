@@ -1,4 +1,4 @@
-from typing import List, Dict, Tuple, Any
+from typing import List, Dict, Tuple, Any, Optional
 
 from .adapter import DataSourceAdapter
 from .http_client import HttpClient
@@ -8,86 +8,62 @@ from ..utils import Utils, Result
 
 
 class ThingSpeakAdapter(DataSourceAdapter):
+    """Fetch the feeds of a ThingSpeak channel for one device within date windows.
+
+    ``device`` carries ``device_number`` (the channel id) and ``key`` (the read key, which may be encrypted).
+
+    ThingSpeak returns at most 8000 entries per `feeds.json` request. Each (start, end)
+    tuple in `dates` is one request, so a range that holds more than 8000 entries for a
+    channel comes back trimmed. Keep each range narrow enough to stay under that limit,
+    for example with `date_frequency="1H"` in `DataUtils.extract_devices_data`.
+    """
+
     def __init__(self) -> None:
         self.client = HttpClient()
+        self._read_key: Optional[str] = None
 
-    def fetch(
+    def _pre_fetch(
         self,
         device: Dict[str, Any],
-        dates: List[Tuple[str, str]],
-        resolution: Any = None,
-    ) -> Result:
-        """Fetch data from a ThingSpeak channel for a specific device within time ranges.
-
-        Args:
-            device (Dict[str, Any]): Device dictionary. Expected keys:
-                - `device_number` (int): ThingSpeak channel id
-                - `key` (str): Read API key for the channel (may be encrypted)
-            dates (List[Tuple[str, str]]): List of (start_iso, end_iso) tuples (ISO 8601 strings).
-            resolution (Any): Unused for ThingSpeak but kept for interface compatibility.
-
-        Returns:
-            Result: `Result.data` is a dict with:
-                - `records`: List[dict] of ThingSpeak `feeds` entries
-                - `meta`: dict with ThingSpeak `channel` metadata
-            `Result.error` contains an error message or `None` on success.
-
-        Raises:
-            requests.exceptions.RequestException: For HTTP request issues via the shared `HttpClient`.
-            ValueError: If response data cannot be parsed as JSON.
-            Exception: For any other unexpected errors.
-
-        Note:
-            ThingSpeak returns at most 8000 entries per `feeds.json` request. Each (start, end)
-            tuple in `dates` is one request, so a range that holds more than 8000 entries for a
-            channel comes back trimmed. Keep each range narrow enough to stay under that limit,
-            for example with `date_frequency="1H"` in `DataUtils.extract_devices_data`.
-        """
-        device_number = device.get("device_number")
-        key = device.get("key")
-        data: List[Dict[str, Any]] = []
-        meta: Dict[str, Any] = {}
-        if device_number is None:
+        dates: Optional[List[Tuple[str, str]]],
+        resolution: Any,
+    ) -> Optional[Result]:
+        if device.get("device_number") is None:
             return Result(
                 data={"records": [], "meta": {}},
                 error="Missing device_number",
             )
 
-        # decrypt key only when it appears to be an encrypted token (Fernet tokens start with 'gAAAA')
+        key = device.get("key")
+        # A stored read key is a Fernet token, and every Fernet token starts with "gAAAA".
         if isinstance(key, str) and key.startswith("gAAAA"):
             try:
                 decrypted = Utils.decrypt_key(bytes(key, "utf-8"))
                 if decrypted:
                     key = decrypted
             except Exception:
-                # preserve previous behaviour: if decryption fails, continue with raw key
                 pass
+        self._read_key = key
+        return None
 
+    def _fetch_page(
+        self,
+        device: Dict[str, Any],
+        start: str,
+        end: str,
+        resolution: Any,
+        records: List[Dict[str, Any]],
+    ) -> Optional[Dict[str, Any]]:
         base_url = configuration.THINGSPEAK_CHANNEL_URL
-        for start, end in dates:
-            try:
-                url = f"{base_url}{int(device_number)}/feeds.json"
-                params = {"start": start, "end": end, "api_key": key}
-                response = self.client.get_json(url, params=params)
-                if (
-                    response != -1
-                    and isinstance(response, dict)
-                    and "feeds" in response
-                ):
-                    feeds = response.get("feeds", [])
-                    if feeds:
-                        data.extend(feeds)
-                    channel = response.get("channel", {})
-                    if channel:
-                        meta = channel
-            except Exception:
-                # Maintain backward-compatible resilience: ignore individual failures
-                continue
-
-        return Result(
-            data={"records": data or [], "meta": meta or {}},
-            error=None if data else "No data retrieved",
-        )
+        url = f"{base_url}{int(device.get('device_number'))}/feeds.json"
+        params = {"start": start, "end": end, "api_key": self._read_key}
+        response = self.client.get_json(url, params=params)
+        if response != -1 and isinstance(response, dict) and "feeds" in response:
+            feeds = response.get("feeds", [])
+            if feeds:
+                records.extend(feeds)
+            return response.get("channel", {})
+        return None
 
 
 # Self-register with the adapter registry
