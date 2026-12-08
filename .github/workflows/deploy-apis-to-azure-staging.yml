@@ -68,12 +68,10 @@ jobs:
           BEFORE: ${{ github.event.before }}
           SHA: ${{ github.sha }}
         run: |
+          set -e -o pipefail
           echo "=============== list modified files ==============="
-          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || [ -z "$BEFORE" ]; then
-            git diff-tree --no-commit-id --name-only -r "$SHA" | tee files.txt
-          else
-            git diff --name-only "$BEFORE" "$SHA" | tee files.txt
-          fi
+          git diff --name-only "$BEFORE" "$SHA" > files.txt
+          cat files.txt
 
           for key in run_auth_service run_device_registry run_analytics run_beacon_api run_predict run_meta_data run_view run_calibrate run_workflows run_spatial run_website_api run_nginx run_redis; do
             echo "${key}=false" >> "$GITHUB_OUTPUT"
