@@ -5,6 +5,7 @@ import numpy as np
 from datetime import datetime, timezone
 from google.api_core import exceptions as google_api_exceptions
 import pytest
+from airqo_etl_utils.data_api import DataApi
 from airqo_etl_utils.datautils import DataUtils
 from .conftest import (
     # Fixtures and mocks
@@ -72,6 +73,96 @@ class TestsDevices:
         ):
             DataUtils.get_devices()
 
+    def test_fetch_devices_from_api(self):
+        """Fails when the devices table from the registry changes, or when the read keys of another network are requested."""
+        registry_devices = [
+            {
+                "device_id": "aq_01",
+                "site_id": "site1",
+                "site_location": "Kampala",
+                "device_category": "lowcost",
+                "device_manufacturer": "airqo",
+                "device_maintenance": "2026-06-01T10:00:00.000Z",
+                "_id": "device1",
+                "network": "airqo",
+                "status": "deployed",
+                "isActive": True,
+                "authRequired": False,
+                "device_number": 12345,
+                "readKey": "encrypted-read-key",
+            },
+            {
+                "device_id": "iq_01",
+                "site_id": "site2",
+                "site_location": "Jinja",
+                "device_category": "lowcost",
+                "device_manufacturer": "iqair",
+                "device_maintenance": None,
+                "_id": "device2",
+                "network": "iqair",
+                "status": "not deployed",
+                "isActive": False,
+                "authRequired": False,
+                "device_number": None,
+                "readKey": None,
+            },
+        ]
+        with patch.object(
+            DataApi, "get_devices", return_value=registry_devices
+        ) as mock_get_devices, patch.object(
+            DataApi, "get_thingspeak_read_keys", return_value={12345: "read-key"}
+        ) as mock_get_keys:
+            devices = DataUtils.fetch_devices_from_api()
+
+        mock_get_devices.assert_called_once_with()
+        assert mock_get_keys.call_args.args[0]["device_id"].tolist() == ["aq_01"]
+        expected = pd.DataFrame(
+            [
+                {
+                    "device_id": "aq_01",
+                    "site_id": "site1",
+                    "site_location": "Kampala",
+                    "device_category": "lowcost",
+                    "device_manufacturer": "airqo",
+                    "device_maintenance": "2026-06-01T10:00:00.000Z",
+                    "id": "device1",
+                    "network": "airqo",
+                    "deployed": True,
+                    "active": True,
+                    "auth_required": False,
+                    "device_number": 12345,
+                    "readKey": "encrypted-read-key",
+                    "key": "read-key",
+                },
+                {
+                    "device_id": "iq_01",
+                    "site_id": "site2",
+                    "site_location": "Jinja",
+                    "device_category": "lowcost",
+                    "device_manufacturer": "iqair",
+                    "device_maintenance": None,
+                    "id": "device2",
+                    "network": "iqair",
+                    "deployed": False,
+                    "active": False,
+                    "auth_required": False,
+                    "device_number": -1,
+                    "readKey": None,
+                    "key": np.nan,
+                },
+            ]
+        )
+        pd.testing.assert_frame_equal(devices, expected)
+
+    def test_fetch_devices_from_api_gives_an_empty_table_when_the_registry_call_fails(
+        self,
+    ):
+        """Fails when a failed registry call for devices raises out of the fetch."""
+        with patch.object(DataApi, "get_devices", side_effect=AttributeError()):
+            devices = DataUtils.fetch_devices_from_api()
+
+        assert devices.empty
+
 
 class TestSites:
     def test_successful_load_of_sites_from_cache(
@@ -135,8 +226,71 @@ class TestSites:
         ):
             DataUtils.get_sites()
 
+    def test_fetch_sites_from_api(self):
+        """Fails when the sites table from the registry changes, or when the registry request names a network."""
+        registry_sites = [
+            {
+                "_id": "site1",
+                "name": "Makerere",
+                "network": "airqo",
+                "latitude": 0.33,
+                "longitude": 32.57,
+                "approximate_latitude": 0.33,
+                "approximate_longitude": 32.57,
+                "search_name": "Makerere University",
+                "location_name": "Kampala, Uganda",
+            }
+        ]
+        with patch.object(
+            DataApi, "get_sites", return_value=registry_sites
+        ) as mock_get_sites:
+            sites = DataUtils().fetch_sites_from_api()
+
+        mock_get_sites.assert_called_once_with()
+        expected = pd.DataFrame(
+            [
+                {
+                    "id": "site1",
+                    "name": "Makerere",
+                    "network": "airqo",
+                    "latitude": 0.33,
+                    "longitude": 32.57,
+                    "approximate_latitude": 0.33,
+                    "approximate_longitude": 32.57,
+                    "display_name": "Makerere University",
+                    "display_location": "Kampala, Uganda",
+                }
+            ]
+        )
+        pd.testing.assert_frame_equal(sites, expected)
+
+    def test_fetch_sites_from_api_gives_an_empty_table_when_the_registry_call_fails(
+        self,
+    ):
+        """Fails when a failed registry call for sites raises out of the fetch."""
+        with patch.object(DataApi, "get_sites", side_effect=AttributeError()):
+            sites = DataUtils().fetch_sites_from_api()
+
+        assert sites.empty
+
 
 class Test_BigQuery:
+    def test_format_data_for_bigquery_without_rows(self, mock_bigquery_api):
+        """Fails when a table without rows stops the BigQuery formatting with an error."""
+        mock_bigquery_api.get_columns.return_value = ["timestamp"]
+        with patch.object(
+            DataUtils,
+            "_get_table",
+            return_value=("project.dataset.raw_measurements", ["timestamp", "pm2_5"]),
+        ):
+            data, table = DataUtils.format_data_for_bigquery(
+                pd.DataFrame(), DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
+            )
+
+        assert data.empty
+        assert list(data.columns) == ["timestamp", "pm2_5"]
+        assert table == "project.dataset.raw_measurements"
+
     def test_lc_raw_data_extract_data_from_bigquery_success(
         self,
         lc_raw_data,
@@ -431,7 +585,7 @@ class Test_BigQuery:
 
 
 class TestComputeDeviceSiteMetadata(unittest.TestCase):
-    @patch("airqo_etl_utils.datautils.BigQueryApi")
+    @patch("airqo_etl_utils.datautils.metadata.BigQueryApi")
     def test_compute_device_site_metadata_success(self, MockBigQueryApi):
         """Test successful computation of device site metadata."""
         mock_bigquery_api = MockBigQueryApi.return_value
@@ -467,7 +621,7 @@ class TestComputeDeviceSiteMetadata(unittest.TestCase):
         self.assertIn("next_offset_date", result.columns)
         self.assertEqual(result.iloc[0]["pollutant"], "pm2_5")
 
-    @patch("airqo_etl_utils.datautils.BigQueryApi")
+    @patch("airqo_etl_utils.datautils.metadata.BigQueryApi")
     def test_compute_device_site_metadata_empty_data(self, MockBigQueryApi):
         """Test handling of empty data from BigQuery."""
         mock_bigquery_api = MockBigQueryApi.return_value
@@ -492,7 +646,7 @@ class TestComputeDeviceSiteMetadata(unittest.TestCase):
     @patch(
         "airqo_etl_utils.datautils.DataUtils.compute_device_site_metadata_per_device"
     )
-    @patch("airqo_etl_utils.datautils.BigQueryApi")
+    @patch("airqo_etl_utils.datautils.metadata.BigQueryApi")
     def test_compute_device_site_metadata_future_end_date(
         self, mock_bigquery_api, mock_compute_metadata
     ):
@@ -547,7 +701,7 @@ class TestComputeDeviceSiteMetadata(unittest.TestCase):
 
 
 class TestExtractMostRecentMetadataRecord(unittest.TestCase):
-    @patch("airqo_etl_utils.datautils.BigQueryApi")
+    @patch("airqo_etl_utils.datautils.extract.BigQueryApi")
     @patch("airqo_etl_utils.datautils.DataUtils._get_metadata_table")
     def test_extract_most_recent_metadata_record_success(
         self, mock_get_metadata_table, MockBigQueryApi
@@ -587,7 +741,7 @@ class TestExtractMostRecentMetadataRecord(unittest.TestCase):
             order="Desc",
         )
 
-    @patch("airqo_etl_utils.datautils.BigQueryApi")
+    @patch("airqo_etl_utils.datautils.extract.BigQueryApi")
     @patch("airqo_etl_utils.datautils.DataUtils._get_metadata_table")
     def test_extract_most_recent_metadata_record_empty_data(
         self, mock_get_metadata_table, MockBigQueryApi
@@ -625,7 +779,7 @@ class TestExtractMostRecentMetadataRecord(unittest.TestCase):
             order="Desc",
         )
 
-    @patch("airqo_etl_utils.datautils.BigQueryApi")
+    @patch("airqo_etl_utils.datautils.extract.BigQueryApi")
     @patch("airqo_etl_utils.datautils.DataUtils._get_metadata_table")
     def test_extract_most_recent_metadata_record_table_not_found(
         self, mock_get_metadata_table, MockBigQueryApi
@@ -661,7 +815,7 @@ class TestExtractMostRecentMetadataRecord(unittest.TestCase):
             order="Desc",
         )
 
-    @patch("airqo_etl_utils.datautils.BigQueryApi")
+    @patch("airqo_etl_utils.datautils.extract.BigQueryApi")
     @patch("airqo_etl_utils.datautils.DataUtils._get_metadata_table")
     def test_extract_most_recent_metadata_record_query_error(
         self, mock_get_metadata_table, MockBigQueryApi

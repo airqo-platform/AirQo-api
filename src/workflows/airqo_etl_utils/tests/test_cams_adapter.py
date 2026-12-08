@@ -313,7 +313,7 @@ def test_fetch_returns_result_error_on_download_failure(tmp_path):
 def test_download_variable_calls_cdsapi_correctly():
     mock_client = MagicMock()
     with patch(
-        "airqo_etl_utils.sources.cams_cds_adapter.cdsapi.Client",
+        "cdsapi.Client",
         return_value=mock_client,
     ):
         CAMSAdapter._download_variable(
@@ -340,7 +340,7 @@ def test_download_variable_calls_cdsapi_correctly():
 def test_download_variable_zero_run_hour_formats_correctly():
     mock_client = MagicMock()
     with patch(
-        "airqo_etl_utils.sources.cams_cds_adapter.cdsapi.Client",
+        "cdsapi.Client",
         return_value=mock_client,
     ):
         CAMSAdapter._download_variable(
@@ -359,7 +359,7 @@ def test_download_variable_reraises_on_cds_error():
     mock_client = MagicMock()
     mock_client.retrieve.side_effect = Exception("server error")
     with patch(
-        "airqo_etl_utils.sources.cams_cds_adapter.cdsapi.Client",
+        "cdsapi.Client",
         return_value=mock_client,
     ):
         with pytest.raises(Exception, match="CAMS download failed"):

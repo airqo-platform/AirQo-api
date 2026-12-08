@@ -38,7 +38,7 @@ class PurpleDataUtils:
             },
             inplace=True,
         )
-        data["network"] = DeviceNetwork.NASA
+        data["network"] = DeviceNetwork.NASA.str
         return data
 
     @staticmethod
@@ -54,6 +54,10 @@ class PurpleDataUtils:
         Returns:
             pd.DataFrame: DataFrame formatted and schema-aligned for BigQuery ingestion.
         """
+        # A run without data is a success, so an empty table goes through without preparation.
+        if data.empty:
+            return data
+
         data["timestamp"] = data["timestamp"].apply(pd.to_datetime)
         big_query_api = BigQueryApi()
         cols = big_query_api.get_columns(table=big_query_api.raw_measurements_table)

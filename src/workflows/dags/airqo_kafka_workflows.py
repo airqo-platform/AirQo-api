@@ -1,4 +1,4 @@
-from airflow.decorators import dag, task
+from airflow.sdk import dag, task
 
 from airqo_etl_utils.config import configuration
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
@@ -18,12 +18,12 @@ from typing import List, Dict, Any
 )
 def airqo_devices_data():
     import pandas as pd
-    from airqo_etl_utils.data_api import DataApi
+    from airqo_etl_utils.constants import MetaDataType
+    from airqo_etl_utils.sources.airqo_metadata_adapter import fetch_registry_metadata
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def extract_devices() -> pd.DataFrame:
-        airqo_api = DataApi()
-        return airqo_api.get_devices()
+        return fetch_registry_metadata(MetaDataType.DEVICES)
 
     @task()
     def transform_devices(devices: List[Dict[str, Any]], **kwargs) -> pd.DataFrame:
@@ -36,15 +36,11 @@ def airqo_devices_data():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_device_data_to_broker(devices: pd.DataFrame) -> None:
-        from airqo_etl_utils.message_broker_utils import MessageBrokerUtils
+        from airqo_etl_utils.datautils import DataUtils
 
-        if not devices.empty:
-            broker = MessageBrokerUtils()
-            broker.publish_to_topic(
-                topic=configuration.DEVICES_TOPIC,
-                data=devices,
-                column_key="device_name",
-            )
+        DataUtils.send_devices_to_message_broker(
+            devices, topic=configuration.DEVICES_TOPIC
+        )
 
     extracted_devices = extract_devices()
     transformed_devices = transform_devices(extracted_devices)

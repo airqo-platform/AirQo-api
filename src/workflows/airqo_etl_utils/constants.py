@@ -127,6 +127,9 @@ class MetaDataType(IntEnum):
         COHORTS: (TBD)
         SENSORPOSITIONS: (TBD)
         DATAQUALITYCHECKS: Data quality checks metadata. Can be device or site specific.
+        SITES_META_DATA: Geographic details of the sites.
+        GRIDS_SITES: The sites of each grid.
+        COHORTS_DEVICES: The devices of each cohort.
     """
 
     DEVICES = 1
@@ -136,6 +139,9 @@ class MetaDataType(IntEnum):
     COHORTS = 5
     SENSORPOSITIONS = 6
     DATAQUALITYCHECKS = 7
+    SITES_META_DATA = 8
+    GRIDS_SITES = 9
+    COHORTS_DEVICES = 10
 
     def __str__(self) -> str:
         return self.name.lower()

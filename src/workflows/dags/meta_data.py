@@ -1,10 +1,11 @@
-from airflow.decorators import dag, task
+from airflow.sdk import dag, task
 import pandas as pd
 from datetime import timedelta
 
 from airqo_etl_utils.meta_data_utils import MetaDataUtils
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
 from airqo_etl_utils.bigquery_api import BigQueryApi
+from airqo_etl_utils.destinations import BIGQUERY, MERGE, send_to_destination
 from dag_docs import (
     extract_store_devices_data_in_temp_store,
     extract_store_sites_data_in_temp_store,
@@ -20,7 +21,6 @@ from airqo_etl_utils.constants import (
 )
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.config import configuration as Config
-from airqo_etl_utils.storage import GCSFileStorage, FileStorage
 
 
 @dag(
@@ -37,9 +37,12 @@ def update_big_query_airqlouds_sites_and_devices():
 
     @task()
     def load_airqlouds(data: pd.DataFrame):
-        bigq_api = BigQueryApi()
-        bigq_api.update_meta_data(
-            data, bigq_api.airqlouds_table, MetaDataType.AIRQLOUDS
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_AIRQLOUDS_TABLE,
+            mode=MERGE,
+            component=MetaDataType.AIRQLOUDS,
         )
 
     @task()
@@ -53,10 +56,11 @@ def update_big_query_airqlouds_sites_and_devices():
 
     @task()
     def load_sites(data: pd.DataFrame):
-        big_query_api = BigQueryApi()
-        big_query_api.update_meta_data(
-            dataframe=data,
-            table=big_query_api.sites_table,
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_SITES_SITES_TABLE,
+            mode=MERGE,
             component=MetaDataType.SITES,
         )
 
@@ -66,7 +70,13 @@ def update_big_query_airqlouds_sites_and_devices():
 
     @task()
     def load_sites_meta_data(data: pd.DataFrame):
-        BigQueryApi().update_sites_meta_data(dataframe=data)
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_SITES_META_DATA_TABLE,
+            mode=MERGE,
+            component=MetaDataType.SITES_META_DATA,
+        )
 
     @task()
     def extract_devices():
@@ -74,10 +84,11 @@ def update_big_query_airqlouds_sites_and_devices():
 
     @task()
     def load_devices(data: pd.DataFrame):
-        big_query_api = BigQueryApi()
-        big_query_api.update_meta_data(
-            dataframe=data,
-            table=big_query_api.devices_table,
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_DEVICES_DEVICES_TABLE,
+            mode=MERGE,
             component=MetaDataType.DEVICES,
         )
 
@@ -106,8 +117,13 @@ def update_big_query_grids_cohorts_sites_and_devices():
 
     @task()
     def load_grids(data: pd.DataFrame):
-        bigq_api = BigQueryApi()
-        bigq_api.update_meta_data(data, bigq_api.grids_table, MetaDataType.GRIDS)
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_GRIDS_TABLE,
+            mode=MERGE,
+            component=MetaDataType.GRIDS,
+        )
 
     @task()
     def extract_cohorts() -> pd.DataFrame:
@@ -115,18 +131,35 @@ def update_big_query_grids_cohorts_sites_and_devices():
 
     @task()
     def load_cohorts(data: pd.DataFrame):
-        bigq_api = BigQueryApi()
-        bigq_api.update_meta_data(data, bigq_api.cohorts_table, MetaDataType.COHORTS)
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_COHORTS_TABLE,
+            mode=MERGE,
+            component=MetaDataType.COHORTS,
+        )
 
     @task()
     def update_grid_sites_table(data: pd.DataFrame):
         data = MetaDataUtils.merge_grids_and_sites(data)
-        BigQueryApi().update_grids_sites_table(data)
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_GRIDS_SITES_TABLE,
+            mode=MERGE,
+            component=MetaDataType.GRIDS_SITES,
+        )
 
     @task()
     def update_cohort_devices_table(data: pd.DataFrame):
         data = MetaDataUtils.merge_cohorts_and_devices(data)
-        BigQueryApi().update_cohorts_devices_table(data)
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_COHORTS_DEVICES_TABLE,
+            mode=MERGE,
+            component=MetaDataType.COHORTS_DEVICES,
+        )
 
     @task()
     def extract_sites() -> pd.DataFrame:
@@ -134,10 +167,11 @@ def update_big_query_grids_cohorts_sites_and_devices():
 
     @task()
     def load_sites(data: pd.DataFrame):
-        big_query_api = BigQueryApi()
-        big_query_api.update_meta_data(
-            dataframe=data,
-            table=big_query_api.sites_table,
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_SITES_SITES_TABLE,
+            mode=MERGE,
             component=MetaDataType.SITES,
         )
 
@@ -147,7 +181,13 @@ def update_big_query_grids_cohorts_sites_and_devices():
 
     @task()
     def load_sites_meta_data(data: pd.DataFrame):
-        BigQueryApi().update_sites_meta_data(dataframe=data)
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_SITES_META_DATA_TABLE,
+            mode=MERGE,
+            component=MetaDataType.SITES_META_DATA,
+        )
 
     @task()
     def extract_devices():
@@ -155,10 +195,11 @@ def update_big_query_grids_cohorts_sites_and_devices():
 
     @task()
     def load_devices(data: pd.DataFrame):
-        big_query_api = BigQueryApi()
-        big_query_api.update_meta_data(
-            dataframe=data,
-            table=big_query_api.devices_table,
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=Config.BIGQUERY_DEVICES_DEVICES_TABLE,
+            mode=MERGE,
             component=MetaDataType.DEVICES,
         )
 
@@ -222,14 +263,7 @@ def cache_devices_data():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def store_devices(devices: pd.DataFrame) -> None:
-        storage: FileStorage = GCSFileStorage()
-        if not devices.empty and storage is not None:
-            storage.upload_dataframe(
-                Config.AIRFLOW_XCOM_BUCKET,
-                devices,
-                destination_file="devices.csv",
-                format="csv",
-            )
+        MetaDataUtils.store_in_temp_storage(devices, destination_file="devices.csv")
 
     extracted_devices = extract_devices()
     store_devices(extracted_devices)
@@ -256,20 +290,15 @@ def compute_store_devices_metadata():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def store_computed_metadata(data: pd.DataFrame) -> None:
-        if not data.empty:
-            data, table = DataUtils.format_data_for_bigquery(
-                data,
-                DataType.EXTRAS,
-                DeviceCategory.LOWCOST,
-                Frequency.WEEKLY,
-                device_network=DeviceNetwork.AIRQO,
-                extra_type=MetaDataType.DEVICES,
-            )
-            big_query_api = BigQueryApi()
-            big_query_api.load_data(
-                dataframe=data,
-                table=table,
-            )
+        DataUtils.send_to_bigquery(
+            data,
+            DataType.EXTRAS,
+            DeviceCategory.LOWCOST,
+            Frequency.WEEKLY,
+            device_network=DeviceNetwork.AIRQO,
+            extra_type=MetaDataType.DEVICES,
+            skip_empty=True,
+        )
 
     extracted_devices = extract_compute_devices_metadata()
     store_computed_metadata(extracted_devices)
@@ -296,20 +325,15 @@ def compute_store_devices_metadata_monthly():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def store_computed_metadata(data: pd.DataFrame) -> None:
-        if not data.empty:
-            data, table = DataUtils.format_data_for_bigquery(
-                data,
-                DataType.EXTRAS,
-                DeviceCategory.LOWCOST,
-                Frequency.MONTHLY,
-                device_network=DeviceNetwork.AIRQO,
-                extra_type=MetaDataType.DEVICES,
-            )
-            big_query_api = BigQueryApi()
-            big_query_api.load_data(
-                dataframe=data,
-                table=table,
-            )
+        DataUtils.send_to_bigquery(
+            data,
+            DataType.EXTRAS,
+            DeviceCategory.LOWCOST,
+            Frequency.MONTHLY,
+            device_network=DeviceNetwork.AIRQO,
+            extra_type=MetaDataType.DEVICES,
+            skip_empty=True,
+        )
 
     extracted_devices = extract_compute_devices_metadata()
     store_computed_metadata(extracted_devices)
@@ -334,22 +358,19 @@ def compute_store_devices_baseline_weekly():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def store_computed_baseline_data(data: pd.DataFrame) -> None:
-        if not data.empty:
-            data, table = DataUtils.format_data_for_bigquery(
-                data,
-                DataType.EXTRAS,
-                DeviceCategory.LOWCOST,
-                Frequency.WEEKLY,
-                device_network=DeviceNetwork.AIRQO,
-                extra_type=MetaDataType.DATAQUALITYCHECKS,
-            )
-            big_query_api = BigQueryApi()
-            big_query_api.load_data(dataframe=data, table=table)
+        DataUtils.send_to_bigquery(
+            data,
+            DataType.EXTRAS,
+            DeviceCategory.LOWCOST,
+            Frequency.WEEKLY,
+            device_network=DeviceNetwork.AIRQO,
+            extra_type=MetaDataType.DATAQUALITYCHECKS,
+            skip_empty=True,
+        )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def update_computed_data_table(data: pd.DataFrame) -> None:
-        if not data.empty:
-            MetaDataUtils.update_computed_data_table(data)
+        MetaDataUtils.update_computed_data_table(data)
 
     extracted_devices = extract_compute_devices_baeline()
     store_computed_baseline_data(extracted_devices)
@@ -376,17 +397,15 @@ def compute_store_devices_baseline_monthly():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def store_computed_baseline_data(data: pd.DataFrame) -> None:
-        if not data.empty:
-            data, table = DataUtils.format_data_for_bigquery(
-                data,
-                DataType.EXTRAS,
-                DeviceCategory.LOWCOST,
-                Frequency.MONTHLY,
-                device_network=DeviceNetwork.AIRQO,
-                extra_type=MetaDataType.DATAQUALITYCHECKS,
-            )
-            big_query_api = BigQueryApi()
-            big_query_api.load_data(dataframe=data, table=table)
+        DataUtils.send_to_bigquery(
+            data,
+            DataType.EXTRAS,
+            DeviceCategory.LOWCOST,
+            Frequency.MONTHLY,
+            device_network=DeviceNetwork.AIRQO,
+            extra_type=MetaDataType.DATAQUALITYCHECKS,
+            skip_empty=True,
+        )
 
     extracted_devices = extract_compute_devices_baeline()
     store_computed_baseline_data(extracted_devices)
@@ -408,14 +427,7 @@ def cache_sites_data():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def store_sites(sites: pd.DataFrame) -> None:
-        storage: FileStorage = GCSFileStorage()
-        if not sites.empty and storage is not None:
-            storage.upload_dataframe(
-                Config.AIRFLOW_XCOM_BUCKET,
-                sites,
-                destination_file="sites.csv",
-                format="csv",
-            )
+        MetaDataUtils.store_in_temp_storage(sites, destination_file="sites.csv")
 
     extracted_sites = extract_sites()
     store_sites(extracted_sites)

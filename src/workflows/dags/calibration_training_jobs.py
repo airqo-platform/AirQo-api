@@ -8,15 +8,15 @@ beats the incumbent on all three metrics (R², MAE, RMSE).
 Schedule: monthly on the 1st at 03:00 UTC.
 """
 
-from datetime import datetime
+from airflow.sdk import dag, task
 
-from airflow.decorators import dag, task
-from dateutil.relativedelta import relativedelta
-
-from airqo_etl_utils.calibration import CalibrationPipeline
 from airqo_etl_utils.config import configuration
 from airqo_etl_utils.date import DateUtils
+from airqo_etl_utils.lazy_imports import LazyAttr
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
+
+# The calibration module loads when a task runs, so that Airflow reads this file fast.
+CalibrationPipeline = LazyAttr("airqo_etl_utils.calibration", "CalibrationPipeline")
 
 from dag_docs import calibration_model_training_doc
 
@@ -24,7 +24,11 @@ from dag_docs import calibration_model_training_doc
 @dag(
     dag_id="AirQo-calibration-model-training",
     schedule="0 3 1 * *",
-    default_args=AirflowUtils.dag_default_configs(),
+    default_args={
+        **AirflowUtils.dag_default_configs(),
+        "queue": AirflowUtils.ML_TRAINING_QUEUE,
+        "pool": AirflowUtils.ML_TRAINING_POOL,
+    },
     catchup=False,
     tags=["airqo", "calibration", "training-job", "ml"],
     doc_md=calibration_model_training_doc,
@@ -33,17 +37,9 @@ def calibration_model_training():
     @task()
     def compute_training_window(**context) -> dict:
         """Derive [start, end] dates from the DAG logical date."""
-        end = DateUtils.get_dag_run_time(**context).replace(
-            hour=0, minute=0, second=0, microsecond=0
+        return DateUtils.get_months_window_to_month_start(
+            configuration.CALIBRATION_TRAINING_MONTHS, **context
         )
-        end = end.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-        start = end - relativedelta(
-            months=int(configuration.CALIBRATION_TRAINING_MONTHS)
-        )
-        return {
-            "start_date": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "end_date": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        }
 
     @task()
     def run_calibration_training(window: dict) -> None:

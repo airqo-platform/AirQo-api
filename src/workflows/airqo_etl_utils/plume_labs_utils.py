@@ -1,34 +1,51 @@
 import datetime
+import logging
 
 import pandas as pd
 
 from .air_quality_utils import AirQualityUtils
 from .constants import DeviceNetwork
 from .data_validator import DataValidationUtils
-from .date import DateUtils
-from .plume_labs_api import PlumeLabsApi
+from .sources import DataSourceAdapter, get_adapter
+
+logger = logging.getLogger("airflow.task")
 
 
 class PlumeLabsUtils:
     @staticmethod
+    def _fetch_records(kind: str, start_date_time: str, end_date_time: str) -> list:
+        """Fetch the PlumeLabs records of one kind, and raise when the fetch failed."""
+        result = get_adapter(DeviceNetwork.PLUMELABS).fetch(
+            {}, [(start_date_time, end_date_time)], kind
+        )
+        if result.error == DataSourceAdapter.FETCH_FAILED:
+            raise RuntimeError(f"The PlumeLabs {kind} were not retrieved.")
+        return result.data["records"]
+
+    @staticmethod
+    def _to_utc_datetime(timestamp: int) -> datetime.datetime:
+        """Convert epoch seconds to a UTC datetime without a time zone, as the tables hold it."""
+        return datetime.datetime.fromtimestamp(
+            timestamp, datetime.timezone.utc
+        ).replace(tzinfo=None)
+
+    @staticmethod
     def extract_sensor_measures(
         start_date_time: str, end_date_time: str, network: DeviceNetwork
     ) -> pd.DataFrame:
-        plume_labs_api = PlumeLabsApi()
-        data = pd.DataFrame()
-        records = plume_labs_api.get_sensor_measures(
-            start_date_time=DateUtils.str_to_date(start_date_time),
-            end_date_time=DateUtils.str_to_date(end_date_time),
-            network=network,
+        records = PlumeLabsUtils._fetch_records(
+            "measures", start_date_time, end_date_time
         )
+        if not records:
+            return pd.DataFrame()
 
+        frames = []
         for record in records:
-            device_number = record["device_number"]
-            device_id = record["device_id"]
             device_data = pd.json_normalize(record["data"])
-            device_data["device_number"] = device_number
-            device_data["device_id"] = device_id
-            data = data.append(device_data, ignore_index=True)
+            device_data["device_number"] = record["device_number"]
+            device_data["device_id"] = record["device_id"]
+            frames.append(device_data)
+        data = pd.concat(frames, ignore_index=True)
 
         data.rename(
             columns={
@@ -46,14 +63,14 @@ class PlumeLabsUtils:
             },
             inplace=True,
         )
-        data["timestamp"] = data["timestamp"].apply(datetime.datetime.fromtimestamp)
+        data["timestamp"] = data["timestamp"].apply(PlumeLabsUtils._to_utc_datetime)
         data.loc[:, "network"] = network.str
         return data[
             [
                 "no2",
                 "no2_pi",
                 "voc",
-                "no2_pi",
+                "voc_pi",
                 "pm2_5",
                 "pm2_5_pi",
                 "pm10",
@@ -71,29 +88,25 @@ class PlumeLabsUtils:
     def extract_sensor_positions(
         start_date_time: str, end_date_time: str, network: DeviceNetwork
     ) -> pd.DataFrame:
-        plume_labs_api = PlumeLabsApi()
-        data = pd.DataFrame()
-        records = plume_labs_api.get_sensor_positions(
-            start_date_time=DateUtils.str_to_date(start_date_time),
-            end_date_time=DateUtils.str_to_date(end_date_time),
-            network=network,
+        records = PlumeLabsUtils._fetch_records(
+            "positions", start_date_time, end_date_time
         )
+        if not records:
+            return pd.DataFrame()
 
+        frames = []
         for record in records:
-            device_number = record["device_number"]
             positions = pd.DataFrame(record["positions"])
-            positions["device_number"] = device_number
-            data = data.append(
-                positions,
-                ignore_index=True,
-            )
+            positions["device_number"] = record["device_number"]
+            frames.append(positions)
+        data = pd.concat(frames, ignore_index=True)
         data.rename(
             columns={
                 "date": "timestamp",
             },
             inplace=True,
         )
-        data["timestamp"] = data["timestamp"].apply(datetime.datetime.fromtimestamp)
+        data["timestamp"] = data["timestamp"].apply(PlumeLabsUtils._to_utc_datetime)
         data.loc[:, "network"] = network.str
         return data[
             [
@@ -106,83 +119,87 @@ class PlumeLabsUtils:
         ]
 
     @staticmethod
-    def map_gps_coordinates(
-        timestamp: datetime.datetime,
-        device_positions: pd.DataFrame,
-    ) -> pd.Series:
-        timestamp = pd.to_datetime(timestamp)
-        device_positions.loc[:, "timestamp"] = device_positions["timestamp"].apply(
-            pd.to_datetime
-        )
-        device_positions.index = device_positions["timestamp"]
-        device_positions.sort_index(inplace=True)
-        index = device_positions.index[
-            device_positions.index.get_loc(timestamp, method="nearest")
-        ]
-        device_positions = device_positions.loc[index].to_dict()
-        gps_timestamp = device_positions["timestamp"]
-        timestamp_abs_diff = abs((gps_timestamp - timestamp).total_seconds())
-
-        # Temporarily disabled timestamp difference
-        # if timestamp_abs_diff > 3600:
-        #     return pd.Series(
-        #         {
-        #             "latitude": None,
-        #             "longitude": None,
-        #             "horizontal_accuracy": None,
-        #             "gps_device_timestamp": None,
-        #             "timestamp_abs_diff": None,
-        #         }
-        #     )
-
-        return pd.Series(
-            {
-                "latitude": device_positions["latitude"],
-                "longitude": device_positions["longitude"],
-                "horizontal_accuracy": device_positions["horizontal_accuracy"],
-                "gps_device_timestamp": gps_timestamp,
-                "timestamp_abs_diff": timestamp_abs_diff,
-            }
-        )
-
-    @staticmethod
     def merge_sensor_measures_and_positions(
         measures: pd.DataFrame, sensor_positions: pd.DataFrame
     ) -> pd.DataFrame:
-        measures.loc[:, "timestamp"] = measures["timestamp"].apply(pd.to_datetime)
-        sensor_positions.loc[:, "timestamp"] = sensor_positions["timestamp"].apply(
-            pd.to_datetime
-        )
+        """Give each measure the position of its sensor that is nearest in time, and leave out a measure of a sensor without positions.
 
-        data = pd.DataFrame()
-
-        for _, device_data in measures.groupby("device_number"):
-            device_number = device_data.iloc[0]["device_number"]
-            device_positions = sensor_positions.loc[
-                sensor_positions["device_number"] == device_number
-            ]
-
-            if device_positions.empty:
-                data = data.append(device_data, ignore_index=True)
-                continue
-
-            device_data[
-                [
-                    "latitude",
-                    "longitude",
-                    "horizontal_accuracy",
-                    "gps_device_timestamp",
-                    "timestamp_abs_diff",
-                ]
-            ] = device_data["timestamp"].apply(
-                lambda x: PlumeLabsUtils.map_gps_coordinates(
-                    timestamp=x, device_positions=device_positions
-                )
+        The rows come back by sensor, and in their given order within a sensor.
+        """
+        # A run without measures is a success, so an empty table goes through without a merge.
+        if measures.empty:
+            return measures
+        # A measure of a mobile sensor without a position belongs to no place, so it is left out.
+        if sensor_positions.empty:
+            logger.info(
+                f"No PlumeLabs positions were found, so {len(measures)} measures were left out."
             )
+            return measures.iloc[0:0]
 
-            data = pd.concat([data, device_data], ignore_index=True)
+        measures["timestamp"] = pd.to_datetime(measures["timestamp"]).astype(
+            "datetime64[ns]"
+        )
+        ordered = measures.assign(_given_order=range(len(measures)))
+        positions = sensor_positions.assign(
+            gps_device_timestamp=pd.to_datetime(sensor_positions["timestamp"]).astype(
+                "datetime64[ns]"
+            )
+        )[
+            [
+                "device_number",
+                "gps_device_timestamp",
+                "latitude",
+                "longitude",
+                "horizontal_accuracy",
+            ]
+        ]
+        sorted_measures = ordered.sort_values("timestamp", kind="stable")
+        sorted_positions = positions.sort_values("gps_device_timestamp", kind="stable")
 
-        data.loc[:, "network"] = DeviceNetwork.URBAN_BETTER.str
+        def with_position(direction: str) -> pd.DataFrame:
+            matched = pd.merge_asof(
+                sorted_measures,
+                sorted_positions,
+                left_on="timestamp",
+                right_on="gps_device_timestamp",
+                by="device_number",
+                direction=direction,
+            )
+            matched["timestamp_abs_diff"] = (
+                (matched["gps_device_timestamp"] - matched["timestamp"])
+                .abs()
+                .dt.total_seconds()
+            )
+            return matched
+
+        earlier = with_position("backward")
+        later = with_position("forward")
+        # A measure that is equally near to two positions takes the later one.
+        use_later = later["gps_device_timestamp"].notna() & (
+            earlier["gps_device_timestamp"].isna()
+            | (later["timestamp_abs_diff"] <= earlier["timestamp_abs_diff"])
+        )
+        data = earlier.where(~use_later, later)
+        data = data[
+            list(ordered.columns)
+            + [
+                "latitude",
+                "longitude",
+                "horizontal_accuracy",
+                "gps_device_timestamp",
+                "timestamp_abs_diff",
+            ]
+        ]
+
+        located = data.dropna(subset=["gps_device_timestamp"])
+        if len(located) < len(data):
+            logger.info(
+                f"{len(data) - len(located)} PlumeLabs measures of sensors without positions were left out."
+            )
+        data = located.sort_values(
+            ["device_number", "_given_order"], ignore_index=True
+        ).drop(columns="_given_order")
+        data.loc[:, "network"] = DeviceNetwork.URBANBETTER.str
         return data
 
     @staticmethod

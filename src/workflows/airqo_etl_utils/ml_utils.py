@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 from functools import lru_cache
-from typing import Dict, List, Any, Sequence, Optional, Tuple
+from typing import Dict, List, Any, Sequence, Optional, Tuple, Type
 import logging
 
 from dateutil.relativedelta import relativedelta
@@ -30,7 +30,8 @@ from airqo_etl_utils.storage import (
 from airqo_etl_utils.weather_data_utils import WeatherDataUtils
 from airqo_etl_utils.utils.machine_learning.mlflow_tracker import MlflowTracker
 from airqo_etl_utils.sql import query_manager
-from airqo_etl_utils.utils import Utils
+from airqo_etl_utils.schemas.base import TableModel
+from airqo_etl_utils.schemas.tables import ForecastMeasurementsTable
 
 logger = logging.getLogger("airflow.task")
 
@@ -804,6 +805,18 @@ class FaultDetectionUtils(BaseMlUtils):
 
 
 class SatelliteUtils(BaseMlUtils):
+    @staticmethod
+    def merge_ground_and_satellite_data(
+        ground_data: pd.DataFrame, satellite_data: pd.DataFrame
+    ) -> pd.DataFrame:
+        """Join each ground measurement with the satellite data of its time and its city, and keep a ground row without satellite data."""
+        ground_data["timestamp"] = pd.to_datetime(ground_data["timestamp"])
+        satellite_data["timestamp"] = pd.to_datetime(satellite_data["timestamp"])
+
+        ground_data["city"] = ground_data["city"].str.lower()
+        satellite_data["city"] = satellite_data["city"].str.lower()
+        return ground_data.merge(satellite_data, on=["timestamp", "city"], how="left")
+
     @staticmethod
     def encode(data: pd.DataFrame, encoder: str = "LabelEncoder") -> pd.DataFrame:
         """
@@ -2727,20 +2740,23 @@ class ForecastModelTrainer(BaseMlUtils):
         return forecast_df.sort_values(["site_id", "timestamp"]).reset_index(drop=True)
 
     @staticmethod
-    def _build_bigquery_schema(schema_file: str) -> List[bigquery.SchemaField]:
-        """Convert a JSON schema definition into BigQuery SchemaField objects."""
-        schema_definition = Utils.load_schema(file_name=schema_file)
+    def _build_bigquery_schema(
+        table_model: Type[TableModel],
+    ) -> List[bigquery.SchemaField]:
+        """Convert the columns of a table model into BigQuery SchemaField objects."""
         return [
             bigquery.SchemaField(
                 field["name"],
                 field["type"],
                 mode=field.get("mode", "NULLABLE"),
             )
-            for field in schema_definition
+            for field in table_model.columns()
         ]
 
     @staticmethod
-    def _ensure_bigquery_table_exists(table: str, schema_file: str) -> None:
+    def _ensure_bigquery_table_exists(
+        table: str, table_model: Type[TableModel]
+    ) -> None:
         """Create the target BigQuery dataset/table when they do not exist."""
         from .bigquery_api import BigQueryApi
 
@@ -2758,7 +2774,7 @@ class ForecastModelTrainer(BaseMlUtils):
 
         try:
             existing_table = bigquery_api.client.get_table(table)
-            desired_schema = ForecastModelTrainer._build_bigquery_schema(schema_file)
+            desired_schema = ForecastModelTrainer._build_bigquery_schema(table_model)
             existing_columns = {field.name for field in existing_table.schema}
             missing_fields = [
                 field for field in desired_schema if field.name not in existing_columns
@@ -2772,7 +2788,7 @@ class ForecastModelTrainer(BaseMlUtils):
 
         table_obj = bigquery.Table(
             table,
-            schema=ForecastModelTrainer._build_bigquery_schema(schema_file),
+            schema=ForecastModelTrainer._build_bigquery_schema(table_model),
         )
         bigquery_api.client.create_table(table_obj, exists_ok=True)
 
@@ -3405,7 +3421,7 @@ class ForecastModelTrainer(BaseMlUtils):
             raise ValueError("Missing required config: DAILY_FORECAST_TABLE.")
 
         ForecastModelTrainer._ensure_bigquery_table_exists(
-            table, schema_file="forecast_measurements.json"
+            table, table_model=ForecastMeasurementsTable
         )
         existing = ForecastModelTrainer._read_site_forecasts_from_bigquery(table)
         retained = ForecastModelTrainer._retain_recent_site_forecasts(
@@ -3646,6 +3662,66 @@ class ForecastModelTrainer(BaseMlUtils):
         if data.empty:
             raise ValueError("No site hourly forecasts available to persist.")
         return ForecastModelTrainer._save_site_hourly_forecasts_to_mongo(data)
+
+    @staticmethod
+    def fetch_site_daily_prediction_data_for_run(run_time: datetime) -> pd.DataFrame:
+        """Fetch the site history for the daily forecast of ``run_time``, for the configured number of days, or for 30 days without a setting."""
+        return ForecastModelTrainer.fetch_site_prediction_data(
+            execution_date=run_time,
+            lookback_days=int(configuration.DAILY_FORECAST_PREDICTION_JOB_SCOPE or 30),
+        )
+
+    @staticmethod
+    def fetch_site_hourly_prediction_data_for_run(run_time: datetime) -> pd.DataFrame:
+        """Fetch the site history for the hourly forecast of ``run_time``, for the configured number of days, or for 14 days without a setting."""
+        return ForecastModelTrainer.fetch_site_hourly_prediction_data(
+            execution_date=run_time,
+            lookback_days=int(configuration.SITE_HOURLY_FORECAST_LOOKBACK_DAYS or 14),
+            min_hours=2,
+        )
+
+    @staticmethod
+    def generate_site_daily_forecasts_from(
+        data: pd.DataFrame, current_date: datetime
+    ) -> pd.DataFrame:
+        """Generate the site daily forecasts from the day of ``current_date``, for the configured number of days, or for 7 days without a setting."""
+        return ForecastModelTrainer.generate_site_daily_forecasts(
+            data,
+            horizon=int(configuration.DAILY_FORECAST_HORIZON or 7),
+            forecast_start_date=DateUtils.date_to_str(
+                current_date, str_format="%Y-%m-%d"
+            ),
+            include_met_no_weather=False,
+        )
+
+    @staticmethod
+    def generate_site_hourly_forecasts_for_horizon(data: pd.DataFrame) -> pd.DataFrame:
+        """Generate the site hourly forecasts for the configured number of hours, or for 240 hours without a setting."""
+        return ForecastModelTrainer.generate_site_hourly_forecasts(
+            data,
+            horizon_hours=int(configuration.SITE_HOURLY_FORECAST_HORIZON_HOURS or 240),
+            include_met_no_weather=False,
+        )
+
+    @staticmethod
+    def update_site_daily_forecasts_with_met(
+        data: Optional[pd.DataFrame],
+    ) -> Dict[str, Any]:
+        """Save the site daily forecasts that carry weather data and report the update, or report ``met_unavailable`` when ``data`` is ``None``."""
+        if data is None:
+            return {"updated": False, "reason": "met_unavailable"}
+        details = ForecastModelTrainer.save_site_daily_forecasts_to_mongo(data)
+        return {"updated": True, "details": details}
+
+    @staticmethod
+    def update_site_hourly_forecasts_with_met(
+        data: Optional[pd.DataFrame],
+    ) -> Dict[str, Any]:
+        """Save the site hourly forecasts that carry weather data and report the update, or report ``met_unavailable`` when ``data`` is ``None``."""
+        if data is None:
+            return {"updated": False, "reason": "met_unavailable"}
+        details = ForecastModelTrainer.save_site_hourly_forecasts_to_mongo(data)
+        return {"updated": True, "details": details}
 
     @staticmethod
     def save_site_daily_forecasts_best_effort(data: pd.DataFrame) -> Dict[str, Any]:

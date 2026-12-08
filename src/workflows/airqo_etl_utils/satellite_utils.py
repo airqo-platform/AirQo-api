@@ -1,19 +1,18 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import List, Dict, Any, Tuple
-import cdsapi
 import netCDF4 as nc
 from pathlib import Path
 import zipfile
 import tempfile
 
-import ee
 import numpy as np
 import pandas as pd
 import xarray as xr
-from google.oauth2 import service_account
 
 from airqo_etl_utils.config import configuration
 from airqo_etl_utils.constants import DataType, DeviceNetwork
+from airqo_etl_utils.sources import DataSourceAdapter, fetch_from_adapter
+from airqo_etl_utils.sources.earth_engine_adapter import EARTH_ENGINE
 from airqo_etl_utils.sql import query_manager
 import logging
 
@@ -21,42 +20,100 @@ logger = logging.getLogger("airflow.task")
 
 
 class SatelliteUtils:
+    # The NOMADS workflow keeps the place of the file that it read last in this Airflow variable.
+    NOMADS_FILE_VARIABLE = "nomads_file_path"
+
     @staticmethod
-    def initialize_earth_engine():
-        ee.Initialize(
-            credentials=service_account.Credentials.from_service_account_file(
-                configuration.GOOGLE_APPLICATION_CREDENTIALS,
-                scopes=["https://www.googleapis.com/auth/earthengine"],
-            ),
-            project=configuration.GOOGLE_CLOUD_PROJECT_ID,
+    def extract_satellite_data_before(
+        current_date: datetime,
+        days: int,
+        locations: List[Dict[str, Any]],
+        satellite_collections: Dict[str, List[str]],
+    ) -> pd.DataFrame:
+        """Extract the satellite data of ``locations`` for the ``days`` before ``current_date``."""
+        return SatelliteUtils.extract_satellite_data(
+            locations=locations,
+            start_date=current_date - timedelta(days=days),
+            end_date=current_date,
+            satellite_collections=satellite_collections,
         )
 
     @staticmethod
-    def extract_data_for_image(image: ee.Image, aoi: ee.Geometry.Point) -> ee.Feature:
-        return ee.Feature(
-            None,
-            image.reduceRegion(
-                reducer=ee.Reducer.mean(),
-                geometry=aoi,
-                scale=1113.2,  # TODO: Review this, possibly a need for custom scales.
-            ).set("date", image.date().format("YYYY-MM-dd")),
-        )
+    def download_copernicus_files() -> None:
+        """Download the Copernicus files of the latest forecast run.
+
+        Raises:
+            RuntimeError: If a download failed.
+        """
+        result = fetch_from_adapter(DeviceNetwork.COPERNICUS)
+        if result.error:
+            raise RuntimeError(f"CAMS download failed: {result.error}")
 
     @staticmethod
-    def get_satellite_data(
-        aoi: ee.Geometry.Point,
-        collection: str,
-        fields: List[str],
-        start_date: datetime,
-        end_date: datetime,
-    ) -> ee.FeatureCollection:
-        return (
-            ee.ImageCollection(collection)
-            .filterDate(start_date.strftime("%Y-%m-%d"), end_date.strftime("%Y-%m-%d"))
-            .filterBounds(aoi)
-            .select(fields)
-            .map(lambda image: SatelliteUtils.extract_data_for_image(image, aoi))
-        )
+    def clean_copernicus_files() -> pd.DataFrame:
+        """Read each downloaded Copernicus file, merge the variables, and delete the files after they gave data."""
+        from airqo_etl_utils.sources.cams_cds_adapter import CAMS_VARIABLES
+        from airqo_etl_utils.utils import delete_old_files
+
+        data_to_read = {
+            short_name: meta["default_path"]
+            for short_name, meta in CAMS_VARIABLES.items()
+        }
+        files_to_delete = []
+        dfs: list[pd.DataFrame] = []
+        for variable, destination in data_to_read.items():
+            dfs.append(SatelliteUtils.process_netcdf(destination, variable))
+            files_to_delete.append(destination)
+
+        merged_df = SatelliteUtils.clean_netcdf_data(dfs)
+        if not merged_df.empty:
+            delete_old_files(files_to_delete)
+        return merged_df
+
+    @staticmethod
+    def download_nomads_file() -> str:
+        """Download the latest NOMADS wind file, store its place as the last file read, and return that place.
+
+        Raises:
+            AirflowSkipException: If the file is the one that the last run read.
+        """
+        from airflow.models import Variable
+        from airflow.sdk.exceptions import AirflowSkipException
+
+        res = fetch_from_adapter(DeviceNetwork.NOMADS)
+        file = None
+        if res and res.error is None:
+            file = res.data.get("meta", {}).get("file", {})
+            if file:
+                old_file = Variable.get(
+                    SatelliteUtils.NOMADS_FILE_VARIABLE, default_var=None
+                )
+                if old_file and old_file == file:
+                    raise AirflowSkipException(
+                        f"File {file} has not changed. Skipping workflow."
+                    )
+        Variable.set(SatelliteUtils.NOMADS_FILE_VARIABLE, file)
+
+        return file
+
+    @staticmethod
+    def clean_nomads_file(file: str) -> pd.DataFrame:
+        """Read the wind data of the NOMADS ``file``, and delete the file after it gave data.
+
+        Raises:
+            AirflowSkipException: If ``file`` is empty or absent.
+        """
+        from airflow.sdk.exceptions import AirflowSkipException
+        from airqo_etl_utils.utils import delete_old_files
+
+        if not file or not Path(file).exists():
+            raise AirflowSkipException(
+                f"File {file} does not exist. Skipping workflow."
+            )
+        clean_data = SatelliteUtils.process_nomads_data_files(file)
+        if not clean_data.empty:
+            delete_old_files([file])
+        return clean_data
 
     @staticmethod
     def process_time_series(
@@ -99,15 +156,25 @@ class SatelliteUtils:
         start_date: datetime,
         end_date: datetime,
     ) -> List[Dict[str, Any]]:
-        aoi = ee.Geometry.Point(location["coords"])
         all_data = []
+        dates = [(start_date.strftime("%Y-%m-%d"), end_date.strftime("%Y-%m-%d"))]
 
         for collection, fields in collections.items():
             prefixed_fields = [f"{collection}_{field}" for field in fields]
-            satellite_data = SatelliteUtils.get_satellite_data(
-                aoi, collection, fields, start_date, end_date
+            result = fetch_from_adapter(
+                EARTH_ENGINE,
+                dates=dates,
+                device={
+                    "coords": location["coords"],
+                    "collection": collection,
+                    "fields": fields,
+                },
             )
-            time_series = satellite_data.getInfo()
+            if result.error == DataSourceAdapter.FETCH_FAILED:
+                raise RuntimeError(
+                    f"The Earth Engine data of {collection} was not retrieved."
+                )
+            time_series = {"features": result.data["records"]}
             daily_data = SatelliteUtils.process_time_series(time_series, fields)
             prefixed_daily_data = {
                 date: {
@@ -130,7 +197,6 @@ class SatelliteUtils:
         end_date: datetime,
         satellite_collections: Dict[str, List[str]],
     ) -> pd.DataFrame:
-        SatelliteUtils.initialize_earth_engine()
         all_data = []
         for location in locations:
             all_data.extend(
@@ -150,45 +216,6 @@ class SatelliteUtils:
         ]
 
         return df_fixed
-
-    @staticmethod
-    def retrieve_cams_variable(variable_name: str, output_zip_path: str) -> None:
-        """
-        Downloads atmospheric composition forecast data for a specified variable from the CAMS (Copernicus Atmosphere Monitoring Service) using the CDS API.
-
-        Args:
-            variable_name(str): The name of the atmospheric variable to retrieve (e.g. 'pm10', 'pm2p5', etc.).
-            output_zip_path(str): The local file path where the downloaded NetCDF ZIP file will be saved.
-
-        Raises:
-            Exception: If the data retrieval fails, an exception is raised with a message including the variable name and the underlying error.
-        """
-        try:
-            cams_api = cdsapi.Client()
-            today = datetime.today()
-            yesterday = today - timedelta(days=1)
-            date_range = f"{yesterday:%Y-%m-%d}/{today:%Y-%m-%d}"
-            latest_time = (
-                "0"
-                if (hour_val := datetime.now(timezone.utc).hour % 12) == 0
-                else str(hour_val)
-            )
-            request_payload = {
-                "date": date_range,
-                "type": "forecast",
-                "format": "netcdf_zip",
-                "leadtime_hour": [latest_time],
-                "time": ["00:00", latest_time],
-                "variable": variable_name,
-                # 'area':[46.07, -57.13, -45.83, 121.46],
-            }
-            cams_api.retrieve(
-                "cams-global-atmospheric-composition-forecasts",
-                request_payload,
-                output_zip_path,
-            )
-        except Exception as e:
-            raise Exception(f"Failed to download {variable_name}: {e}")
 
     @staticmethod
     def process_netcdf(zip_file_path: str, variable_short_name: str) -> pd.DataFrame:

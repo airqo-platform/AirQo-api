@@ -3,7 +3,6 @@ import logging
 import pandas as pd
 from airflow.exceptions import AirflowFailException
 
-from airqo_etl_utils.bigquery_api import BigQueryApi
 from airqo_etl_utils.config import configuration as Config
 from airqo_etl_utils.constants import (
     DataSource,
@@ -12,10 +11,16 @@ from airqo_etl_utils.constants import (
     DeviceNetwork,
     Frequency,
 )
-from airqo_etl_utils.data_api import DataApi
+from airqo_etl_utils.destinations import (
+    AIRQO_API,
+    BIGQUERY,
+    EVENTS_ENDPOINT,
+    KAFKA,
+    send_to_destination,
+)
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.date import DateUtils
-from airqo_etl_utils.message_broker_utils import MessageBrokerUtils
+from airqo_etl_utils.schemas import PublishedMeasurement
 from airqo_etl_utils.sources import fetch_from_adapter
 from airqo_etl_utils.utils import Utils
 
@@ -102,11 +107,10 @@ class AirnowDataUtils:
         Returns:
             None
         """
-        big_query_api = BigQueryApi()
         processed_data, table = DataUtils.format_data_for_bigquery(
             data, DataType.AVERAGED, DeviceCategory.GENERAL, Frequency.HOURLY
         )
-        big_query_api.load_data(dataframe=processed_data, table=table)
+        send_to_destination(BIGQUERY, processed_data, target=table)
 
     @staticmethod
     def send_to_api(data: pd.DataFrame, **kwargs) -> None:
@@ -122,8 +126,7 @@ class AirnowDataUtils:
         send_to_api_param = kwargs.get("params", {}).get("send_to_api")
         if send_to_api_param:
             data = DataUtils.process_data_for_api(data, Frequency.HOURLY)
-            data_api = DataApi()
-            data_api.save_events(measurements=data)
+            send_to_destination(AIRQO_API, data, target=EVENTS_ENDPOINT)
 
     @staticmethod
     def send_to_broker(data: pd.DataFrame) -> None:
@@ -141,5 +144,10 @@ class AirnowDataUtils:
                 "Processing for message broker failed. Please check if kafka is up and running."
             )
 
-        broker = MessageBrokerUtils()
-        broker.publish_to_topic(topic=Config.HOURLY_MEASUREMENTS_TOPIC, data=data)
+        send_to_destination(
+            KAFKA,
+            data,
+            target=Config.HOURLY_MEASUREMENTS_TOPIC,
+            record_model=PublishedMeasurement,
+            group_by="timestamp",
+        )

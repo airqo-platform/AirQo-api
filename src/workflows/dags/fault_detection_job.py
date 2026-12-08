@@ -1,8 +1,11 @@
-from airflow.decorators import dag, task
+from airflow.sdk import dag, task
 
 from airqo_etl_utils.constants import Frequency
-from airqo_etl_utils.ml_utils import FaultDetectionUtils
+from airqo_etl_utils.lazy_imports import LazyAttr
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
+
+# The machine learning module loads when a task runs, so that Airflow reads this file fast.
+FaultDetectionUtils = LazyAttr("airqo_etl_utils.ml_utils", "FaultDetectionUtils")
 
 
 @dag(

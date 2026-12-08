@@ -1,5 +1,7 @@
-from unittest.mock import MagicMock, patch
+import json
+from unittest.mock import patch
 import pytest
+import requests
 from airqo_etl_utils.data_api import DataApi
 from airqo_etl_utils.constants import (
     DeviceCategory,
@@ -10,7 +12,6 @@ from airqo_etl_utils.constants import (
 from .conftest import (
     mock_bigquery_api,
     mock_data_validation_utils,
-    mock_measurement_data,
     mock_devices_data,
     expected_api_payload,
 )
@@ -30,68 +31,6 @@ def mock_request():
 
 
 class TestDataApi:
-    def test_send_to_events_api(self, data_api, mock_request, mock_measurement_data):
-        """Test sending measurements to events API."""
-        # Convert DataFrame to list of dicts for API format
-        measurements = mock_measurement_data.to_dict("records")
-
-        # Test successful request
-        data_api.send_to_events_api(measurements)
-        mock_request.assert_called_once_with(
-            endpoint="devices/events", method="post", body=measurements
-        )
-
-    @patch.object(DataApi, "_request")
-    def test_send_to_events_api_with_retry(
-        self, mock_request, data_api, mock_measurement_data
-    ):
-        """Test sending measurements with retry logic.
-
-        Tests:
-        1. Successful request without retries
-        2. Failed request triggers retries (tenacity handles the exceptions internally)
-        """
-        # Convert DataFrame to list of dicts for API format
-        measurements = mock_measurement_data.to_dict("records")
-
-        # Test 1: Successful request without retries
-        data_api.send_to_events_api_with_retry(measurements)
-        mock_request.assert_called_once_with(
-            endpoint="devices/events", method="post", body=measurements
-        )
-
-        # Test 2: Test that retries are attempted when request fails
-        # Since tenacity catches exceptions internally, we need to patch tenacity's retry behavior
-        # or test that the method completes despite the exception (which tenacity handles)
-        mock_request.reset_mock()
-        mock_request.side_effect = Exception("API Error")
-
-        # The tenacity decorator will catch and retry the exception internally
-        # We can't easily test the exact retry count without complex mocking,
-        # but we can verify that the method doesn't raise an exception
-        # (tenacity handles it internally)
-        data_api.send_to_events_api_with_retry(measurements)
-
-        # Verify that at least one call was made (the initial attempt)
-        assert mock_request.call_count >= 1
-
-    @patch("concurrent.futures.ThreadPoolExecutor")
-    def test_save_events(self, mock_executor, data_api, mock_measurement_data):
-        """Test parallel saving of events."""
-        # Convert DataFrame to list of dicts for API format
-        measurements = mock_measurement_data.to_dict("records")
-
-        mock_executor_instance = MagicMock()
-        mock_executor.return_value.__enter__.return_value = mock_executor_instance
-
-        with patch.object(DataApi, "send_to_events_api_with_retry") as mock_send:
-            # Test with sample measurements
-            data_api.save_events(measurements)
-
-            # Verify that ThreadPoolExecutor was used correctly
-            mock_executor.assert_called_once()
-            mock_executor_instance.submit.assert_called()
-
     def test_get_maintenance_logs(self, data_api, mock_request):
         """Test retrieving maintenance logs."""
         expected_response = {
@@ -257,13 +196,13 @@ class TestDataApi:
         assert result[2]["id"] == 3
 
     def test_fetch_metadata_error_handling(self, data_api, mock_request):
-        """Test error handling in metadata fetching."""
+        """Fails when a failed registry read comes back as an empty list, or when the read is not tried again."""
         mock_request.side_effect = Exception("API Error")
 
-        result = data_api._fetch_metadata("devices/summary", MetaDataType.DEVICES, {})
+        with patch("tenacity.nap.time.sleep"), pytest.raises(Exception):
+            data_api._fetch_metadata("devices/summary", MetaDataType.DEVICES, {})
 
-        assert result == []
-        mock_request.assert_called_once()
+        assert mock_request.call_count == 2
 
     def test_get_networks(self, data_api):
         """Test network retrieval functionality."""
@@ -297,3 +236,85 @@ class TestDataApi:
             mock_request.assert_called_once_with(
                 "users/networks", {"net_status": "inactive"}
             )
+
+
+_REQUEST_INTEGRATION = {
+    "airqo": {
+        "url": "https://api.example.com/v2/",
+        "auth": {"Authorization": "JWT jwt_key"},
+        "secret": {"token": "api_token"},
+        "endpoints": {},
+    },
+}
+
+
+class TestRequest:
+    """DataApi._request against a mocked HttpClient."""
+
+    def _api(self):
+        with patch("airqo_etl_utils.data_api.configuration") as mock_config:
+            mock_config.API_CACHE_ENABLED = False
+            return DataApi()
+
+    @patch("airqo_etl_utils.data_api.configuration")
+    def test_get_sends_airqo_auth_header_and_token(self, mock_config):
+        mock_config.INTEGRATION_DETAILS = _REQUEST_INTEGRATION
+        api = self._api()
+        with patch.object(
+            api.client, "get_json", return_value={"networks": []}
+        ) as mock_get:
+            result = api._request("users/networks", {"net_status": "inactive"})
+
+        assert result == {"networks": []}
+        args, kwargs = mock_get.call_args
+        assert args[0] == "https://api.example.com/v2/users/networks"
+        assert kwargs["params"] == {"net_status": "inactive", "token": "api_token"}
+        assert kwargs["headers"] == {"Authorization": "JWT jwt_key"}
+
+    @patch("airqo_etl_utils.data_api.configuration")
+    def test_post_sends_events_body_with_missing_values_as_null(self, mock_config):
+        mock_config.INTEGRATION_DETAILS = _REQUEST_INTEGRATION
+        api = self._api()
+        with patch.object(api.client, "post", return_value={"success": True}) as mock_post:
+            api._request(
+                endpoint="devices/events",
+                method="post",
+                body=[{"device_id": "aq_g5_01", "pm2_5": {"value": float("nan")}}],
+            )
+
+        args, kwargs = mock_post.call_args
+        assert args[0] == "https://api.example.com/v2/devices/events"
+        assert json.loads(kwargs["data"]) == [
+            {"device_id": "aq_g5_01", "pm2_5": {"value": None}}
+        ]
+        assert kwargs["params"] == {"token": "api_token"}
+        assert kwargs["headers"] == {
+            "Authorization": "JWT jwt_key",
+            "Content-Type": "application/json",
+        }
+
+    @patch("airqo_etl_utils.data_api.configuration")
+    def test_failed_request_returns_none(self, mock_config):
+        mock_config.INTEGRATION_DETAILS = _REQUEST_INTEGRATION
+        api = self._api()
+        with patch.object(
+            api.client, "get_json", side_effect=requests.ConnectionError()
+        ):
+            assert api._request("users/networks", {"net_status": "inactive"}) is None
+
+    @patch("airqo_etl_utils.data_api.configuration")
+    def test_failed_request_leaves_no_token_in_the_log(self, mock_config):
+        """Fails when the log of a failed registry request holds the registry token."""
+        mock_config.INTEGRATION_DETAILS = _REQUEST_INTEGRATION
+        api = self._api()
+        error = requests.HTTPError(
+            "403 Client Error: Forbidden for url: "
+            "https://api.example.com/api/v2/users/networks?net_status=inactive&token=api_token"
+        )
+        with patch.object(api.client, "get_json", side_effect=error), patch(
+            "airqo_etl_utils.data_api.logger"
+        ) as mock_logger:
+            api._request("users/networks", {"net_status": "inactive"})
+
+        assert mock_logger.mock_calls
+        assert "api_token" not in str(mock_logger.mock_calls)

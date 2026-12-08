@@ -1,4 +1,4 @@
-from airflow.decorators import dag, task
+from airflow.sdk import dag, task
 
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
 from airqo_etl_utils.weather_data_utils import WeatherDataUtils
@@ -72,16 +72,8 @@ def data_warehouse_consolidated_data():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load(data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.CONSOLIDATED, DeviceCategory.GENERAL, Frequency.HOURLY
-        )
-
-        big_query_api.load_data(
-            dataframe=data,
-            table=table,
         )
 
     hourly_low_cost_data = extract_hourly_low_cost_data()
@@ -128,30 +120,25 @@ def data_warehouse_cleanup_consolidated_data():
     @task()
     def remove_duplicates(data: pd.DataFrame) -> pd.DataFrame:
 
-        exclude_cols = [
-            data.device_number.name,
-            data.device_latitude.name,
-            data.device_longitude.name,
-            data.network.name,
-        ]
-        return DataUtils.remove_duplicates(
-            data=data,
-            timestamp_col=data.timestamp.name,
-            id_col=data.device_id.name,
-            group_col=data.site_id.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_consolidated_measurements(data)
 
     @task(
         retries=3,
         retry_delay=timedelta(minutes=5),
     )
     def load(data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
+        from airqo_etl_utils.config import configuration
+        from airqo_etl_utils.destinations import (
+            BIGQUERY,
+            RELOAD,
+            send_to_destination,
+        )
 
-        big_query_api = BigQueryApi()
-        big_query_api.reload_data(
-            dataframe=data, table=big_query_api.consolidated_data_table
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=configuration.BIGQUERY_ANALYTICS_TABLE,
+            mode=RELOAD,
         )
 
     consolidated_data = extract_data()
@@ -227,16 +214,8 @@ def data_warehouse_historical_consolidated_data():
         retry_delay=timedelta(minutes=5),
     )
     def load(data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
-
-        big_query_api = BigQueryApi()
-        data, table = DataUtils.format_data_for_bigquery(
+        DataUtils.send_to_bigquery(
             data, DataType.CONSOLIDATED, DeviceCategory.GENERAL, Frequency.HOURLY
-        )
-
-        big_query_api.load_data(
-            dataframe=data,
-            table=table,
         )
 
     hourly_low_cost_data = extract_hourly_low_cost_data()
@@ -280,30 +259,25 @@ def data_warehouse_historical_cleanup_consolidated_data():
 
     @task()
     def remove_duplicates(data: pd.DataFrame) -> pd.DataFrame:
-        exclude_cols = [
-            data.device_number.name,
-            data.device_latitude.name,
-            data.device_longitude.name,
-            data.network.name,
-        ]
-        return DataUtils.remove_duplicates(
-            data=data,
-            timestamp_col=data.timestamp.name,
-            id_col=data.device_id.name,
-            group_col=data.site_id.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_consolidated_measurements(data)
 
     @task(
         retries=3,
         retry_delay=timedelta(minutes=10),
     )
     def load(data: pd.DataFrame):
-        from airqo_etl_utils.bigquery_api import BigQueryApi
+        from airqo_etl_utils.config import configuration
+        from airqo_etl_utils.destinations import (
+            BIGQUERY,
+            RELOAD,
+            send_to_destination,
+        )
 
-        big_query_api = BigQueryApi()
-        big_query_api.reload_data(
-            dataframe=data, table=big_query_api.consolidated_data_table
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=configuration.BIGQUERY_ANALYTICS_TABLE,
+            mode=RELOAD,
         )
 
     consolidated_data = extract_data()

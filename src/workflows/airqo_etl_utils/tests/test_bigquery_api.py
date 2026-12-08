@@ -66,6 +66,8 @@ def mock_bigquery_client(monkeypatch):
     import airqo_etl_utils.bigquery_api as bq_mod
 
     monkeypatch.setattr(bq_mod, "get_configured_storage", lambda: FakeStorageAdapter())
+    # BigQueryApi() builds its client in __init__.
+    monkeypatch.setattr(bq_mod.bigquery, "Client", lambda *args, **kwargs: fake_client)
 
     return fake_client
 
@@ -141,6 +143,16 @@ def test_fetch_raw_readings_empty(mock_bigquery_client):
     with pytest.raises(Exception) as e:
         df = api.fetch_raw_readings()
         assert "No data found" in str(e.value)
+
+
+def test_load_data_without_rows_ends_without_a_load(mock_bigquery_client):
+    """Fails when an append of a table without rows reaches the storage layer or fails the task."""
+    api = BigQueryApi()
+
+    with mock.patch.object(BigQueryApi, "validate_data") as mock_validate_data:
+        api.load_data(pd.DataFrame(), table="project.dataset.raw_measurements")
+
+    mock_validate_data.assert_not_called()
 
 
 class TestFetchMaxMinValues(unittest.TestCase):

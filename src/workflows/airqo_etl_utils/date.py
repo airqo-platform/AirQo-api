@@ -155,6 +155,52 @@ class DateUtils:
         ), DateUtils.date_to_str(end_date_time, str_format="%Y-%m-%dT%H:00:00Z")
 
     @staticmethod
+    def get_hour_date_time_values(
+        minutes_before: int = 60, **kwargs: Dict[str, Any]
+    ) -> Tuple[str, str]:
+        """Return the start and the end of the whole hour that holds the time ``minutes_before`` the run time, which the Airflow context in ``kwargs`` gives."""
+        hour_of_day = DateUtils.get_dag_run_time(**kwargs) - timedelta(
+            minutes=minutes_before
+        )
+        return DateUtils.date_to_str(
+            hour_of_day, str_format="%Y-%m-%dT%H:00:00Z"
+        ), DateUtils.date_to_str(hour_of_day, str_format="%Y-%m-%dT%H:59:59Z")
+
+    @staticmethod
+    def get_slot_date_time_values(
+        minutes: int, **kwargs: Dict[str, Any]
+    ) -> Tuple[str, str]:
+        """Return the start and the end of the time slot of ``minutes`` that ends one second before the run time."""
+        run_time = DateUtils.get_dag_run_time(**kwargs)
+        return DateUtils.date_to_str(
+            run_time - timedelta(minutes=minutes)
+        ), DateUtils.date_to_str(run_time - timedelta(seconds=1))
+
+    @staticmethod
+    def date_before(
+        current_date: datetime, months: Any = 0, days: Any = 0, hours: Any = 0
+    ) -> str:
+        """Return the date that lies the given months, days and hours before ``current_date``, as text."""
+        start_date = current_date - relativedelta(
+            months=int(months), days=int(days), hours=int(hours)
+        )
+        return DateUtils.date_to_str(start_date, str_format="%Y-%m-%d")
+
+    @staticmethod
+    def get_months_window_to_month_start(
+        months: Any, **kwargs: Dict[str, Any]
+    ) -> Dict[str, str]:
+        """Return the time frame that ends at the first day of the month of the run time and starts ``months`` before that day."""
+        end = DateUtils.get_dag_run_time(**kwargs).replace(
+            day=1, hour=0, minute=0, second=0, microsecond=0
+        )
+        start = end - relativedelta(months=int(months))
+        return {
+            "start_date": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "end_date": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+
+    @staticmethod
     def get_utc_offset_for_hour(subject_hour: int) -> int:
         """
         Calculate the time offset (in hours) between the current UTC hour and a given target hour.

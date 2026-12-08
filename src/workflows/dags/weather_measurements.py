@@ -1,11 +1,12 @@
 from datetime import timedelta, datetime
 import pandas as pd
-from airflow.decorators import dag, task
+from airflow.sdk import dag, task
 
 from airqo_etl_utils.constants import DataType, Frequency
 from airqo_etl_utils.date import DateUtils
 from airqo_etl_utils.datautils import DataUtils
-from airqo_etl_utils.bigquery_api import BigQueryApi
+from airqo_etl_utils.config import configuration
+from airqo_etl_utils.destinations import BIGQUERY, RELOAD, send_to_destination
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
 from airqo_etl_utils.weather_data_utils import WeatherDataUtils
 
@@ -36,9 +37,8 @@ def weather_data_historical_raw_measurements():
     def load(data: pd.DataFrame):
         bigquery_data = DataUtils.transform_for_bigquery_weather(data=data)
 
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(
-            dataframe=bigquery_data, table=big_query_api.raw_weather_table
+        send_to_destination(
+            BIGQUERY, bigquery_data, target=configuration.BIGQUERY_RAW_WEATHER_TABLE
         )
 
     extracted_raw_data = extract()
@@ -74,9 +74,10 @@ def weather_data_historical_hourly_measurements():
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load(weather_data: pd.DataFrame):
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(
-            dataframe=weather_data, table=big_query_api.hourly_weather_table
+        send_to_destination(
+            BIGQUERY,
+            weather_data,
+            target=configuration.BIGQUERY_HOURLY_WEATHER_TABLE,
         )
 
     extracted_data = extract()
@@ -121,36 +122,28 @@ def weather_data_cleanup_measurements():
 
     @task()
     def remove_duplicated_raw_data(data: pd.DataFrame) -> pd.DataFrame:
-        exclude_cols = [data.station_code.name]
-        return DataUtils.remove_duplicates(
-            data=data,
-            timestamp_col=data.timestamp.name,
-            id_col=data.station_code.name,
-            group_col=data.station_code.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_weather_measurements(data)
 
     @task()
     def remove_duplicated_hourly_data(data: pd.DataFrame) -> pd.DataFrame:
-        exclude_cols = [data.station_code.name]
-        return DataUtils.remove_duplicates(
-            data=data,
-            timestamp_col=data.timestamp.name,
-            id_col=data.station_code.name,
-            group_col=data.station_code.name,
-            exclude_cols=exclude_cols,
-        )
+        return DataUtils.remove_duplicated_weather_measurements(data)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load_raw_data(data: pd.DataFrame):
-        big_query_api = BigQueryApi()
-        big_query_api.reload_data(dataframe=data, table=big_query_api.raw_weather_table)
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=configuration.BIGQUERY_RAW_WEATHER_TABLE,
+            mode=RELOAD,
+        )
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def load_hourly_data(data: pd.DataFrame):
-        big_query_api = BigQueryApi()
-        big_query_api.reload_data(
-            dataframe=data, table=big_query_api.hourly_weather_table
+        send_to_destination(
+            BIGQUERY,
+            data,
+            target=configuration.BIGQUERY_HOURLY_WEATHER_TABLE,
+            mode=RELOAD,
         )
 
     raw_data = extract_raw_data()
@@ -171,15 +164,7 @@ def weather_data_cleanup_measurements():
 def weather_data_realtime():
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def extract(**kwargs) -> pd.DataFrame:
-
-        logical_date = DateUtils.get_dag_run_time(**kwargs)
-        hour_of_day = logical_date - timedelta(hours=1)
-        start_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:00:00Z"
-        )
-        end_date_time = DateUtils.date_to_str(
-            hour_of_day, str_format="%Y-%m-%dT%H:59:59Z"
-        )
+        start_date_time, end_date_time = DateUtils.get_hour_date_time_values(**kwargs)
 
         return WeatherDataUtils.query_raw_data_from_tahmo(
             start_date_time=start_date_time, end_date_time=end_date_time
@@ -193,9 +178,8 @@ def weather_data_realtime():
     def save_raw_data_to_bigquery(data: pd.DataFrame):
         bigquery_data = DataUtils.transform_for_bigquery_weather(data=data)
 
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(
-            dataframe=bigquery_data, table=big_query_api.raw_weather_table
+        send_to_destination(
+            BIGQUERY, bigquery_data, target=configuration.BIGQUERY_RAW_WEATHER_TABLE
         )
 
     @task()
@@ -207,9 +191,10 @@ def weather_data_realtime():
     def save_hourly_data_to_bigquery(data: pd.DataFrame):
         bigquery_data = DataUtils.transform_for_bigquery_weather(data=data)
 
-        big_query_api = BigQueryApi()
-        big_query_api.load_data(
-            dataframe=bigquery_data, table=big_query_api.hourly_weather_table
+        send_to_destination(
+            BIGQUERY,
+            bigquery_data,
+            target=configuration.BIGQUERY_HOURLY_WEATHER_TABLE,
         )
 
     raw_data = extract()
@@ -237,8 +222,9 @@ def openweathermap_data():
 
     @task()
     def save_weather_data(data):
-        bigquery_api = BigQueryApi()
-        bigquery_api.load_data(dataframe=data, table=bigquery_api.openweathermap_table)
+        send_to_destination(
+            BIGQUERY, data, target=configuration.BIGQUERY_OPENWEATHERMAP_TABLE
+        )
 
     sites = retrieve_sites()
     weather_data = retrieve_weather_data(sites=sites)

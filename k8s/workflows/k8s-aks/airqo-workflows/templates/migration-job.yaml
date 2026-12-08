@@ -32,9 +32,16 @@ spec:
           envFrom:
             - secretRef:
                 name: {{ .Values.app.secret }}
+          {{- if .Values.trainingWorker.enabled }}
+          # A training task runs only when its pool exists, so the job creates the pool after the migration.
+          command: ["sh", "-c"]
+          args:
+            - 'airflow {{ join " " .Values.migrationJob.args }} && airflow pools set {{ .Values.trainingWorker.pool }} {{ .Values.trainingWorker.concurrency }} "Model training tasks"'
+          {{- else }}
           command: ["airflow"]
           args:
             {{- toYaml .Values.migrationJob.args | nindent 12 }}
+          {{- end }}
           {{- with .Values.volumeMounts }}
           volumeMounts:
             {{- toYaml . | nindent 12 }}

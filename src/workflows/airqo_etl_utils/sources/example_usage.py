@@ -97,8 +97,7 @@ def example_iqair():
         "serial_number": "SN-IQAIR-0042",
     }
 
-    # dates is accepted for interface parity but not used by IQAir;
-    # the API always returns the most recent data for the given resolution.
+    # The IQAir endpoint takes no time filter, so the adapter keeps the readings inside the time frame of the dates.
     result = adapter.fetch(device, dates=None, resolution="hourly")
     print_result("IQAirAdapter (hourly)", result)
 
