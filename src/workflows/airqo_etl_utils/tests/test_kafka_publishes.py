@@ -10,6 +10,7 @@ from airqo_etl_utils.config import configuration
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.tests.test_events_posts import _dag_bag
 
+RAW_TOPIC = "raw-measurements-topic"
 HOURLY_TOPIC = "hourly-measurements-topic"
 AVERAGED_TOPIC = "averaged-hourly-measurements-topic"
 DEVICES_TOPIC = "devices-topic"
@@ -248,6 +249,75 @@ def test_undelivered_hour_is_sent_again_alone_and_the_task_succeeds(producer):
         ["2026-07-01T01:00:00Z"],
         ["2026-07-01T00:00:00Z"],
     ]
+
+
+def _raw_publish():
+    return _task(
+        "airqo_measurements.py",
+        "AirQo-Raw-Data-Low-Cost-Measurements",
+        "send_raw_measurements_to_message_broker",
+    )
+
+
+def _cleaned_raw_readings() -> pd.DataFrame:
+    """Give the cleaned raw readings of two devices at one site, with the columns that the raw measurements table holds."""
+    return pd.DataFrame(
+        {
+            "network": ["airqo", "airqo"],
+            "timestamp": pd.to_datetime(
+                ["2026-07-01T10:22:15Z", "2026-07-01T10:24:40Z"]
+            ),
+            "site_id": ["64f1b2c3d4e5f6a7b8c9d0e1", "64f1b2c3d4e5f6a7b8c9d0e1"],
+            "device_id": ["aq_g5_01", "aq_g5_02"],
+            "pm2_5": [12.5, 9.1],
+        }
+    )
+
+
+SITES = pd.DataFrame({"id": ["64f1b2c3d4e5f6a7b8c9d0e1"], "name": ["Makerere"]})
+
+
+def test_raw_readings_go_out_with_the_site_name_and_one_message_for_each_device(
+    producer,
+):
+    """Fails when the raw data workflow publishes to another topic, puts the readings of two devices in one message, or sends another message body than the reading with the raw frequency, the device name and the site name."""
+    with patch.object(configuration, "RAW_MEASUREMENTS_TOPIC", RAW_TOPIC), patch.object(
+        DataUtils, "get_sites", return_value=SITES
+    ):
+        _raw_publish()(_cleaned_raw_readings())
+
+    assert _messages(producer) == [
+        (
+            RAW_TOPIC,
+            None,
+            {
+                "schema_version": 1,
+                "data": [
+                    {
+                        "network": "airqo",
+                        "timestamp": time,
+                        "device_name": device,
+                        "pm2_5": pm2_5,
+                        "frequency": "raw",
+                        "site_name": "Makerere",
+                    }
+                ],
+            },
+            False,
+        )
+        for device, time, pm2_5 in [
+            ("aq_g5_01", "2026-07-01T10:22:15Z", 12.5),
+            ("aq_g5_02", "2026-07-01T10:24:40Z", 9.1),
+        ]
+    ]
+
+
+def test_raw_publish_sends_nothing_for_a_slot_without_readings(producer):
+    """Fails when the raw data workflow fails or publishes for a 10-minute slot that gave no readings."""
+    with patch.object(configuration, "RAW_MEASUREMENTS_TOPIC", RAW_TOPIC):
+        _raw_publish()(pd.DataFrame())
+
+    producer.produce.assert_not_called()
 
 
 def test_message_that_stays_undelivered_fails_the_task_after_the_resends(producer):

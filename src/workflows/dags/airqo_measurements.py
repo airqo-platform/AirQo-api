@@ -425,9 +425,16 @@ def airqo_raw_data_measurements():
             airqo_data, DataType.RAW, DeviceCategory.GENERAL, Frequency.RAW
         )
 
+    @task(retries=3, retry_delay=timedelta(minutes=5))
+    def send_raw_measurements_to_message_broker(airqo_data: pd.DataFrame):
+        DataUtils.send_raw_to_message_broker(
+            airqo_data, topic=Config.RAW_MEASUREMENTS_TOPIC
+        )
+
     raw_data = extract_raw_data()
     clean_data = clean_data_raw_data(raw_data)
     send_raw_measurements_to_bigquery(clean_data)
+    send_raw_measurements_to_message_broker(clean_data)
 
 
 @dag(

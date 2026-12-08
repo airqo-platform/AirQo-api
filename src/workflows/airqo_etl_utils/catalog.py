@@ -54,7 +54,11 @@ PIPELINES = {
                 "BIGQUERY_HOURLY_UNCALIBRATED_EVENTS_TABLE",
                 "BIGQUERY_HOURLY_EVENTS_TABLE",
             ),
-            *_kafka("HOURLY_MEASUREMENTS_TOPIC", "AVERAGED_HOURLY_MEASUREMENTS_TOPIC"),
+            *_kafka(
+                "RAW_MEASUREMENTS_TOPIC",
+                "HOURLY_MEASUREMENTS_TOPIC",
+                "AVERAGED_HOURLY_MEASUREMENTS_TOPIC",
+            ),
             EVENTS,
             DestinationRef(
                 type=CLOUD_STORAGE, target="BUCKET_NAME_AIRQO", direct=True

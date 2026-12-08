@@ -169,6 +169,21 @@ class _FormattingMixin:
         return devices
 
     @staticmethod
+    def process_raw_data_for_message_broker(data: pd.DataFrame) -> pd.DataFrame:
+        """Prepare raw readings for the message broker: the frequency is raw, the time is text, the device identifier becomes the device name, and the site name replaces the site identifier."""
+        data = data.copy()
+        data["frequency"] = Frequency.RAW.str
+        data["timestamp"] = pd.to_datetime(data["timestamp"]).dt.strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        )
+        data.rename(columns={"device_id": "device_name"}, inplace=True)
+
+        sites = DataUtils.get_sites()
+        site_names = dict(zip(sites["id"], sites["name"]))
+        data["site_name"] = data["site_id"].map(site_names)
+        return data.drop(columns=["site_id"])
+
+    @staticmethod
     def process_data_for_message_broker(
         data: pd.DataFrame,
         frequency: Frequency = Frequency.HOURLY,

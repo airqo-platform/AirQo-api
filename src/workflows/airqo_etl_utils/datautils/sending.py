@@ -81,6 +81,20 @@ class _SendingMixin:
             group_by="timestamp",
         )
 
+    def send_raw_to_message_broker(data: pd.DataFrame, topic: str) -> None:
+        """Prepare raw readings for the message broker and publish them to the Kafka ``topic``. An empty table ends the function before the preparation."""
+        if data.empty:
+            return
+        data = DataUtils.process_raw_data_for_message_broker(data)
+        # One message carries the readings of one device, so a resend repeats only the device that the broker lost.
+        send_to_destination(
+            KAFKA,
+            data,
+            target=topic,
+            record_model=PublishedMeasurement,
+            group_by="device_name",
+        )
+
     def send_devices_to_message_broker(devices: pd.DataFrame, topic: str) -> None:
         """Publish each device as one message to the Kafka ``topic``, with the device name as the key. An empty table ends the function before the publish."""
         if not devices.empty:
