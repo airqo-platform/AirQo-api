@@ -4,6 +4,7 @@ import sys
 
 import numpy as np
 import pandas as pd
+from airflow.sdk.exceptions import AirflowFailException
 from confluent_kafka import Producer, Consumer, TopicPartition
 
 from .config import configuration
@@ -23,8 +24,9 @@ class MessageBrokerUtils:
     MAX_MESSAGE_SIZE = 1 * 1024 * 1024
     # The number names the format of a message that carries a list of records.
     MESSAGE_SCHEMA_VERSION = 1
-    # The publisher sends an undelivered message again this many times before the publish fails.
+    # The send rounds of one publish fit inside the 10-minute schedule of the raw data workflow.
     RESEND_ATTEMPTS = 2
+    MESSAGE_TIMEOUT_MS = 120000
 
     def __init__(self):
         """
@@ -126,7 +128,7 @@ class MessageBrokerUtils:
                     producer.produce(
                         topic=topic, key=key, value=value, on_delivery=on_delivery
                     )
-                    producer.poll(1.0)
+                    producer.poll(0)
                 else:
                     partition = self.__get_least_loaded_partition()
                     producer.produce(
@@ -164,7 +166,7 @@ class MessageBrokerUtils:
             group_by: Optional column name. The rows of one value of this column share a message, and a group above the size limit goes out as several messages.
 
         Raises:
-            RuntimeError: If a message stays undelivered after the publisher sent it again ``RESEND_ATTEMPTS`` times.
+            AirflowFailException: If a message stays undelivered after the publisher sent it again ``RESEND_ATTEMPTS`` times.
         """
         producer_config = self.config.copy()
         producer_config.update(
@@ -175,9 +177,9 @@ class MessageBrokerUtils:
                 "retry.backoff.ms": 1000,
                 "debug": "msg",
                 "linger.ms": 100,
-                "message.timeout.ms": 300000,
+                "message.timeout.ms": self.MESSAGE_TIMEOUT_MS,
                 "message.max.bytes": 2 * 1024 * 1024,
-                "request.timeout.ms": 300000,
+                "request.timeout.ms": self.MESSAGE_TIMEOUT_MS,
             }
         )
         producer = Producer(producer_config)
@@ -193,7 +195,7 @@ class MessageBrokerUtils:
             messages = self._grouped_messages(dataframe_list, group_by)
         logger.info(f"{len(messages)} messages hold {len(dataframe_list)} rows.")
 
-        # A resend carries only the undelivered messages, so a consumer receives each delivered message once.
+        # A resend carries only the undelivered messages, so a lost message repeats the fewest records.
         undelivered = self._send_messages(producer, topic, messages, auto_partition)
         for _ in range(self.RESEND_ATTEMPTS):
             if not undelivered:
@@ -205,9 +207,9 @@ class MessageBrokerUtils:
                 producer, topic, undelivered, auto_partition
             )
 
-        # A consumer must receive every message of a publish, so a lost message fails the task of the caller.
+        # A lost message fails the task at once, because a task retry sends the confirmed messages again.
         if undelivered:
-            raise RuntimeError(
+            raise AirflowFailException(
                 f"{len(undelivered)} messages were not delivered to topic {topic}."
             )
 

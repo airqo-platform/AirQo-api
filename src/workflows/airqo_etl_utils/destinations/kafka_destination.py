@@ -24,9 +24,9 @@ class KafkaDestination(DestinationAdapter):
         record_model: Optional[Type[RecordModel]] = None,
         **kwargs: Any,
     ) -> Result:
-        """Publish ``data`` to the Kafka topic ``target``, and raise when the broker did not confirm every message.
+        """Publish ``data`` to the Kafka topic ``target``, and fail the task when a message stays undelivered after the resends.
 
-        ``column_key`` names the column whose value is the key of each message, and ``record_model`` names the shape that the destination compares the first rows with.
+        ``column_key`` names the column whose value is the key of each message, ``group_by`` names the column whose values share a message, and ``record_model`` names the shape that the destination compares the first rows with.
         """
         self._check_records(data, record_model, target)
         MessageBrokerUtils().publish_to_topic(topic=target, data=data, **kwargs)

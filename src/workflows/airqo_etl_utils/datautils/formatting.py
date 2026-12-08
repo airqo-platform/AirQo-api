@@ -181,6 +181,9 @@ class _FormattingMixin:
         sites = DataUtils.get_sites()
         site_names = dict(zip(sites["id"], sites["name"]))
         data["site_name"] = data["site_id"].map(site_names)
+        unnamed = data.loc[data["site_name"].isna(), "site_id"].dropna().unique()
+        if len(unnamed):
+            logger.warning(f"The site list holds no name for the sites {list(unnamed)}.")
         return data.drop(columns=["site_id"])
 
     @staticmethod

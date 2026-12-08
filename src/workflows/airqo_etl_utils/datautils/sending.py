@@ -82,7 +82,15 @@ class _SendingMixin:
         )
 
     def send_raw_to_message_broker(data: pd.DataFrame, topic: str) -> None:
-        """Prepare raw readings for the message broker and publish them to the Kafka ``topic``. An empty table ends the function before the preparation."""
+        """Prepare raw readings for the message broker and publish them to the Kafka ``topic``. An empty table ends the function before the preparation.
+
+        Raises:
+            AirflowFailException: If ``topic`` is empty.
+        """
+        if not topic:
+            raise AirflowFailException(
+                "The setting RAW_MEASUREMENTS_TOPIC holds no topic name."
+            )
         if data.empty:
             return
         data = DataUtils.process_raw_data_for_message_broker(data)

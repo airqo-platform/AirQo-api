@@ -80,12 +80,13 @@ The tasks that publish measurements and devices use it.
   rows are published as they are.
 - `group_by` names a column. With it, the rows of one value of the column
   share a message, and a group above 1 MB goes out as several messages. The
-  measurement publishes group by `timestamp`, so one message carries one
-  hour.
+  hourly measurement publishes group by `timestamp`, so one message carries
+  one hour. The raw readings publish groups by `device_name`, so one message
+  carries the readings of one device.
 - The publisher writes each message that the producer refuses or that the
   broker reports as undelivered to the log, and sends only those messages
   again, up to `RESEND_ATTEMPTS` times. A message that stays undelivered
-  fails the task.
+  fails the task at once, because a task retry sends every message again.
 
 ## How to add a destination
 

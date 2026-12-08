@@ -1,13 +1,16 @@
 import json
+import sys
 from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pandas as pd
 import pytest
+from airflow.sdk.exceptions import AirflowFailException
 
 from airqo_etl_utils.airqo_utils import AirQoDataUtils
 from airqo_etl_utils.config import configuration
 from airqo_etl_utils.datautils import DataUtils
+from airqo_etl_utils.message_broker_utils import MessageBrokerUtils
 from airqo_etl_utils.tests.test_events_posts import _dag_bag
 
 RAW_TOPIC = "raw-measurements-topic"
@@ -52,10 +55,35 @@ def _task(dag_file: str, dag_id: str, task_id: str):
     return _dag_bag(dag_file).dags[dag_id].get_task(task_id).python_callable
 
 
+def _report_deliveries(stand_in) -> None:
+    """Make the stand-in refuse the produce calls whose position is in ``refused``, and report at each flush the calls in ``lost`` as timed out and every other accepted call as delivered."""
+    stand_in.refused = set()
+    stand_in.lost = set()
+    reported = []
+
+    def produce(**kwargs):
+        if stand_in.produce.call_count - 1 in stand_in.refused:
+            raise BufferError("the queue is full")
+
+    def flush():
+        calls = stand_in.produce.call_args_list
+        for position in range(len(reported), len(calls)):
+            reported.append(position)
+            if position in stand_in.refused:
+                continue
+            # The client gives an error object and the message for a lost message, and no error for a delivered one.
+            error = MagicMock() if position in stand_in.lost else None
+            calls[position].kwargs["on_delivery"](error, MagicMock())
+
+    stand_in.produce.side_effect = produce
+    stand_in.flush.side_effect = flush
+
+
 @pytest.fixture
 def producer():
-    """Give the Kafka producer as a stand-in, with each topic setting under its own name and the preparation steps returning the measurements."""
+    """Give the Kafka producer as a stand-in that reports each message as delivered, with each topic setting under its own name and the preparation steps returning the measurements."""
     stand_in = MagicMock()
+    _report_deliveries(stand_in)
     with patch(
         "airqo_etl_utils.message_broker_utils.Producer", return_value=stand_in
     ), patch.object(
@@ -217,38 +245,61 @@ def _hours_sent(producer) -> list:
     ]
 
 
-def test_measurements_of_each_hour_go_out_in_their_own_message(producer):
-    """Fails when the measurements of two hours share one message, so that a resend of one hour repeats the other hour."""
+@pytest.mark.parametrize(
+    "dag_file, dag_id, task_id",
+    [
+        (
+            "airqo_measurements.py",
+            "AirQo-Realtime-Low-Cost-Measurements",
+            "send_hourly_measurements_to_message_broker",
+        ),
+        ("airnow.py", "Airnow-Realtime-Bam-Data", "send_to_message_broker"),
+    ],
+)
+def test_undelivered_hour_is_sent_again_alone_and_the_task_succeeds(
+    producer, dag_file, dag_id, task_id
+):
+    """Fails when the measurements of two hours share one message, when a resend repeats an hour that the broker confirmed, or when the task fails although the resend delivered the lost hour."""
     producer.prepare.return_value = _two_hours()
+    producer.lost = {0}
 
-    _realtime_publish()(_measurements())
-
-    assert _hours_sent(producer) == [
-        ["2026-07-01T00:00:00Z"],
-        ["2026-07-01T01:00:00Z"],
-    ]
-
-
-def test_undelivered_hour_is_sent_again_alone_and_the_task_succeeds(producer):
-    """Fails when a resend repeats an hour that the broker confirmed, or when the task fails although the resend delivered the lost hour."""
-    producer.prepare.return_value = _two_hours()
-    flushes = []
-
-    def report_first_hour_lost_once():
-        flushes.append(len(producer.produce.call_args_list))
-        if len(flushes) == 1:
-            first = producer.produce.call_args_list[0]
-            first.kwargs["on_delivery"]("the message timed out", None)
-
-    producer.flush.side_effect = report_first_hour_lost_once
-
-    _realtime_publish()(_measurements())
+    _task(dag_file, dag_id, task_id)(_measurements())
 
     assert _hours_sent(producer) == [
         ["2026-07-01T00:00:00Z"],
         ["2026-07-01T01:00:00Z"],
         ["2026-07-01T00:00:00Z"],
     ]
+
+
+def test_refused_hour_is_sent_again_and_the_later_hour_still_goes_out(producer):
+    """Fails when a message that the producer refuses stops the messages after it, so that a later hour is lost while the task succeeds."""
+    producer.prepare.return_value = _two_hours()
+    producer.refused = {0}
+
+    _realtime_publish()(_measurements())
+
+    assert _hours_sent(producer) == [
+        ["2026-07-01T00:00:00Z"],
+        ["2026-07-01T01:00:00Z"],
+        ["2026-07-01T00:00:00Z"],
+    ]
+
+
+def test_hour_above_the_size_limit_goes_out_as_several_messages(producer):
+    """Fails when the measurements of one hour that exceed the size limit of a message go out as one message."""
+    one_hour = _two_hours()
+    one_hour["timestamp"] = "2026-07-01T00:00:00Z"
+    producer.prepare.return_value = one_hour
+    row_size = sys.getsizeof(json.dumps(one_hour.to_dict("records")[0]))
+
+    with patch.object(MessageBrokerUtils, "MAX_MESSAGE_SIZE", row_size):
+        _realtime_publish()(_measurements())
+
+    assert [
+        len(json.loads(call.kwargs["value"])["data"])
+        for call in producer.produce.call_args_list
+    ] == [1, 1]
 
 
 def _raw_publish():
@@ -260,16 +311,20 @@ def _raw_publish():
 
 
 def _cleaned_raw_readings() -> pd.DataFrame:
-    """Give the cleaned raw readings of two devices at one site, with the columns that the raw measurements table holds."""
+    """Give the cleaned raw readings of two devices at one site, two of them from the first device, with the columns that the raw measurements table holds."""
     return pd.DataFrame(
         {
-            "network": ["airqo", "airqo"],
+            "network": ["airqo"] * 3,
             "timestamp": pd.to_datetime(
-                ["2026-07-01T10:22:15Z", "2026-07-01T10:24:40Z"]
+                [
+                    "2026-07-01T10:22:15Z",
+                    "2026-07-01T10:24:40Z",
+                    "2026-07-01T10:25:15Z",
+                ]
             ),
-            "site_id": ["64f1b2c3d4e5f6a7b8c9d0e1", "64f1b2c3d4e5f6a7b8c9d0e1"],
-            "device_id": ["aq_g5_01", "aq_g5_02"],
-            "pm2_5": [12.5, 9.1],
+            "site_id": ["64f1b2c3d4e5f6a7b8c9d0e1"] * 3,
+            "device_id": ["aq_g5_01", "aq_g5_02", "aq_g5_01"],
+            "pm2_5": [12.5, 9.1, 13.0],
         }
     )
 
@@ -301,30 +356,49 @@ def test_raw_readings_go_out_with_the_site_name_and_one_message_for_each_device(
                         "frequency": "raw",
                         "site_name": "Makerere",
                     }
+                    for time, pm2_5 in readings
                 ],
             },
             False,
         )
-        for device, time, pm2_5 in [
-            ("aq_g5_01", "2026-07-01T10:22:15Z", 12.5),
-            ("aq_g5_02", "2026-07-01T10:24:40Z", 9.1),
+        for device, readings in [
+            (
+                "aq_g5_01",
+                [("2026-07-01T10:22:15Z", 12.5), ("2026-07-01T10:25:15Z", 13.0)],
+            ),
+            ("aq_g5_02", [("2026-07-01T10:24:40Z", 9.1)]),
         ]
     ]
 
 
-def test_raw_publish_sends_nothing_for_a_slot_without_readings(producer):
-    """Fails when the raw data workflow fails or publishes for a 10-minute slot that gave no readings."""
-    with patch.object(configuration, "RAW_MEASUREMENTS_TOPIC", RAW_TOPIC):
-        _raw_publish()(pd.DataFrame())
+def test_raw_publish_sends_nothing_when_the_cleaning_removed_every_reading(producer):
+    """Fails when the raw data workflow fails or publishes for a 10-minute slot whose readings the cleaning step removed."""
+    with patch.object(configuration, "RAW_MEASUREMENTS_TOPIC", RAW_TOPIC), patch.object(
+        DataUtils, "get_sites", return_value=SITES
+    ) as get_sites:
+        _raw_publish()(_cleaned_raw_readings().iloc[0:0])
+
+    get_sites.assert_not_called()
+    producer.produce.assert_not_called()
+
+
+def test_raw_publish_without_its_topic_setting_fails_before_a_message_goes_out(
+    producer,
+):
+    """Fails when the raw data workflow hands readings to the producer although the setting of the raw topic is empty."""
+    with patch.object(configuration, "RAW_MEASUREMENTS_TOPIC", None), pytest.raises(
+        AirflowFailException
+    ):
+        _raw_publish()(_cleaned_raw_readings())
 
     producer.produce.assert_not_called()
 
 
 def test_message_that_stays_undelivered_fails_the_task_after_the_resends(producer):
-    """Fails when a task ends as a success although the producer refused a message in every attempt, or when the publisher gives up before its resends."""
-    producer.produce.side_effect = BufferError("the queue is full")
+    """Fails when a task ends as a success or stays open for a task retry although the producer refused a message in every attempt, or when the publisher gives up before its resends."""
+    producer.refused = range(3)
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(AirflowFailException):
         _realtime_publish()(_measurements())
 
     assert producer.produce.call_count == 3
