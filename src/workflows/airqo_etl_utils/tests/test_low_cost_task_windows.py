@@ -202,19 +202,18 @@ OLD_DATA_PARAMS = {
 }
 
 
-def test_old_data_stream_reads_the_hour_at_its_stored_position():
-    """Fails when the old data stream reads another hour than the one at its stored position."""
-    with patch(
-        "airflow.models.Variable.get", return_value="2026-03-01T05:00:00Z"
-    ), patch("airflow.models.Variable.set"), patch.object(
-        DataUtils, "extract_data_from_bigquery"
-    ) as extract:
+@pytest.mark.parametrize("position", ["2026-03-01T05:00:00Z", "2026-12-31T23:00:00Z"])
+def test_old_data_stream_reads_the_hour_at_its_stored_position(position):
+    """Fails when the old data stream reads another hour than the one at its stored position, or leaves out the last hour of its range."""
+    with patch("airflow.models.Variable.get", return_value=position), patch(
+        "airflow.models.Variable.set"
+    ), patch.object(DataUtils, "extract_data_from_bigquery") as extract:
         _task("Stream-Old-Data", "extract_hourly_data")(params=OLD_DATA_PARAMS)
 
     assert extract.call_args.args == (DataType.AVERAGED,)
     assert extract.call_args.kwargs == {
-        "start_date_time": "2026-03-01T05:00:00Z",
-        "end_date_time": "2026-03-01T05:59:59Z",
+        "start_date_time": position,
+        "end_date_time": position.replace("00:00Z", "59:59Z"),
         "frequency": Frequency.HOURLY,
         "device_category": DeviceCategory.GENERAL,
     }
@@ -223,7 +222,7 @@ def test_old_data_stream_reads_the_hour_at_its_stored_position():
 def test_old_data_stream_fails_after_its_last_hour():
     """Fails when the old data stream reads an hour after the end of its range or ends as a success there."""
     with patch(
-        "airflow.models.Variable.get", return_value="2026-12-31T23:00:00Z"
+        "airflow.models.Variable.get", return_value="2027-01-01T00:00:00Z"
     ), patch("airflow.models.Variable.set"), patch.object(
         DataUtils, "extract_data_from_bigquery"
     ) as extract, pytest.raises(

@@ -1107,7 +1107,7 @@ class AirQoDataUtils:
             hour_of_day, str_format="%Y-%m-%dT%H:59:59Z"
         )
 
-        if hour_of_day > end or (hour_of_day + timedelta(hours=1)) > end:
+        if hour_of_day + timedelta(minutes=59, seconds=59) > end:
             raise AirflowFailException(f"Run expired on {end}")
 
         return DataUtils.extract_data_from_bigquery(
