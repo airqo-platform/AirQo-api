@@ -116,7 +116,7 @@ def test_calibration_training_window_ends_at_the_first_day_of_the_month_of_the_r
             "fetch_historical_satellite_data",
             "SATELLITE_TRAINING_SCOPE",
             "fetch_satellite_readings",
-            ("2026-01-01",),
+            ("train", "2026-01-01"),
         ),
         (
             "satellite_training.py",

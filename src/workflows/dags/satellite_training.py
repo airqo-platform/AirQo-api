@@ -26,7 +26,7 @@ def train_satellite_model():
         start_date = DateUtils.date_before(
             datetime.now(timezone.utc), months=configuration.SATELLITE_TRAINING_SCOPE
         )
-        return BigQueryApi().fetch_satellite_readings(start_date)
+        return BigQueryApi().fetch_satellite_readings("train", start_date)
 
     @task()
     def fetch_historical_ground_monitor_data():
