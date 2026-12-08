@@ -78,8 +78,8 @@ The tasks that publish measurements and devices use it.
 - `record_model` names a record model. With it, the destination compares the
   first rows with the model and writes one warning for a difference. The
   rows are published as they are.
-- An error on one message leaves the task as a success, and the publisher
-  writes the error to the log. A failed flush raises, so the task fails.
+- An error on one message and a failed delivery leave the task as a success,
+  and the publisher writes each of them to the log.
 
 ## How to add a destination
 

@@ -7,7 +7,6 @@ from typing import Dict
 from datetime import datetime, timedelta
 
 from airflow.sdk import dag, task
-from dateutil.relativedelta import relativedelta
 
 import pandas as pd
 from airqo_etl_utils.bigquery_api import BigQueryApi

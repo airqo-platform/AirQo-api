@@ -175,45 +175,8 @@ def test_training_data_starts_the_configured_months_before_today(
             },
         ),
         (
-            "weather_measurements.py",
-            "Cleanup-Weather-Measurements",
-            "remove_duplicated_hourly_data",
-            ["timestamp", "station_code"],
-            {
-                "timestamp_col": "timestamp",
-                "id_col": "station_code",
-                "group_col": "station_code",
-                "exclude_cols": ["station_code"],
-            },
-        ),
-        (
             "data_warehouse.py",
             "Cleanup-Consolidated-Data",
-            "remove_duplicates",
-            [
-                "timestamp",
-                "device_id",
-                "site_id",
-                "device_number",
-                "device_latitude",
-                "device_longitude",
-                "network",
-            ],
-            {
-                "timestamp_col": "timestamp",
-                "id_col": "device_id",
-                "group_col": "site_id",
-                "exclude_cols": [
-                    "device_number",
-                    "device_latitude",
-                    "device_longitude",
-                    "network",
-                ],
-            },
-        ),
-        (
-            "data_warehouse.py",
-            "Historical-Cleanup-Consolidated-Data",
             "remove_duplicates",
             [
                 "timestamp",

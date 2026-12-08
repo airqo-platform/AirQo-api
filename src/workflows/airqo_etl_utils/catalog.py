@@ -1,12 +1,6 @@
-"""Catalog of the pipelines: the places that each pipeline writes to.
+"""Catalog of the pipelines: the places that each pipeline writes to, which a test compares with the sends in the code.
 
-The catalog describes the pipelines and runs nothing. A test compares it with
-the code in both directions, so each entry names a target that the code
-writes to.
-
-``target`` is the name of a setting in ``configuration``, the name of a
-MongoDB collection, or the path of an API endpoint. The real table, topic or
-bucket of an environment is the value of the setting.
+``target`` is the name of a setting in ``configuration``, the name of a MongoDB collection, or the path of an API endpoint.
 """
 from typing import List, Tuple
 
@@ -188,6 +182,40 @@ PIPELINES = {
             DestinationRef(
                 type=CLOUD_STORAGE, target="AIRFLOW_XCOM_BUCKET", direct=True
             ),
+            DestinationRef(type=AIRQO_API, target="devices/sites", direct=True),
+            DestinationRef(
+                type=AIRQO_API, target="devices/airqlouds/refresh", direct=True
+            ),
+            DestinationRef(
+                type=AIRQO_API, target="devices/grids/refresh", direct=True
+            ),
+        ),
+    ),
+    "forecast_training": PipelineEntry(
+        description="The forecast models that the training workflow stores.",
+        modules=(),
+        destinations=(
+            DestinationRef(
+                type=CLOUD_STORAGE, target="FORECAST_MODELS_BUCKET", direct=True
+            ),
+        ),
+    ),
+    "satellite_training": PipelineEntry(
+        description="The satellite model that the training workflow stores.",
+        modules=(),
+        destinations=(
+            DestinationRef(
+                type=CLOUD_STORAGE, target="FORECAST_MODELS_BUCKET", direct=True
+            ),
+        ),
+    ),
+    "calibration_training": PipelineEntry(
+        description="The calibration models that the training workflow stores.",
+        modules=(),
+        destinations=(
+            DestinationRef(
+                type=CLOUD_STORAGE, target="CALIBRATION_MODELS_BUCKET", direct=True
+            ),
         ),
     ),
     "devices_to_kafka": PipelineEntry(
@@ -205,12 +233,3 @@ PIPELINES = {
         ),
     ),
 }
-
-
-def describe_destination(target: str) -> List[str]:
-    """Return the names of the pipelines that write to ``target``."""
-    return [
-        name
-        for name, entry in PIPELINES.items()
-        if any(destination.target == target for destination in entry.destinations)
-    ]

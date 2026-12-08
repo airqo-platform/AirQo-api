@@ -35,6 +35,9 @@ logger = logging.getLogger("airflow.task")
 
 
 class AirQoDataUtils:
+    # The old data stream keeps the hour that it reads next in this Airflow variable.
+    OLD_DATA_POSITION = "new_date_2021"
+
     @staticmethod
     def flag_faults(df: pd.DataFrame) -> pd.DataFrame:
         """
@@ -1030,15 +1033,6 @@ class AirQoDataUtils:
         return pd.DataFrame(devices)
 
     @staticmethod
-    def clean_mobile_raw_data(data: pd.DataFrame) -> pd.DataFrame:
-        """Clean the raw readings of the mobile devices, and return an empty table for a run without readings."""
-        if data.empty:
-            return pd.DataFrame()
-        return DataUtils.clean_low_cost_sensor_data(
-            data=data, device_category=DeviceCategory.MOBILE, data_type=DataType.RAW
-        )
-
-    @staticmethod
     def extract_measurements_of_offline_devices(
         devices: pd.DataFrame, run_time: datetime
     ) -> pd.DataFrame:
@@ -1085,15 +1079,12 @@ class AirQoDataUtils:
         )
         return AirQoDataUtils.calibrate_data(data=filtered_data, groupby="country")
 
-    # The old data stream keeps the hour that it reads next in this Airflow variable.
-    OLD_DATA_POSITION = "new_date_2021"
-
     @staticmethod
     def extract_old_hourly_data(params: Dict[str, Any]) -> pd.DataFrame:
         """Return the hourly measurements of the hour at the stored position of the old data stream.
 
         Raises:
-            AirflowFailException: If the hour lies after the ``end_date`` of ``params``.
+            AirflowFailException: If the end of the hour lies after the ``end_date`` of ``params``.
         """
         from airflow.models import Variable
 

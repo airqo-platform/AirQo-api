@@ -8,26 +8,61 @@ from airqo_etl_utils.destinations import EVENTS_ENDPOINT
 
 WORKFLOWS = Path(__file__).parent.parent.parent
 SEND = "send_to_destination"
-# The shared send functions of the data utilities, which a task calls with its target.
-SEND_TO_BIGQUERY = "DataUtils.send_to_bigquery"
-SEND_TO_API = "DataUtils.send_to_api"
-SEND_TO_API_ON_REQUEST = "DataUtils.send_to_api_on_request"
-SEND_TO_MESSAGE_BROKER = "DataUtils.send_to_message_broker"
-SEND_DEVICES_TO_MESSAGE_BROKER = "DataUtils.send_devices_to_message_broker"
-SEND_FUNCTIONS = (
-    SEND,
-    SEND_TO_BIGQUERY,
-    SEND_TO_API,
-    SEND_TO_API_ON_REQUEST,
-    SEND_TO_MESSAGE_BROKER,
-    SEND_DEVICES_TO_MESSAGE_BROKER,
-)
+# A task calls the shared send functions of this module with its target.
 SENDING_MODULE = "airqo_etl_utils/datautils/sending.py"
 
 
 def _last_name(node: ast.AST) -> str:
     """Give the last name of an expression such as ``Config.DEVICES_TOPIC`` or ``DataType.RAW``."""
     return ast.unparse(node).split(".")[-1]
+
+
+def _functions(module: str) -> list:
+    tree = ast.parse((WORKFLOWS / module).read_text())
+    return [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)]
+
+
+def _calls(function: ast.FunctionDef, senders: set) -> list:
+    """Give the calls of ``senders`` in the body of a function, without the calls of the functions that it holds."""
+    inner = {
+        id(node)
+        for nested in ast.walk(function)
+        if isinstance(nested, ast.FunctionDef) and nested is not function
+        for node in ast.walk(nested)
+    }
+    return [
+        node
+        for node in ast.walk(function)
+        if isinstance(node, ast.Call)
+        and ast.unparse(node.func) in senders
+        and id(node) not in inner
+    ]
+
+
+def _keyword(call: ast.Call, name: str) -> ast.AST:
+    return next(keyword.value for keyword in call.keywords if keyword.arg == name)
+
+
+def _shared_sends() -> dict:
+    """Give, for each shared send function, the destination and the target that its own body sends to.
+
+    The target is ``table`` for the table that the formatting step looks up, ``EVENTS_ENDPOINT`` for the events endpoint, or the name of the parameter that carries the target.
+    """
+    functions = {
+        f"DataUtils.{function.name}": function
+        for function in _functions(SENDING_MODULE)
+    }
+    shared = {}
+    for name, function in functions.items():
+        for call in _calls(function, {SEND}):
+            shared[name] = (
+                _last_name(call.args[0]).lower(),
+                _last_name(_keyword(call, "target")),
+            )
+    for name, function in functions.items():
+        for call in _calls(function, set(shared)):
+            shared.setdefault(name, shared[ast.unparse(call.func)])
+    return shared
 
 
 def _table_lookup() -> dict:
@@ -60,77 +95,58 @@ def _looked_up_setting(call: ast.Call, lookup: dict) -> str:
     return lookup[(datatype, category, frequency)]
 
 
-def _keyword(call: ast.Call, name: str) -> ast.AST:
-    return next(keyword.value for keyword in call.keywords if keyword.arg == name)
-
-
-def _target_of(call: ast.Call, function: ast.FunctionDef, lookup: dict) -> tuple:
+def _target_of(
+    call: ast.Call, function: ast.FunctionDef, lookup: dict, shared: dict
+) -> tuple:
     """Give the destination and the target of one send call inside a task."""
     sender = ast.unparse(call.func)
-    if sender == SEND_TO_BIGQUERY:
-        return "bigquery", _looked_up_setting(call, lookup)
-    if sender in (SEND_TO_API, SEND_TO_API_ON_REQUEST):
-        return "airqo_api", EVENTS_ENDPOINT
-    if sender in (SEND_TO_MESSAGE_BROKER, SEND_DEVICES_TO_MESSAGE_BROKER):
-        return "kafka", _last_name(_keyword(call, "topic"))
-
-    destination = _last_name(call.args[0]).lower()
-    name = _last_name(_keyword(call, "target"))
-    if name == "table":
+    if sender in shared:
+        destination, target = shared[sender]
+        formatting = call
+    else:
+        destination = _last_name(call.args[0]).lower()
+        target = _last_name(_keyword(call, "target"))
         formatting = next(
-            node.value
-            for node in ast.walk(function)
-            if isinstance(node, ast.Assign)
-            and "format_data_for_bigquery" in ast.unparse(node.value)
+            (
+                node.value
+                for node in ast.walk(function)
+                if isinstance(node, ast.Assign)
+                and "format_data_for_bigquery" in ast.unparse(node.value)
+            ),
+            None,
         )
-        name = _looked_up_setting(formatting, lookup)
-    elif name == "EVENTS_ENDPOINT":
-        name = EVENTS_ENDPOINT
-    return destination, name
+
+    if target == "table":
+        return destination, _looked_up_setting(formatting, lookup)
+    if target == "EVENTS_ENDPOINT":
+        return destination, EVENTS_ENDPOINT
+    if sender in shared:
+        return destination, _last_name(_keyword(call, target))
+    return destination, target
 
 
-def _send_calls(function: ast.FunctionDef) -> list:
-    """Give the send calls in the body of a function, without the calls of the functions that it holds."""
-    inner = {
-        id(node)
-        for nested in ast.walk(function)
-        if isinstance(nested, ast.FunctionDef) and nested is not function
-        for node in ast.walk(nested)
-    }
-    return [
-        node
-        for node in ast.walk(function)
-        if isinstance(node, ast.Call)
-        and ast.unparse(node.func) in SEND_FUNCTIONS
-        and id(node) not in inner
-    ]
-
-
-def _functions(module: str) -> list:
-    tree = ast.parse((WORKFLOWS / module).read_text())
-    return [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)]
-
-
-def _targets_in_code(module: str, lookup: dict) -> set:
+def _targets_in_code(module: str, lookup: dict, shared: dict) -> set:
     """Give each destination and target that the tasks of one file send to."""
+    senders = {SEND, *shared}
     return {
-        _target_of(call, function, lookup)
+        _target_of(call, function, lookup, shared)
         for function in _functions(module)
-        for call in _send_calls(function)
+        for call in _calls(function, senders)
     }
 
 
-def _files_that_send() -> set:
+def _files_that_send(shared: dict) -> set:
     files = [
         *(WORKFLOWS / "dags").glob("*.py"),
         *(WORKFLOWS / "airqo_etl_utils").glob("*.py"),
         *(WORKFLOWS / "airqo_etl_utils" / "datautils").glob("*.py"),
     ]
+    senders = {SEND, *shared}
     sending = set()
     for file in files:
         module = str(file.relative_to(WORKFLOWS))
         if module != SENDING_MODULE and any(
-            _send_calls(function) for function in _functions(module)
+            _calls(function, senders) for function in _functions(module)
         ):
             sending.add(module)
     return sending
@@ -141,10 +157,11 @@ def test_pipeline_entry_lists_the_targets_that_its_tasks_send_to(name):
     """Fails when a task sends to a target that its catalog entry leaves out, or when the entry lists a target that no task sends to."""
     entry = PIPELINES[name]
     lookup = _table_lookup()
+    shared = _shared_sends()
 
     in_code = set()
     for module in entry.modules:
-        in_code |= _targets_in_code(module, lookup)
+        in_code |= _targets_in_code(module, lookup, shared)
 
     in_catalog = {
         (destination.type, destination.target)
@@ -158,15 +175,4 @@ def test_every_file_that_sends_to_a_destination_belongs_to_one_pipeline():
     """Fails when a file sends to a destination and no catalog entry names the file, or when two entries name it."""
     named = [module for entry in PIPELINES.values() for module in entry.modules]
 
-    assert sorted(named) == sorted(_files_that_send())
-
-
-def test_each_shared_send_function_is_one_that_the_catalog_test_reads():
-    """Fails when the data utilities gain a send function that the catalog test leaves unread, so that its targets escape the catalog."""
-    shared = {
-        f"DataUtils.{function.name}"
-        for function in _functions(SENDING_MODULE)
-        if _send_calls(function)
-    }
-
-    assert shared == set(SEND_FUNCTIONS) - {SEND}
+    assert sorted(named) == sorted(_files_that_send(_shared_sends()))

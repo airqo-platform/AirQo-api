@@ -43,9 +43,7 @@ def airqo_raw_data_measurements_mobile():
         doc_md=clean_data_raw_data_doc,
     )
     def clean_data_raw_data(data: pd.DataFrame):
-        from airqo_etl_utils.airqo_utils import AirQoDataUtils
-
-        return AirQoDataUtils.clean_mobile_raw_data(data)
+        return DataUtils.clean_mobile_raw_data(data)
 
     @task(retries=3, retry_delay=timedelta(minutes=5))
     def send_raw_measurements_to_api(data: pd.DataFrame):

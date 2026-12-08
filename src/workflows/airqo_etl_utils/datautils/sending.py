@@ -77,7 +77,7 @@ class _SendingMixin:
         )
 
     def send_devices_to_message_broker(devices: pd.DataFrame, topic: str) -> None:
-        """Publish each device as one message to the Kafka ``topic``, with the device name as the key, and publish nothing for a table without devices."""
+        """Publish each device as one message to the Kafka ``topic``, with the device name as the key. An empty table ends the function before the publish."""
         if not devices.empty:
             send_to_destination(
                 KAFKA, devices, target=topic, column_key="device_name"

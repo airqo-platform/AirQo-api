@@ -3707,7 +3707,7 @@ class ForecastModelTrainer(BaseMlUtils):
     def update_site_daily_forecasts_with_met(
         data: Optional[pd.DataFrame],
     ) -> Dict[str, Any]:
-        """Save the site daily forecasts that carry weather data, and report that nothing changed when ``data`` is ``None``."""
+        """Save the site daily forecasts that carry weather data and report the update, or report ``met_unavailable`` when ``data`` is ``None``."""
         if data is None:
             return {"updated": False, "reason": "met_unavailable"}
         details = ForecastModelTrainer.save_site_daily_forecasts_to_mongo(data)
@@ -3717,7 +3717,7 @@ class ForecastModelTrainer(BaseMlUtils):
     def update_site_hourly_forecasts_with_met(
         data: Optional[pd.DataFrame],
     ) -> Dict[str, Any]:
-        """Save the site hourly forecasts that carry weather data, and report that nothing changed when ``data`` is ``None``."""
+        """Save the site hourly forecasts that carry weather data and report the update, or report ``met_unavailable`` when ``data`` is ``None``."""
         if data is None:
             return {"updated": False, "reason": "met_unavailable"}
         details = ForecastModelTrainer.save_site_hourly_forecasts_to_mongo(data)

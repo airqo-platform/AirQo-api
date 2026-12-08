@@ -24,10 +24,9 @@ class KafkaDestination(DestinationAdapter):
         record_model: Optional[Type[RecordModel]] = None,
         **kwargs: Any,
     ) -> Result:
-        """Publish ``data`` to the Kafka topic ``target`` and report the number of ``rows``.
+        """Publish ``data`` to the Kafka topic ``target`` and report the number of ``rows`` handed to the producer.
 
-        ``column_key`` names the column whose value is the key of each message, and ``record_model`` names the shape that the first rows are compared with.
-        A failed flush raises, so that the task of the caller fails.
+        ``column_key`` names the column whose value is the key of each message, and ``record_model`` names the shape that the destination compares the first rows with.
         """
         self._check_records(data, record_model, target)
         MessageBrokerUtils().publish_to_topic(topic=target, data=data, **kwargs)
@@ -37,7 +36,7 @@ class KafkaDestination(DestinationAdapter):
     def _check_records(
         data: pd.DataFrame, record_model: Optional[Type[RecordModel]], target: str
     ) -> None:
-        """Compare the first rows with the record model as the consumer receives them, with an empty value left out, and only write to the log."""
+        """Compare the first rows with the record model, with each empty value left out, and write a difference to the log."""
         try:
             records = [
                 {name: value for name, value in row.items() if pd.notna(value)}

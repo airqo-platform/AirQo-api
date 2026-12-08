@@ -32,7 +32,7 @@ class WeatherObservation(RecordModel):
 
 
 class PublishedMeasurement(RecordModel):
-    """One measurement in a Kafka message, with the fields that the device registry requires as text."""
+    """One measurement in a Kafka message, with the fields that the event check of the device registry requires as text (``src/device-registry/bin/jobs/kafka-consumer.js``)."""
 
     device_name: str
     timestamp: str

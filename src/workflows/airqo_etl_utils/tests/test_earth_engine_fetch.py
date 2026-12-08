@@ -93,5 +93,5 @@ def test_failed_earth_engine_request_fails_the_extraction(earth_engine):
     """Fails when the extraction ends as a success although the Earth Engine request failed."""
     _images(earth_engine).getInfo.side_effect = RuntimeError("the service is away")
 
-    with pytest.raises(Exception):
+    with pytest.raises(RuntimeError):
         _extract()

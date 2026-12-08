@@ -213,7 +213,7 @@ class MetaDataUtils:
 
     @staticmethod
     def store_in_temp_storage(data: pd.DataFrame, destination_file: str) -> None:
-        """Upload ``data`` as one CSV file to the temporary storage bucket, and upload nothing for a table without rows."""
+        """Upload ``data`` as one CSV file to the temporary storage bucket. An empty table ends the function before the upload."""
         storage: FileStorage = GCSFileStorage()
         if not data.empty and storage is not None:
             storage.upload_dataframe(

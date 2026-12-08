@@ -5,6 +5,7 @@ import pytest
 
 from airqo_etl_utils.bigquery_api import BigQueryApi
 from airqo_etl_utils.config import configuration
+from airqo_etl_utils.meta_data_utils import MetaDataUtils
 from airqo_etl_utils.storage import GCSFileStorage
 from airqo_etl_utils.tests.test_events_posts import _dag_bag
 
@@ -40,12 +41,9 @@ def test_store_task_uploads_its_records_as_one_file(storage, dag_id, task_id, fi
     assert storage.call_args.kwargs == {"destination_file": file_name, "format": "csv"}
 
 
-@pytest.mark.parametrize("dag_id, task_id, file_name", STORE_TASKS)
-def test_store_task_uploads_nothing_for_a_run_without_records(
-    storage, dag_id, task_id, file_name
-):
-    """Fails when a store task replaces the stored file with an empty one for a run without records."""
-    _task(dag_id, task_id)(pd.DataFrame())
+def test_store_uploads_nothing_for_a_run_without_records(storage):
+    """Fails when the store step replaces the stored file with an empty one for a run without records."""
+    MetaDataUtils.store_in_temp_storage(pd.DataFrame(), destination_file="devices.csv")
 
     storage.assert_not_called()
 

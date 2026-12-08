@@ -103,6 +103,9 @@ def fetch_from_adapter(
     * **OpenWeather** — ``site`` dict carrying ``latitude`` / ``longitude``
       (or ``site_coordinates`` tuple).  Falls back to ``device`` when ``site``
       is absent.
+    * **MET Norway** — ``site`` dict carrying ``latitude`` / ``longitude``.
+    * **Earth Engine** — ``device`` dict with ``coords``, ``collection`` and
+      ``fields``, and one time frame in ``dates``.
     * **NOMADS / other** — no entity required; pass nothing.
 
     Args:
@@ -158,7 +161,7 @@ def fetch_from_adapter(
         # Device-scoped adapters receive the device dict directly.
         entity = device or {}
     else:
-        # Site-scoped adapters (OpenWeather) prefer `site`; Nomads ignores all.
+        # Every other adapter receives `site` when the caller gives one, and `device` otherwise.
         entity = site or device or {}
 
     try:

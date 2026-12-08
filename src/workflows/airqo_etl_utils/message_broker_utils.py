@@ -21,7 +21,7 @@ class MessageBrokerUtils:
     """
 
     MAX_MESSAGE_SIZE = 1 * 1024 * 1024
-    # A consumer reads this number to tell which format a message with a list of records has.
+    # The number names the format of a message that carries a list of records.
     MESSAGE_SCHEMA_VERSION = 1
 
     def __init__(self):

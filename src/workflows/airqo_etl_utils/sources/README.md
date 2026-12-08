@@ -51,14 +51,15 @@ An adapter implements the contract in one of two ways.
 
 `airqo_metadata_adapter.py` reads the devices, sites, grids, cohorts and
 AirQlouds of the AirQo device registry. The caller names the kind with a
-`MetaDataType` value. `fetch_registry_metadata()` in the same module returns
-the records and raises when the registry call failed.
+`MetaDataType` value, and can give a `params` filter for devices.
+`fetch_registry_metadata()` in the same module returns the records and raises
+when the registry call failed.
 
 ## Record models
 
-A record model in `schemas/records.py` names the fields that the pipeline
-needs from the records of one provider. `SOURCE_RECORD_MODELS` holds the
-models for ThingSpeak, AirGradient, IQAir and TAHMO.
+A source record model in `schemas/records.py` names the fields that the
+pipeline needs from the records of one provider. `SOURCE_RECORD_MODELS` holds
+the models for ThingSpeak, AirGradient, IQAir and TAHMO.
 
 `fetch_from_adapter()` compares the first records of each fetch with the
 model of the network. A record that differs gives one warning in the log, and
@@ -86,12 +87,16 @@ failed fetch from an empty one:
   `FETCH_FAILED` when the one request of a public device failed.
 - The AirQo registry adapter. The error is `FETCH_FAILED` when the registry
   call failed, and `NO_DATA` when the registry has no records of the kind.
+- The IQAir, OpenWeather, MET Norway and Earth Engine adapters. The error is
+  `FETCH_FAILED` when the request failed. The IQAir, MET Norway and Earth
+  Engine adapters set `NO_DATA` when the request gave no records, and the
+  OpenWeather adapter sets the text "Missing coordinates" for a place
+  without coordinates.
 
 The other adapters report a failure in other ways:
 
-- The IQAir adapter returns `NO_DATA` when its request failed.
-- An adapter that overrides `fetch()`, such as TAHMO, OpenWeather, NOMADS,
-  CAMS and BigQuery, sets its own error text.
+- An adapter that overrides `fetch()`, such as TAHMO, NOMADS, CAMS and
+  BigQuery, sets its own error text.
 
 A caller of an adapter that sets the two values applies this rule:
 

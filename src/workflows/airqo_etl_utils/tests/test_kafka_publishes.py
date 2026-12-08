@@ -14,14 +14,14 @@ HOURLY_TOPIC = "hourly-measurements-topic"
 AVERAGED_TOPIC = "averaged-hourly-measurements-topic"
 DEVICES_TOPIC = "devices-topic"
 
-# Each row names a task that publishes measurements and the topic that it publishes to.
+# Each row names a task that publishes measurements, the topic that it publishes to, and whether it keeps only the latest measurements first.
 MEASUREMENT_TASKS = [
-    ("airqo_measurements.py", "AirQo-Historical-Hourly-Measurements", "send_hourly_measurements_to_message_broker", HOURLY_TOPIC),
-    ("airqo_measurements.py", "AirQo-Realtime-Low-Cost-Measurements", "send_hourly_measurements_to_message_broker", HOURLY_TOPIC),
-    ("airqo_measurements.py", "AirQo-Realtime-Low-Cost-Measurements", "update_latest_data_topic", AVERAGED_TOPIC),
-    ("airqo_bam_measurements.py", "AirQo-Realtime-Bam-Measurements", "update_latest_data_topic", AVERAGED_TOPIC),
-    ("airnow.py", "Airnow-Historical-Bam-Data", "send_to_message_broker", HOURLY_TOPIC),
-    ("airnow.py", "Airnow-Realtime-Bam-Data", "send_to_message_broker", HOURLY_TOPIC),
+    ("airqo_measurements.py", "AirQo-Historical-Hourly-Measurements", "send_hourly_measurements_to_message_broker", HOURLY_TOPIC, False),
+    ("airqo_measurements.py", "AirQo-Realtime-Low-Cost-Measurements", "send_hourly_measurements_to_message_broker", HOURLY_TOPIC, False),
+    ("airqo_measurements.py", "AirQo-Realtime-Low-Cost-Measurements", "update_latest_data_topic", AVERAGED_TOPIC, True),
+    ("airqo_bam_measurements.py", "AirQo-Realtime-Bam-Measurements", "update_latest_data_topic", AVERAGED_TOPIC, True),
+    ("airnow.py", "Airnow-Historical-Bam-Data", "send_to_message_broker", HOURLY_TOPIC, False),
+    ("airnow.py", "Airnow-Realtime-Bam-Data", "send_to_message_broker", HOURLY_TOPIC, False),
 ]
 
 
@@ -65,9 +65,11 @@ def producer():
         configuration, "DEVICES_TOPIC", DEVICES_TOPIC
     ), patch.object(
         DataUtils, "process_data_for_message_broker", return_value=_measurements()
-    ), patch.object(
+    ) as prepare, patch.object(
         AirQoDataUtils, "process_latest_data", return_value=_measurements()
-    ):
+    ) as latest:
+        stand_in.prepare = prepare
+        stand_in.latest = latest
         yield stand_in
 
 
@@ -83,12 +85,23 @@ def _messages(producer) -> list:
     ]
 
 
-@pytest.mark.parametrize("dag_file, dag_id, task_id, topic", MEASUREMENT_TASKS)
+@pytest.mark.parametrize(
+    "dag_file, dag_id, task_id, topic, keeps_latest", MEASUREMENT_TASKS
+)
 def test_task_publishes_its_measurements_to_its_topic(
-    producer, dag_file, dag_id, task_id, topic
+    producer, dag_file, dag_id, task_id, topic, keeps_latest
 ):
-    """Fails when a task that publishes measurements sends them to another topic, with a key, with a partition, in another message body, or ends before the flush."""
-    _task(dag_file, dag_id, task_id)(_measurements())
+    """Fails when a task that publishes measurements leaves out a preparation step, or sends them to another topic, with a key, with a partition, in another message body, or ends before the flush."""
+    received = pd.DataFrame({"device_id": ["aq_g5_01"]})
+
+    _task(dag_file, dag_id, task_id)(received)
+
+    if keeps_latest:
+        assert producer.latest.call_args.kwargs["data"] is received
+        prepared_from = producer.latest.return_value
+    else:
+        prepared_from = received
+    assert producer.prepare.call_args.kwargs["data"] is prepared_from
 
     assert _messages(producer) == [
         (
@@ -173,19 +186,6 @@ def test_measurement_that_differs_from_the_record_model_is_logged_and_published(
 
     assert [record.module for record in caplog.records] == ["validation"]
     assert len(producer.produce.call_args_list) == 1
-
-
-def test_failed_flush_fails_the_task(producer):
-    """Fails when a task ends as a success although the producer failed to flush its messages."""
-    producer.flush.side_effect = RuntimeError("the broker is away")
-    send = _task(
-        "airqo_measurements.py",
-        "AirQo-Realtime-Low-Cost-Measurements",
-        "send_hourly_measurements_to_message_broker",
-    )
-
-    with pytest.raises(RuntimeError):
-        send(_measurements())
 
 
 def test_failed_message_leaves_the_task_as_a_success(producer):

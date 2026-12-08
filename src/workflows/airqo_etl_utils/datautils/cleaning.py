@@ -104,6 +104,15 @@ class _CleaningMixin:
         return drop_rows_with_bad_data("number", aggregated, exclude=["device_number"])
 
     @staticmethod
+    def clean_mobile_raw_data(data: pd.DataFrame) -> pd.DataFrame:
+        """Clean the raw readings of the mobile devices, and return an empty table for a run that gave an empty table."""
+        if data.empty:
+            return pd.DataFrame()
+        return DataUtils.clean_low_cost_sensor_data(
+            data=data, device_category=DeviceCategory.MOBILE, data_type=DataType.RAW
+        )
+
+    @staticmethod
     def clean_low_cost_sensor_data(
         data: pd.DataFrame,
         device_category: DeviceCategory,
