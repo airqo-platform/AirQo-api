@@ -6,8 +6,11 @@ from airflow.sdk import dag, task
 from airqo_etl_utils.bigquery_api import BigQueryApi
 from airqo_etl_utils.config import configuration
 from airqo_etl_utils.date import DateUtils
-from airqo_etl_utils.ml_utils import SatelliteUtils
+from airqo_etl_utils.lazy_imports import LazyAttr
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
+
+# The machine learning module loads when a task runs, so that Airflow reads this file fast.
+SatelliteUtils = LazyAttr("airqo_etl_utils.ml_utils", "SatelliteUtils")
 
 
 @dag(

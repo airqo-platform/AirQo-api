@@ -35,7 +35,7 @@ def test_copernicus_task_requests_each_variable_once():
     """Fails when the Copernicus task leaves out a variable, requests one twice, or saves it to another place."""
     client = MagicMock()
     with patch(
-        "airqo_etl_utils.sources.cams_cds_adapter.cdsapi.Client", return_value=client
+        "cdsapi.Client", return_value=client
     ):
         _extract_task("Copernicus-Climate-measurements")()
 
@@ -54,6 +54,6 @@ def test_copernicus_task_fails_when_a_download_fails():
     client = MagicMock()
     client.retrieve.side_effect = RuntimeError("the service is away")
     with patch(
-        "airqo_etl_utils.sources.cams_cds_adapter.cdsapi.Client", return_value=client
+        "cdsapi.Client", return_value=client
     ), pytest.raises(RuntimeError):
         _extract_task("Copernicus-Climate-measurements")()

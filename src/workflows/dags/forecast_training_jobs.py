@@ -13,8 +13,12 @@ from airqo_etl_utils.bigquery_api import BigQueryApi
 from airqo_etl_utils.config import configuration
 from airqo_etl_utils.constants import Frequency
 from airqo_etl_utils.date import DateUtils
-from airqo_etl_utils.ml_utils import ForecastUtils
+from airqo_etl_utils.lazy_imports import LazyAttr
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
+
+# The machine learning module loads when a task runs, so that Airflow reads this file fast.
+ForecastModelTrainer = LazyAttr("airqo_etl_utils.ml_utils", "ForecastModelTrainer")
+ForecastUtils = LazyAttr("airqo_etl_utils.ml_utils", "ForecastUtils")
 
 
 @dag(
@@ -209,8 +213,6 @@ def train_site_forecast_models_quarterly():
     Common flow:
     fetch raw site data -> build features -> train each model -> deploy placeholder
     """
-    from airqo_etl_utils.ml_utils import ForecastModelTrainer
-
     @task()
     def fetch_training_data() -> pd.DataFrame:
         """

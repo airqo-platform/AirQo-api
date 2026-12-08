@@ -10,10 +10,13 @@ Schedule: monthly on the 1st at 03:00 UTC.
 
 from airflow.sdk import dag, task
 
-from airqo_etl_utils.calibration import CalibrationPipeline
 from airqo_etl_utils.config import configuration
 from airqo_etl_utils.date import DateUtils
+from airqo_etl_utils.lazy_imports import LazyAttr
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
+
+# The calibration module loads when a task runs, so that Airflow reads this file fast.
+CalibrationPipeline = LazyAttr("airqo_etl_utils.calibration", "CalibrationPipeline")
 
 from dag_docs import calibration_model_training_doc
 
@@ -21,7 +24,9 @@ from dag_docs import calibration_model_training_doc
 @dag(
     dag_id="AirQo-calibration-model-training",
     schedule="0 3 1 * *",
-    default_args=AirflowUtils.dag_default_configs(),
+    default_args={
+        **AirflowUtils.dag_default_configs(),
+    },
     catchup=False,
     tags=["airqo", "calibration", "training-job", "ml"],
     doc_md=calibration_model_training_doc,
