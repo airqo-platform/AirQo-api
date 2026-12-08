@@ -33,6 +33,11 @@ celeryWorker:
   resultBackendEngineOptions:
     pool_pre_ping: true
     pool_recycle: 45
+trainingWorker:
+  enabled: true
+  queue: ml_training
+  pool: ml_training
+  concurrency: 1
 dbClean:
   enabled: true
   schedule: 30 0 * * 0
@@ -85,6 +90,13 @@ resources:
     limits:
       cpu: 2500m
       memory: 3000Mi
+  trainingWorker:
+    requests:
+      cpu: 100m
+      memory: 200Mi
+    limits:
+      cpu: 1000m
+      memory: 1500Mi
   redis:
     requests:
       cpu: 5m

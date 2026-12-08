@@ -151,3 +151,18 @@ services:
     depends_on:
       - db
       - redis
+
+  airflow-ml-worker:
+    <<: *common-data
+    container_name: celery-ml-worker
+    build:
+      context: .
+      target: celery-ml
+    healthcheck:
+      test:
+        - "CMD-SHELL"
+        - 'celery --app airflow.providers.celery.executors.celery_executor.app inspect ping -d "ml-training@$${HOSTNAME}"'
+    restart: always
+    depends_on:
+      - db
+      - redis

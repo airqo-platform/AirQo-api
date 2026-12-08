@@ -84,6 +84,11 @@ FROM base AS celery
 USER airflow
 CMD ["celery", "worker", "--autoscale=6,2"]
 
+# A model training run on its own worker leaves the workers of the data pipelines free.
+FROM base AS celery-ml
+USER airflow
+CMD ["celery", "worker", "--queues=ml_training", "--concurrency=1", "--celery-hostname=ml-training@%h"]
+
 FROM base AS deployment
 USER airflow
 

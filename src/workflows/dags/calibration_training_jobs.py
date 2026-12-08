@@ -26,6 +26,8 @@ from dag_docs import calibration_model_training_doc
     schedule="0 3 1 * *",
     default_args={
         **AirflowUtils.dag_default_configs(),
+        "queue": AirflowUtils.ML_TRAINING_QUEUE,
+        "pool": AirflowUtils.ML_TRAINING_POOL,
     },
     catchup=False,
     tags=["airqo", "calibration", "training-job", "ml"],
