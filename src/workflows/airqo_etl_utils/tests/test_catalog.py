@@ -136,10 +136,12 @@ def _targets_in_code(module: str, lookup: dict, shared: dict) -> set:
 
 
 def _files_that_send(shared: dict) -> set:
+    # The destinations package defines the send function, and the tests call it with stand-ins.
     files = [
-        *(WORKFLOWS / "dags").glob("*.py"),
-        *(WORKFLOWS / "airqo_etl_utils").glob("*.py"),
-        *(WORKFLOWS / "airqo_etl_utils" / "datautils").glob("*.py"),
+        file
+        for folder in ("dags", "airqo_etl_utils")
+        for file in (WORKFLOWS / folder).rglob("*.py")
+        if not {"tests", "destinations"} & set(file.relative_to(WORKFLOWS).parts)
     ]
     senders = {SEND, *shared}
     sending = set()

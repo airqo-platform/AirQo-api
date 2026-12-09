@@ -78,12 +78,14 @@ def test_nomads_task_stores_the_place_of_the_file_that_it_read():
     store.assert_called_once_with("nomads_file_path", file)
 
 
-def test_nomads_cleaning_skips_the_run_without_a_file(tmp_path):
-    """Fails when the NOMADS cleaning reads a file that is absent, or ends in another state than skipped."""
+@pytest.mark.parametrize("downloaded", [True, False])
+def test_nomads_cleaning_skips_the_run_without_a_file(tmp_path, downloaded):
+    """Fails when the NOMADS cleaning reads a file that is absent, or ends in another state than skipped after a failed download, which hands over no file."""
+    file = str(tmp_path / "absent.grib2") if downloaded else None
     with patch.object(SatelliteUtils, "process_nomads_data_files") as process, pytest.raises(
         AirflowSkipException
     ):
-        _task("NOMADS-measurements", "clean_data")(str(tmp_path / "absent.grib2"))
+        _task("NOMADS-measurements", "clean_data")(file)
 
     process.assert_not_called()
 

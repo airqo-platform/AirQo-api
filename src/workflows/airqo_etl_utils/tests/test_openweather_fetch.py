@@ -88,16 +88,19 @@ def test_weather_of_each_site_is_requested_and_returned(openweather):
     ]
 
 
-def test_site_with_a_failed_request_is_left_out(openweather):
-    """Fails when a failed OpenWeather request for one site fails the fetch or removes the weather of the other site."""
+def test_site_with_a_failed_request_is_left_out(openweather, caplog):
+    """Fails when a failed OpenWeather request for one site fails the fetch, removes the weather of the other site, or leaves the key of the request in the log."""
 
     def answer(url, params=None, headers=None):
         if params["lat"] == 0.3476:
-            raise requests.exceptions.ConnectionError()
+            raise requests.exceptions.ConnectionError(f"{ADDRESS}?appid={KEY}")
         return _current_weather(params["lat"], params["lon"])
 
     openweather.side_effect = answer
 
-    weather = WeatherDataUtils.fetch_openweathermap_data_for_sites(sites=SITES)
+    with caplog.at_level("WARNING", logger="airflow.task"):
+        weather = WeatherDataUtils.fetch_openweathermap_data_for_sites(sites=SITES)
 
     assert weather["latitude"].tolist() == [0.3136]
+    assert caplog.records
+    assert KEY not in caplog.text

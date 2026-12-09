@@ -197,7 +197,8 @@ class TestDataApi:
 
     def test_fetch_metadata_error_handling(self, data_api, mock_request):
         """Fails when a failed registry read comes back as an empty list, or when the read is not tried again."""
-        mock_request.side_effect = Exception("API Error")
+        # The request method gives no answer after a failed request.
+        mock_request.return_value = None
 
         with patch("tenacity.nap.time.sleep"), pytest.raises(Exception):
             data_api._fetch_metadata("devices/summary", MetaDataType.DEVICES, {})

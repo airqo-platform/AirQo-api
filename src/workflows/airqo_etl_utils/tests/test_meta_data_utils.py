@@ -1,8 +1,8 @@
 import pytest
 import pandas as pd
-import json
 from unittest.mock import patch, MagicMock, call
 from airqo_etl_utils.data_api import DataApi
+from airqo_etl_utils.schemas.tables import DeviceComputedMetadataTable
 from airqo_etl_utils.meta_data_utils import MetaDataUtils
 from airqo_etl_utils.constants import (
     MetaDataType,
@@ -15,11 +15,12 @@ from airqo_etl_utils.constants import (
 
 @pytest.fixture
 def device_computed_metadata_schema():
-    """Fixture to load required columns from device_computed_metadata.json."""
-    schema_path = "airqo_etl_utils/schema/device_computed_metadata.json"
-    with open(schema_path, "r") as f:
-        schema = json.load(f)
-    return [field["name"] for field in schema if field.get("mode") == "REQUIRED"]
+    """Give the required columns of the table model of the computed device metadata."""
+    return [
+        column["name"]
+        for column in DeviceComputedMetadataTable.columns()
+        if column["mode"] == "REQUIRED"
+    ]
 
 
 @pytest.fixture

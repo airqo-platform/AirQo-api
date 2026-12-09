@@ -43,7 +43,10 @@ def test_weather_extraction_requests_the_previous_hour():
     }
 
 
-def test_mobile_extraction_requests_the_hour_that_held_the_time_5_minutes_before_the_run():
+@pytest.mark.parametrize("minute, hour", [(3, "09"), (30, "10")])
+def test_mobile_extraction_requests_the_hour_that_held_the_time_5_minutes_before_the_run(
+    minute, hour
+):
     """Fails when the mobile workflow requests another time frame than the whole hour of the time 5 minutes before its run."""
     extract = _task(
         "airqo_mobile_measurements.py",
@@ -51,11 +54,11 @@ def test_mobile_extraction_requests_the_hour_that_held_the_time_5_minutes_before
         "extract_raw_data",
     )
     with patch.object(DataUtils, "extract_devices_data") as extract_devices:
-        extract(logical_date=datetime(2026, 7, 1, 10, 3, tzinfo=timezone.utc))
+        extract(logical_date=datetime(2026, 7, 1, 10, minute, tzinfo=timezone.utc))
 
     assert extract_devices.call_args.kwargs == {
-        "start_date_time": "2026-07-01T09:00:00Z",
-        "end_date_time": "2026-07-01T09:59:59Z",
+        "start_date_time": f"2026-07-01T{hour}:00:00Z",
+        "end_date_time": f"2026-07-01T{hour}:59:59Z",
         "device_category": DeviceCategory.MOBILE,
         "date_frequency": "1H",
     }
