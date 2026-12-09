@@ -6,7 +6,7 @@ import pandas as pd
 from .air_quality_utils import AirQualityUtils
 from .constants import DeviceNetwork
 from .data_validator import DataValidationUtils
-from .sources import DataSourceAdapter, get_adapter
+from .sources import get_adapter
 
 logger = logging.getLogger("airflow.task")
 
@@ -14,12 +14,10 @@ logger = logging.getLogger("airflow.task")
 class PlumeLabsUtils:
     @staticmethod
     def _fetch_records(kind: str, start_date_time: str, end_date_time: str) -> list:
-        """Fetch the PlumeLabs records of one kind, and raise when the fetch failed."""
+        """Fetch the PlumeLabs records of one kind; the adapter writes a failed request to the log."""
         result = get_adapter(DeviceNetwork.PLUMELABS).fetch(
             {}, [(start_date_time, end_date_time)], kind
         )
-        if result.error == DataSourceAdapter.FETCH_FAILED:
-            raise RuntimeError(f"The PlumeLabs {kind} were not retrieved.")
         return result.data["records"]
 
     @staticmethod

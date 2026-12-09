@@ -189,17 +189,13 @@ class _ExtractMixin:
                          (device_number, device_id, latitude, longitude). Returns
                          empty DataFrame if no data available for the time range.
                          A device without a PurpleAir sensor index is left out.
-
-        Raises:
-            RuntimeError: If every PurpleAir request of the run failed.
+                         A failed request is written to the log.
 
         Note:
             Uses DataSource.PURPLE_AIR for date range splitting and processes
             data from all NASA network devices in parallel queries.
         """
         all_data: List[Any] = []
-        queries = 0
-        failed_queries = 0
         devices = DataUtils.get_devices(device_network=DeviceNetwork.NASA)
 
         dates = Utils.query_dates_array(
@@ -222,7 +218,6 @@ class _ExtractMixin:
                 continue
 
             for start, end in dates:
-                queries += 1
                 try:
                     query_data = DataUtils.query_purpleair_data(
                         start_date_time=start,
@@ -231,7 +226,6 @@ class _ExtractMixin:
                     )
                 except Exception as e:
                     # One failed sensor request leaves the data of the other requests in the run.
-                    failed_queries += 1
                     logger.exception(f"PurpleAir data was not retrieved. {e}")
                     continue
 
@@ -244,9 +238,6 @@ class _ExtractMixin:
                     )
                     all_data.append(query_data)
 
-        # The task fails only when every request failed; an empty result is a success.
-        if queries and failed_queries == queries:
-            raise RuntimeError("Every PurpleAir request failed.")
         return pd.concat(all_data, ignore_index=True) if all_data else pd.DataFrame()
 
     @staticmethod

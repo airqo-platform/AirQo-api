@@ -37,8 +37,10 @@ class MetNoAdapter(DataSourceAdapter):
                 headers=self.HEADERS,
             )
         except Exception as e:
+            status = getattr(getattr(e, "response", None), "status_code", None)
             logger.warning(
-                f"MET Norway: the forecast was not retrieved: {type(e).__name__}"
+                f"MET Norway: the forecast of latitude {device.get('latitude')} and longitude "
+                f"{device.get('longitude')} was not retrieved: {type(e).__name__}, status {status}"
             )
             return Result(data={"records": [], "meta": {}}, error=self.FETCH_FAILED)
 
