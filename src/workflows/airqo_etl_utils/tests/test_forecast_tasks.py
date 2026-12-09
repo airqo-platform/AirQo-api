@@ -77,13 +77,13 @@ def test_site_daily_forecast_reads_the_configured_days_of_history(scope, lookbac
 def test_site_hourly_forecast_reads_the_configured_days_of_history():
     """Fails when the site hourly forecast reads another number of days of history than the setting gives, or accepts sites with less than 2 hours of data."""
     with patch.object(
-        configuration, "SITE_HOURLY_FORECAST_LOOKBACK_DAYS", "14"
+        configuration, "SITE_HOURLY_FORECAST_LOOKBACK_DAYS", "10"
     ), patch.object(ForecastModelTrainer, "fetch_site_hourly_prediction_data") as fetch:
         _forecast_task(SITE_HOURLY, "fetch_site_prediction_data")(logical_date=RUN_TIME)
 
     assert fetch.call_args.kwargs == {
         "execution_date": RUN_TIME,
-        "lookback_days": 14,
+        "lookback_days": 10,
         "min_hours": 2,
     }
 
@@ -110,13 +110,13 @@ def test_site_hourly_forecast_covers_the_configured_hours():
     """Fails when the site hourly forecast covers another number of hours than the setting gives."""
     history = pd.DataFrame()
     with patch.object(
-        configuration, "SITE_HOURLY_FORECAST_HORIZON_HOURS", "240"
+        configuration, "SITE_HOURLY_FORECAST_HORIZON_HOURS", "120"
     ), patch.object(ForecastModelTrainer, "generate_site_hourly_forecasts") as generate:
         _forecast_task(SITE_HOURLY, "generate_site_forecasts")(history)
 
     assert generate.call_args.args == (history,)
     assert generate.call_args.kwargs == {
-        "horizon_hours": 240,
+        "horizon_hours": 120,
         "include_met_no_weather": False,
     }
 

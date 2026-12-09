@@ -301,7 +301,7 @@ This pipeline computes baseline metrics (e.g., quantiles, ECDF bins, mean, stand
 #### References:
 - `compute_device_site_baseline` method in `meta_data_utils.py` (#sym:compute_device_site_baseline)
 - `compute_store_devices_baseline` DAG in `meta_data.py` (#sym:compute_store_devices_baseline)
-- Baseline schema in `measurements_baseline.json` (#sym:measurements_baseline.json)
+- Baseline schema in the `MeasurementsBaselineTable` class in `schemas/tables.py` (#sym:MeasurementsBaselineTable)
 """
 
 airqo_api_missing_temp_measurements_fix_doc = """

@@ -1,4 +1,4 @@
-"""Catalog of the pipelines: the places that each pipeline writes to, which a test compares with the sends in the code.
+"""Catalog of the pipelines: the places that each pipeline writes to. A test compares the writes through the destination adapters with the sends in the code.
 
 ``target`` is the name of a setting in ``configuration``, the name of a MongoDB collection, or the path of an API endpoint.
 """

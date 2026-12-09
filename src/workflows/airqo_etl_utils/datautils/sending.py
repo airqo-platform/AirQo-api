@@ -68,7 +68,7 @@ class _SendingMixin:
             AirflowFailException: If the preparation returns no rows.
         """
         data = DataUtils.process_data_for_message_broker(data=data)
-        if data.empty:
+        if not isinstance(data, pd.DataFrame) or data.empty:
             raise AirflowFailException(
                 "Processing for message broker failed. Please check if kafka is up and running."
             )

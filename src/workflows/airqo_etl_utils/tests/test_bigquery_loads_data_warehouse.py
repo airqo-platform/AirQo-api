@@ -195,8 +195,9 @@ def test_cleanup_workflow_starts_no_load_when_the_delete_fails(
     consolidated_table, dag_id
 ):
     """Fails when a cleanup workflow appends rows although its delete failed, which stores the rows twice."""
-    consolidated_table.query.side_effect = google_api_exceptions.ServiceUnavailable(
-        "unavailable"
+    # BigQuery reports a failed delete at the wait for the query job.
+    consolidated_table.query.return_value.result.side_effect = (
+        google_api_exceptions.ServiceUnavailable("unavailable")
     )
 
     with pytest.raises(google_api_exceptions.GoogleAPIError):

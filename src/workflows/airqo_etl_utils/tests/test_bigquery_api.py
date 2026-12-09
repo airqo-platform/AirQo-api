@@ -2,6 +2,7 @@ from unittest import mock
 import pandas as pd
 import unittest
 from airqo_etl_utils.bigquery_api import BigQueryApi
+from airqo_etl_utils.constants import JobAction
 import pytest
 
 from airqo_etl_utils.utils import Result
@@ -151,6 +152,22 @@ def test_load_data_without_rows_ends_without_a_load(mock_bigquery_client):
 
     with mock.patch.object(BigQueryApi, "validate_data") as mock_validate_data:
         api.load_data(pd.DataFrame(), table="project.dataset.raw_measurements")
+
+    mock_validate_data.assert_not_called()
+
+
+def test_overwrite_without_rows_fails_before_a_load(mock_bigquery_client):
+    """Fails when an overwrite without rows ends as a success or reaches the storage layer, which empties the table."""
+    api = BigQueryApi()
+
+    with mock.patch.object(
+        BigQueryApi, "validate_data"
+    ) as mock_validate_data, pytest.raises(ValueError):
+        api.load_data(
+            pd.DataFrame(),
+            table="project.dataset.raw_measurements",
+            job_action=JobAction.OVERWRITE,
+        )
 
     mock_validate_data.assert_not_called()
 

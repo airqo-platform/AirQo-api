@@ -129,7 +129,11 @@ class AirGradientAdapter(DataSourceAdapter):
                         f"{unreadable} readings without a readable time were left out."
                     )
 
-        except Exception:
+        except Exception as e:
+            # The message of a failed request can hold the token, so the log line holds the kind of the error only.
+            logger.warning(
+                f"AirGradient device {device_identifier}: the data was not retrieved: {type(e).__name__}"
+            )
             return Result(data={"records": [], "meta": {}}, error=self.FETCH_FAILED)
 
         return Result(

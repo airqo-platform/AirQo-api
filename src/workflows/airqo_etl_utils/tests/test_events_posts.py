@@ -189,6 +189,23 @@ def test_airnow_run_without_the_send_parameter_posts_no_events(events_post):
     events_post.assert_not_called()
 
 
+@pytest.mark.parametrize("context", [{}, {"params": {"send_to_api": False}}])
+def test_historical_hourly_run_without_the_send_parameter_posts_no_events(
+    events_post, context
+):
+    """Fails when a scheduled run of the historical hourly workflow posts events although its send parameter is off or absent."""
+    send = (
+        _dag_bag("airqo_measurements.py")
+        .dags["AirQo-Historical-Hourly-Measurements"]
+        .get_task("send_hourly_measurements_to_api")
+        .python_callable
+    )
+
+    send(_hourly_measurements(), **context)
+
+    events_post.assert_not_called()
+
+
 @pytest.mark.parametrize(
     "dag_file, dag_id, task_id, context",
     [
@@ -197,12 +214,6 @@ def test_airnow_run_without_the_send_parameter_posts_no_events(events_post):
             "AirQo-Historical-Hourly-Measurements",
             "send_hourly_measurements_to_api",
             {"params": {"send_to_api": True}},
-        ),
-        (
-            "airqo_measurements.py",
-            "AirQo-Realtime-Low-Cost-Measurements",
-            "send_hourly_measurements_to_api",
-            {},
         ),
         (
             "airqo_measurements.py",

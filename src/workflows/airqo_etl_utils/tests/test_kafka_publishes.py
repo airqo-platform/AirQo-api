@@ -334,14 +334,15 @@ SITES = pd.DataFrame({"id": ["64f1b2c3d4e5f6a7b8c9d0e1"], "name": ["Makerere"]})
 
 
 def test_raw_readings_go_out_with_the_site_name_and_one_message_for_each_device(
-    producer,
+    producer, caplog
 ):
-    """Fails when the raw data workflow publishes to another topic, puts the readings of two devices in one message, or sends another message body than the reading with the raw frequency, the device name and the site name."""
+    """Fails when the raw data workflow publishes to another topic, puts the readings of two devices in one message, sends another message body than the reading with the raw frequency, the device name and the site name, or prepares a reading that the record check reports."""
     with patch.object(configuration, "RAW_MEASUREMENTS_TOPIC", RAW_TOPIC), patch.object(
         DataUtils, "get_sites", return_value=SITES
-    ):
+    ), caplog.at_level("WARNING", logger="airflow.task"):
         _raw_publish()(_cleaned_raw_readings())
 
+    assert caplog.records == []
     assert _messages(producer) == [
         (
             RAW_TOPIC,
@@ -391,6 +392,17 @@ def test_raw_publish_without_its_topic_setting_fails_before_a_message_goes_out(
         AirflowFailException
     ):
         _raw_publish()(_cleaned_raw_readings())
+
+    producer.produce.assert_not_called()
+
+
+@pytest.mark.parametrize("prepared", [None, pd.DataFrame()])
+def test_publish_fails_its_task_when_the_preparation_gives_no_rows(producer, prepared):
+    """Fails when a failed preparation ends the publish task as a success or with another kind of error."""
+    producer.prepare.return_value = prepared
+
+    with pytest.raises(AirflowFailException):
+        _realtime_publish()(_measurements())
 
     producer.produce.assert_not_called()
 

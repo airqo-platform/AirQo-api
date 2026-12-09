@@ -9,24 +9,30 @@ from airqo_etl_utils.airqo_data_drift_compute import AirQoDataDriftCompute
 from airqo_etl_utils.meta_data_utils import MetaDataUtils
 from airqo_etl_utils.constants import DataType, Frequency, DeviceCategory, MetaDataType
 from airqo_etl_utils.date import DateUtils
+from airqo_etl_utils.schemas.tables import (
+    DeviceComputedMetadataTable,
+    MeasurementsBaselineTable,
+)
 
 
 @pytest.fixture
 def device_computed_metadata_schema():
-    """Fixture to load required columns from device_computed_metadata.json."""
-    schema_path = "airqo_etl_utils/schema/device_computed_metadata.json"
-    with open(schema_path, "r") as f:
-        schema = json.load(f)
-    return [field["name"] for field in schema if field.get("mode") == "REQUIRED"]
+    """Give the required columns of the table model of the computed device metadata."""
+    return [
+        column["name"]
+        for column in DeviceComputedMetadataTable.columns()
+        if column["mode"] == "REQUIRED"
+    ]
 
 
 @pytest.fixture
 def measurements_baseline_schema():
-    """Fixture to load required columns from measurements_baseline.json."""
-    schema_path = "airqo_etl_utils/schema/measurements_baseline.json"
-    with open(schema_path, "r") as f:
-        schema = json.load(f)
-    return [field["name"] for field in schema if field.get("mode") == "REQUIRED"]
+    """Give the required columns of the table model of the measurements baseline."""
+    return [
+        column["name"]
+        for column in MeasurementsBaselineTable.columns()
+        if column["mode"] == "REQUIRED"
+    ]
 
 
 @pytest.fixture
@@ -206,7 +212,7 @@ class TestAirQoDataDriftCompute:
     def test_compute_baseline_required_columns(
         self, mock_df_raw, baseline_params, measurements_baseline_schema
     ):
-        """Test that compute_baseline returns data with all required columns from measurements_baseline.json."""
+        """Test that compute_baseline returns data with all required columns of the measurements baseline table model."""
         device = {
             "device_id": baseline_params["device_id"],
             "site_id": baseline_params["site_id"],
@@ -238,7 +244,7 @@ class TestAirQoDataDriftCompute:
         assert isinstance(result, list)
         assert len(result) == len(pollutants)
 
-        # Assert each baseline row has all required columns from measurements_baseline.json
+        # Assert each baseline row has all required columns of the measurements baseline table model
         for baseline_row in result:
             assert isinstance(baseline_row, dict)
             for col in measurements_baseline_schema:
@@ -247,7 +253,7 @@ class TestAirQoDataDriftCompute:
     def test_compute_device_site_metadata_required_columns(
         self, device_computed_metadata_schema
     ):
-        """Test that compute_device_site_metadata returns a DataFrame with all required columns from device_computed_metadata.json."""
+        """Test that compute_device_site_metadata returns a DataFrame with all required columns of the computed device metadata table model."""
         # Create a mock DataFrame with all required columns
         mock_df = pd.DataFrame(
             {col: ["test_value"] for col in device_computed_metadata_schema}
@@ -277,7 +283,7 @@ class TestAirQoDataDriftCompute:
             # Assert the result is a DataFrame
             assert isinstance(result, pd.DataFrame)
 
-            # Assert all required columns from device_computed_metadata.json are present
+            # Assert all required columns of the computed device metadata table model are present
             for col in device_computed_metadata_schema:
                 assert col in result.columns, f"Missing required column: {col}"
 
