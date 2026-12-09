@@ -686,9 +686,9 @@ def mock_data_utils(monkeypatch):
 
 @pytest.fixture
 def mock_data_validation_utils(monkeypatch):
-    """Fixture to mock DataValidationUtils in every datautils module."""
+    """Fixture to mock DataValidationUtils in every datautils module that uses it."""
     mock_validation = MagicMock()
-    for module in DATAUTILS_MODULES:
+    for module in ("metadata", "extract", "weather", "cleaning", "formatting"):
         monkeypatch.setattr(
             f"airqo_etl_utils.datautils.{module}.DataValidationUtils",
             mock_validation,

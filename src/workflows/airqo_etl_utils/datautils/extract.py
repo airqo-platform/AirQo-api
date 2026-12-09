@@ -1,21 +1,9 @@
-import uuid
-import numpy as np
 import pandas as pd
-import json
-import os
-from pathlib import Path
-from datetime import datetime, timedelta, timezone
-from confluent_kafka import KafkaException
-from typing import List, Dict, Any, Union, Tuple, Optional
-import ast
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import List, Dict, Any, Optional
 
 from ..config import configuration as Config
-from airqo_etl_utils.storage import GCSFileStorage, FileStorage
 from ..bigquery_api import BigQueryApi
-from airqo_etl_utils.data_api import DataApi
 from airqo_etl_utils.sources import DataSourceAdapter, get_adapter
-from ..airqo_gx_expectations import AirQoGxExpectations
 from ..constants import (
     DeviceCategory,
     DeviceNetwork,
@@ -23,17 +11,10 @@ from ..constants import (
     DataSource,
     DataType,
     MetaDataType,
-    ColumnDataType,
 )
-from ..message_broker_utils import MessageBrokerUtils
 
-from airqo_etl_utils.utils import Utils, drop_rows_with_bad_data
-from ..date import DateUtils
+from airqo_etl_utils.utils import Utils
 from ..data_validator import DataValidationUtils
-from ..cache import TTLCache
-from ..config import configuration
-import os
-import time
 
 import logging
 
@@ -189,17 +170,13 @@ class _ExtractMixin:
                          (device_number, device_id, latitude, longitude). Returns
                          empty DataFrame if no data available for the time range.
                          A device without a PurpleAir sensor index is left out.
-
-        Raises:
-            RuntimeError: If every PurpleAir request of the run failed.
+                         A failed request is written to the log.
 
         Note:
             Uses DataSource.PURPLE_AIR for date range splitting and processes
             data from all NASA network devices in parallel queries.
         """
         all_data: List[Any] = []
-        queries = 0
-        failed_queries = 0
         devices = DataUtils.get_devices(device_network=DeviceNetwork.NASA)
 
         dates = Utils.query_dates_array(
@@ -222,7 +199,6 @@ class _ExtractMixin:
                 continue
 
             for start, end in dates:
-                queries += 1
                 try:
                     query_data = DataUtils.query_purpleair_data(
                         start_date_time=start,
@@ -231,7 +207,6 @@ class _ExtractMixin:
                     )
                 except Exception as e:
                     # One failed sensor request leaves the data of the other requests in the run.
-                    failed_queries += 1
                     logger.exception(f"PurpleAir data was not retrieved. {e}")
                     continue
 
@@ -244,9 +219,6 @@ class _ExtractMixin:
                     )
                     all_data.append(query_data)
 
-        # The task fails only when every request failed; an empty result is a success.
-        if queries and failed_queries == queries:
-            raise RuntimeError("Every PurpleAir request failed.")
         return pd.concat(all_data, ignore_index=True) if all_data else pd.DataFrame()
 
     @staticmethod

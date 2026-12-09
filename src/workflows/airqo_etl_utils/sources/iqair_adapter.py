@@ -1,8 +1,6 @@
 import logging
 from typing import List, Dict, Tuple, Any
 
-import pandas as pd
-
 from .adapter import DataSourceAdapter
 from .http_client import HttpClient
 from ..config import configuration
@@ -53,8 +51,9 @@ class IQAirAdapter(DataSourceAdapter):
         data: List[Dict[str, Any]] = []
         meta: Dict[str, Any] = {}
         try:
-            base_url = (device.get("api_code") or "").rstrip("/")
-            if base_url and not pd.isna(base_url):
+            api_code = device.get("api_code")
+            base_url = api_code.rstrip("/") if isinstance(api_code, str) else ""
+            if base_url:
                 url = base_url
                 response = self.client.get_json(url)
                 # legacy API nests historical resolutions under 'historical'

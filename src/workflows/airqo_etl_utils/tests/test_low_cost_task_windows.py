@@ -134,9 +134,12 @@ def test_recalibration_requests_the_weather_of_the_whole_hours_of_the_raw_data()
 
 
 def test_recalibration_calibrates_only_the_hours_that_lack_calibrated_data():
-    """Fails when the re-calibration workflow calibrates a device hour that is absent from the list of missing hours."""
+    """Fails when the re-calibration workflow calibrates a device hour that is absent from the list of missing hours, or a missing hour that has no measurement."""
     missing = pd.DataFrame(
-        {"device_id": ["aq_g5_01"], "timestamp": ["2026-07-01T09:00:00Z"]}
+        {
+            "device_id": ["aq_g5_01", "aq_g5_03"],
+            "timestamp": ["2026-07-01T09:00:00Z", "2026-07-01T09:00:00Z"],
+        }
     )
     measurements = pd.DataFrame(
         {
@@ -217,6 +220,17 @@ def test_old_data_stream_reads_the_hour_at_its_stored_position(position):
         "frequency": Frequency.HOURLY,
         "device_category": DeviceCategory.GENERAL,
     }
+
+
+def test_old_data_stream_stores_its_start_as_the_position_on_its_first_run():
+    """Fails when the first run of the old data stream leaves no stored position, so that the send task finds none to advance."""
+    start = OLD_DATA_PARAMS["start_date"]
+    with patch("airflow.models.Variable.get", return_value=start), patch(
+        "airflow.models.Variable.set"
+    ) as store, patch.object(DataUtils, "extract_data_from_bigquery"):
+        _task("Stream-Old-Data", "extract_hourly_data")(params=OLD_DATA_PARAMS)
+
+    store.assert_called_once_with("new_date_2021", start)
 
 
 def test_old_data_stream_fails_after_its_last_hour():

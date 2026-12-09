@@ -83,8 +83,10 @@ failed fetch from an empty one:
   request to the log.
 - The AirGradient adapter. For a device that requires authentication, it
   skips a failed window, writes it to the log and keeps the records of the
-  other windows. The error is `NO_DATA` when no window gave records, and
-  `FETCH_FAILED` when the one request of a public device failed.
+  other windows. The error is `FETCH_FAILED` when every window failed, and
+  `NO_DATA` when the windows gave no records. For a public device, the error
+  is `FETCH_FAILED` when its one request failed, and the adapter writes the
+  failure to the log.
 - The AirQo registry adapter. The error is `FETCH_FAILED` when the registry
   call failed, and `NO_DATA` when the registry has no records of the kind.
 - The IQAir, OpenWeather, MET Norway and Earth Engine adapters. The error is
@@ -101,10 +103,13 @@ The other adapters report a failure in other ways:
 A caller of an adapter that sets the two values applies this rule:
 
 - An empty result is a success.
-- In a fetch of many devices or sensors, one failed request does not fail the
-  task. The data of the other requests stays.
-- The task fails when every request failed. The PurpleAir and PlumeLabs
-  extractions work this way.
+- One run fetches the devices of several providers. A failed request, or a
+  provider without data, leaves the task a success, and the data of the
+  other devices stays.
+- The adapter or the extraction writes each failed request to the log.
+- The device extraction sends no request for a device without the
+  identifier of its provider: the device number for AirQo and AirGradient,
+  and the address for IQAir.
 
 ## Settings and authentication
 

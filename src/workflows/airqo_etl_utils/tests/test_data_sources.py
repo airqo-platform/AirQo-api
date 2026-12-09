@@ -1270,16 +1270,17 @@ class TestPurpleAirMethod:
         assert readings["device_id"].tolist() == ["nasa_02"]
 
     @patch("airqo_etl_utils.sources.purpleair_adapter.configuration")
-    def test_purpleair_fails_when_every_sensor_request_fails(self, mock_config):
-        """Fails when a run in which every sensor request failed ends as a success."""
-        with pytest.raises(RuntimeError):
-            self._extract(
-                mock_config,
-                [
-                    requests.exceptions.ConnectionError(),
-                    requests.exceptions.ConnectionError(),
-                ],
-            )
+    def test_purpleair_run_succeeds_when_every_sensor_request_fails(self, mock_config):
+        """Fails when the failed sensor requests of one run fail the task."""
+        readings = self._extract(
+            mock_config,
+            [
+                requests.exceptions.ConnectionError(),
+                requests.exceptions.ConnectionError(),
+            ],
+        )
+
+        assert readings.empty
 
     @patch("airqo_etl_utils.sources.purpleair_adapter.configuration")
     def test_purpleair_run_without_readings_succeeds(self, mock_config):
@@ -1533,31 +1534,35 @@ class TestPlumeLabsMethod:
         assert mock_logger.mock_calls
         assert "test_token" not in str(mock_logger.mock_calls)
 
-    def test_plumelabs_fails_when_the_sensor_list_fails(self, mock_config, tmp_path):
-        """Fails when a run without the sensor list ends as a success."""
-        with pytest.raises(RuntimeError):
-            self._extract(
-                mock_config,
-                tmp_path,
-                PlumeLabsUtils.extract_sensor_measures,
-                [requests.exceptions.ConnectionError()],
-            )
-
-    def test_plumelabs_fails_when_every_sensor_request_fails(
+    def test_plumelabs_run_succeeds_when_the_sensor_list_fails(
         self, mock_config, tmp_path
     ):
-        """Fails when a run in which every sensor request failed ends as a success."""
-        with pytest.raises(RuntimeError):
-            self._extract(
-                mock_config,
-                tmp_path,
-                PlumeLabsUtils.extract_sensor_measures,
-                [
-                    self._TWO_SENSORS,
-                    requests.exceptions.ConnectionError(),
-                    requests.exceptions.ConnectionError(),
-                ],
-            )
+        """Fails when a failed request for the sensor list fails the task."""
+        measures, _ = self._extract(
+            mock_config,
+            tmp_path,
+            PlumeLabsUtils.extract_sensor_measures,
+            [requests.exceptions.ConnectionError()],
+        )
+
+        assert measures.empty
+
+    def test_plumelabs_run_succeeds_when_every_sensor_request_fails(
+        self, mock_config, tmp_path
+    ):
+        """Fails when the failed sensor requests of one run fail the task."""
+        measures, _ = self._extract(
+            mock_config,
+            tmp_path,
+            PlumeLabsUtils.extract_sensor_measures,
+            [
+                self._TWO_SENSORS,
+                requests.exceptions.ConnectionError(),
+                requests.exceptions.ConnectionError(),
+            ],
+        )
+
+        assert measures.empty
 
     def test_plumelabs_run_without_measures_succeeds(self, mock_config, tmp_path):
         """Fails when a run in which the sensors have no measures fails the task."""

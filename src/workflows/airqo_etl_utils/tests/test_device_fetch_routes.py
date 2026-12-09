@@ -96,22 +96,41 @@ IQAIR_REPLY = {
 }
 
 
+THINGSPEAK_FEEDS = [
+    {
+        "created_at": "2026-07-01T00:02:15Z",
+        "entry_id": 30735,
+        "field1": "39.37",
+        "field2": "45.47",
+        "field3": "40.63",
+        "field4": "47.77",
+        "field5": "0.000000",
+        "field6": "0.000000",
+        "field7": "4.25",
+        "field8": "0.000000,0.000000,0.00,0.00,0.00,0.00,33,40,28.30,53.21,0.00,0,4.261,100,0",
+    }
+]
+AIRGRADIENT_READINGS = [
+    {
+        "locationId": 80146,
+        "pm01": 4.0,
+        "pm02": 7.5,
+        "pm10": 9.0,
+        "atmp": 24.1,
+        "rhum": 61.0,
+        "timestamp": "2026-07-01T00:30:00.000Z",
+    }
+]
+PROVIDER_READINGS = {
+    "airqo": THINGSPEAK_FEEDS,
+    "airgradient": AIRGRADIENT_READINGS,
+    "iqair": [IQAIR_INSTANT_AT_0559],
+}
+
+
 def test_thingspeak_device_gives_the_mapped_feeds_and_the_channel():
     """Fails when the feeds of an AirQo device reach the field mapping changed, or when the channel metadata is lost."""
-    feeds = [
-        {
-            "created_at": "2026-07-01T00:02:15Z",
-            "entry_id": 30735,
-            "field1": "39.37",
-            "field2": "45.47",
-            "field3": "40.63",
-            "field4": "47.77",
-            "field5": "0.000000",
-            "field6": "0.000000",
-            "field7": "4.25",
-            "field8": "0.000000,0.000000,0.00,0.00,0.00,0.00,33,40,28.30,53.21,0.00,0,4.261,100,0",
-        }
-    ]
+    feeds = copy.deepcopy(THINGSPEAK_FEEDS)
     channel = {"id": 1575539, "name": "aq_g5_01"}
     device = pd.Series(
         {
@@ -147,17 +166,7 @@ def test_thingspeak_device_gives_the_mapped_feeds_and_the_channel():
 
 def test_airgradient_device_gives_the_mapped_readings():
     """Fails when the readings of a public AirGradient device reach the field mapping changed, or when the request changes."""
-    readings = [
-        {
-            "locationId": 80146,
-            "pm01": 4.0,
-            "pm02": 7.5,
-            "pm10": 9.0,
-            "atmp": 24.1,
-            "rhum": 61.0,
-            "timestamp": "2026-07-01T00:30:00.000Z",
-        }
-    ]
+    readings = copy.deepcopy(AIRGRADIENT_READINGS)
     device = pd.Series(
         {
             "device_id": "airgradient_80146",
@@ -271,7 +280,101 @@ def test_tahmo_stations_give_one_row_for_each_reading():
             "station": "TA00001",
             "time": "2026-07-01T00:05:00Z",
         }
-    ] * mock_get_json.call_count
+    ]
+    mock_get_json.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "device, secret",
+    [
+        (IQAIR_DEVICE, "ABC123"),
+        (
+            pd.Series(
+                {
+                    "device_id": "airgradient_80146",
+                    "device_number": 80146,
+                    "network": "airgradient",
+                    "auth_required": True,
+                }
+            ),
+            "test_token",
+        ),
+    ],
+)
+def test_failed_device_request_leaves_no_key_in_the_log(caplog, device, secret):
+    """Fails when a failed IQAir or AirGradient request leaves no line in the log, or when the log holds the key of the request."""
+    failed_request = requests.exceptions.ConnectionError(
+        f"https://api.example.com/readings?key={secret}"
+    )
+
+    with patch.object(configuration, "INTEGRATION_DETAILS", INTEGRATION), patch.object(
+        HttpClient, "get_json", side_effect=failed_request
+    ), caplog.at_level("WARNING", logger="airflow.task"):
+        DataUtils._extract_device_api_data(
+            device, IQAIR_DATES, LOW_COST, Frequency.RAW_LOW_COST
+        )
+
+    assert caplog.records
+    assert secret not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "network, mapped",
+    [
+        (
+            "airqo",
+            {
+                "altitude": "0.00",
+                "battery": "4.25",
+                "device_humidity": "40",
+                "device_temperature": "33",
+                "hdop": "0.00",
+                "humidity": "53.21",
+                "latitude": "0.000000",
+                "longitude": "0.000000",
+                "s1_pm10": "45.47",
+                "s1_pm2_5": "39.37",
+                "s2_pm10": "47.77",
+                "s2_pm2_5": "40.63",
+                "satellites": "0.00",
+                "temperature": "28.30",
+                "timestamp": "2026-07-01T00:02:15Z",
+                "vapor_pressure": "0.00",
+                "wind_speed": "0.00",
+            },
+        ),
+        (
+            "airgradient",
+            {
+                "atmospheric_temperature": 24.1,
+                "pm1": 4.0,
+                "pm10": 9.0,
+                "pm2_5": 7.5,
+                "relative_humidity": 61.0,
+                "timestamp": "2026-07-01T00:30:00.000Z",
+            },
+        ),
+        (
+            "iqair",
+            {
+                "humidity": 74,
+                "pm1": 17,
+                "pm10": 38,
+                "pm2_5": 23,
+                "pressure": 101130,
+                "temperature": 20.5,
+                "timestamp": "2026-12-03T05:59:20.000Z",
+            },
+        ),
+    ],
+)
+def test_field_mapping_gives_the_columns_of_the_low_cost_pipeline(network, mapped):
+    """Fails when the field mapping of a provider gives another column or value for a reading."""
+    data = DataUtils.map_and_extract_data(
+        LOW_COST["mapping"][network], copy.deepcopy(PROVIDER_READINGS[network])
+    )
+
+    assert data.to_dict("records") == [mapped]
 
 
 def test_raw_data_workflow_requests_the_time_slot_before_its_run():
@@ -333,15 +436,38 @@ def _extract_two_iqair_devices(replies: dict) -> pd.DataFrame:
         )
 
 
-def test_extraction_fails_when_every_device_fetch_failed():
-    """Fails when a run in which the request of every device failed ends as a success with an empty table."""
-    with pytest.raises(RuntimeError):
-        _extract_two_iqair_devices(
-            {
-                FIRST_IQAIR_ADDRESS: requests.exceptions.ConnectionError(),
-                SECOND_IQAIR_ADDRESS: requests.exceptions.ConnectionError(),
-            }
+def test_extraction_succeeds_when_every_device_fetch_failed():
+    """Fails when the failed requests of the devices of one run fail the task."""
+    data = _extract_two_iqair_devices(
+        {
+            FIRST_IQAIR_ADDRESS: requests.exceptions.ConnectionError(),
+            SECOND_IQAIR_ADDRESS: requests.exceptions.ConnectionError(),
+        }
+    )
+
+    assert data.empty
+
+
+@pytest.mark.parametrize(
+    "device",
+    [
+        {"network": "airqo", "device_number": -1},
+        {"network": "airgradient", "device_number": -1},
+        {"network": "iqair", "device_number": -1, "api_code": ""},
+        {"network": "iqair", "device_number": -1, "api_code": None},
+    ],
+)
+def test_device_without_the_identifier_of_its_provider_causes_no_request(device):
+    """Fails when the extraction sends a request for a device that has no channel number or no address."""
+    device = pd.Series({"device_id": "device_01", **device})
+
+    with patch.object(HttpClient, "get_json") as get_json:
+        data, _ = DataUtils._extract_device_api_data(
+            device, IQAIR_DATES, LOW_COST, Frequency.RAW_LOW_COST
         )
+
+    assert data.empty
+    get_json.assert_not_called()
 
 
 def test_extraction_succeeds_without_data_in_the_time_frame():

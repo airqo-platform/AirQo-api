@@ -1,11 +1,12 @@
 name: deploy-apis-to-azure-staging
 
 on:
-  pull_request_target:
+  push:
     branches:
       - staging
-    types:
-      - closed
+
+permissions:
+  contents: read
 
 env:
   REGISTRY_URL: airqoacr.azurecr.io
@@ -18,7 +19,6 @@ jobs:
   #########################################
 
   image-tag:
-    if: github.event.pull_request.merged == true
     name: create image tag
     runs-on: ubuntu-24.04
     outputs:
@@ -31,16 +31,16 @@ jobs:
           sha=${GITHUB_SHA::8}
           timestamp=$(date +%s)
           datetime=$(date)
-          echo "build_id=stage-${sha}-${timestamp}" >>$GITHUB_OUTPUT
-          echo "datetime=${datetime}" >>$GITHUB_OUTPUT
+          echo "build_id=stage-${sha}-${timestamp}" >> "$GITHUB_OUTPUT"
+          echo "datetime=${datetime}" >> "$GITHUB_OUTPUT"
 
   #########################################
   # DETECT CHANGED SERVICES
   #########################################
 
   check:
-    if: github.event.pull_request.merged == true
     name: check changed microservice(s)
+    runs-on: ubuntu-24.04
     outputs:
       run_auth_service: ${{ steps.check_files.outputs.run_auth_service }}
       run_device_registry: ${{ steps.check_files.outputs.run_device_registry }}
@@ -55,142 +55,50 @@ jobs:
       run_website_api: ${{ steps.check_files.outputs.run_website_api }}
       run_nginx: ${{ steps.check_files.outputs.run_nginx }}
       run_redis: ${{ steps.check_files.outputs.run_redis }}
-
-    runs-on: ubuntu-24.04
     steps:
       - name: checkout code
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          fetch-depth: 2
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: check modified microservices
         id: check_files
+        env:
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
         run: |
+          set -e -o pipefail
           echo "=============== list modified files ==============="
-          git diff --name-only HEAD^ HEAD
+          git diff --name-only "$BEFORE" "$SHA" > files.txt
+          cat files.txt
 
-          echo "========== check paths of modified files =========="
-          git diff --name-only HEAD^ HEAD > files.txt
+          for key in run_auth_service run_device_registry run_analytics run_beacon_api run_predict run_meta_data run_view run_calibrate run_workflows run_spatial run_website_api run_nginx run_redis; do
+            echo "${key}=false" >> "$GITHUB_OUTPUT"
+          done
 
-          echo "run_auth_service=false" >>$GITHUB_OUTPUT
-          echo "run_device_registry=false" >>$GITHUB_OUTPUT
-          echo "run_analytics=false" >>$GITHUB_OUTPUT
-          echo "run_beacon_api=false" >>$GITHUB_OUTPUT
-          echo "run_predict=false" >>$GITHUB_OUTPUT
-          echo "run_meta_data=false" >>$GITHUB_OUTPUT
-          echo "run_view=false" >>$GITHUB_OUTPUT
-          echo "run_calibrate=false" >>$GITHUB_OUTPUT
-          echo "run_workflows=false" >>$GITHUB_OUTPUT
-          echo "run_spatial=false" >>$GITHUB_OUTPUT
-          echo "run_website_api=false" >>$GITHUB_OUTPUT
-          echo "run_nginx=false" >>$GITHUB_OUTPUT
-          echo "run_redis=false" >>$GITHUB_OUTPUT
-
-          while IFS= read -r file
-          do
-            echo $file
-
-            if [[ $file == src/auth-service/* ]]; then
-              echo "run_auth_service=true" >>$GITHUB_OUTPUT
-            fi
-            if [[ $file == k8s/auth-service/* ]]; then
-              echo "run_auth_service=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == src/device-registry/* ]]; then
-              echo "run_device_registry=true" >>$GITHUB_OUTPUT
-            fi
-            if [[ $file == k8s/device-registry/* ]]; then
-              echo "run_device_registry=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == src/analytics/* ]]; then
-              echo "run_analytics=true" >>$GITHUB_OUTPUT
-            fi
-            if [[ $file == k8s/analytics/* ]]; then
-              echo "run_analytics=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == src/beacon-api/* ]]; then
-              echo "run_beacon_api=true" >>$GITHUB_OUTPUT
-            fi
-            if [[ $file == k8s/beacon-api/* ]]; then
-              echo "run_beacon_api=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == src/predict/* ]]; then
-              echo "run_predict=true" >>$GITHUB_OUTPUT
-            fi
-            if [[ $file == k8s/predict/* ]]; then
-              echo "run_predict=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == src/meta-data/* ]]; then
-              echo "run_meta_data=true" >>$GITHUB_OUTPUT
-            fi
-            if [[ $file == k8s/meta-data/* ]]; then
-              echo "run_meta_data=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == src/view/* ]]; then
-              echo "run_view=true" >>$GITHUB_OUTPUT
-            fi
-            if [[ $file == k8s/view/* ]]; then
-              echo "run_view=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == src/calibrate/* ]]; then
-              echo "run_calibrate=true" >>$GITHUB_OUTPUT
-            fi
-            if [[ $file == k8s/calibrate/* ]]; then
-              echo "run_calibrate=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == src/workflows/* ]]; then
-              echo "run_workflows=true" >>$GITHUB_OUTPUT
-            fi
-            if [[ $file == k8s/workflows/* ]]; then
-              echo "run_workflows=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == src/spatial/* ]]; then
-              echo "run_spatial=true" >>$GITHUB_OUTPUT
-            fi
-            if [[ $file == k8s/spatial/* ]]; then
-              echo "run_spatial=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == src/website/* ]]; then
-              echo "run_website_api=true" >>$GITHUB_OUTPUT
-            fi
-            if [[ $file == k8s/website/* ]]; then
-              echo "run_website_api=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == k8s/nginx/staging/* ]]; then
-              echo "run_nginx=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == k8s/redis/* ]]; then
-              echo "run_redis=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == workflow-trigger ]]; then
-              echo "run_auth_service=true" >>$GITHUB_OUTPUT
-              echo "run_device_registry=true" >>$GITHUB_OUTPUT
-              echo "run_analytics=true" >>$GITHUB_OUTPUT
-              echo "run_beacon_api=true" >>$GITHUB_OUTPUT
-              echo "run_predict=true" >>$GITHUB_OUTPUT
-              echo "run_meta_data=true" >>$GITHUB_OUTPUT
-              echo "run_view=true" >>$GITHUB_OUTPUT
-              echo "run_calibrate=true" >>$GITHUB_OUTPUT
-              echo "run_workflows=true" >>$GITHUB_OUTPUT
-              echo "run_spatial=true" >>$GITHUB_OUTPUT
-              echo "run_website_api=true" >>$GITHUB_OUTPUT
-              echo "run_nginx=true" >>$GITHUB_OUTPUT
-              echo "run_redis=true" >>$GITHUB_OUTPUT
-            fi
-
+          while IFS= read -r file; do
+            echo "$file"
+            case "$file" in
+              src/auth-service/*|k8s/auth-service/*)           echo "run_auth_service=true" >> "$GITHUB_OUTPUT" ;;
+              src/device-registry/*|k8s/device-registry/*)     echo "run_device_registry=true" >> "$GITHUB_OUTPUT" ;;
+              src/analytics/*|k8s/analytics/*)                 echo "run_analytics=true" >> "$GITHUB_OUTPUT" ;;
+              src/beacon-api/*|k8s/beacon-api/*)               echo "run_beacon_api=true" >> "$GITHUB_OUTPUT" ;;
+              src/predict/*|k8s/predict/*)                     echo "run_predict=true" >> "$GITHUB_OUTPUT" ;;
+              src/meta-data/*|k8s/meta-data/*)                 echo "run_meta_data=true" >> "$GITHUB_OUTPUT" ;;
+              src/view/*|k8s/view/*)                           echo "run_view=true" >> "$GITHUB_OUTPUT" ;;
+              src/calibrate/*|k8s/calibrate/*)                 echo "run_calibrate=true" >> "$GITHUB_OUTPUT" ;;
+              src/workflows/*|k8s/workflows/*)                 echo "run_workflows=true" >> "$GITHUB_OUTPUT" ;;
+              src/spatial/*|k8s/spatial/*)                     echo "run_spatial=true" >> "$GITHUB_OUTPUT" ;;
+              src/website/*|k8s/website/*)                     echo "run_website_api=true" >> "$GITHUB_OUTPUT" ;;
+              k8s/nginx/staging/*)                             echo "run_nginx=true" >> "$GITHUB_OUTPUT" ;;
+              k8s/redis/*)                                     echo "run_redis=true" >> "$GITHUB_OUTPUT" ;;
+              workflow-trigger)
+                for key in run_auth_service run_device_registry run_analytics run_beacon_api run_predict run_meta_data run_view run_calibrate run_workflows run_spatial run_website_api run_nginx run_redis; do
+                  echo "${key}=true" >> "$GITHUB_OUTPUT"
+                done
+                ;;
+            esac
           done < files.txt
 
   #########################################
@@ -205,6 +113,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Login to Azure
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -234,7 +144,7 @@ jobs:
             value: ${{ needs.image-tag.outputs.build_id }}
             branch: ${{ env.DEPLOY_BRANCH }}
             token: ${{ secrets.YAML_UPDATER_TOKEN }}
-            message: "Update auth service staging image tag to ${{ needs.image-tag.outputs.build_id }}"
+            message: "Update auth service staging image tag to ${{ needs.image-tag.outputs.build_id }} [skip ci]"
 
   #########################################
   # DEVICE REGISTRY
@@ -248,6 +158,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Login to Azure
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -277,7 +189,7 @@ jobs:
             value: ${{ needs.image-tag.outputs.build_id }}
             branch: ${{ env.DEPLOY_BRANCH }}
             token: ${{ secrets.YAML_UPDATER_TOKEN }}
-            message: "Update device registry staging image tag to ${{ needs.image-tag.outputs.build_id }}"
+            message: "Update device registry staging image tag to ${{ needs.image-tag.outputs.build_id }} [skip ci]"
 
   #########################################
   # ANALYTICS
@@ -291,6 +203,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Login to Azure
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -363,7 +277,7 @@ jobs:
             value: ${{ needs.image-tag.outputs.build_id }}
             branch: ${{ env.DEPLOY_BRANCH }}
             token: ${{ secrets.YAML_UPDATER_TOKEN }}
-            message: "Update analytics staging images tag to ${{ needs.image-tag.outputs.build_id }}"
+            message: "Update analytics staging images tag to ${{ needs.image-tag.outputs.build_id }} [skip ci]"
 
   #########################################
   # BEACON API
@@ -377,6 +291,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Login to Azure
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -406,7 +322,7 @@ jobs:
             value: ${{ needs.image-tag.outputs.build_id }}
             branch: ${{ env.DEPLOY_BRANCH }}
             token: ${{ secrets.YAML_UPDATER_TOKEN }}
-            message: "Update beacon-api staging image tag to ${{ needs.image-tag.outputs.build_id }}"
+            message: "Update beacon-api staging image tag to ${{ needs.image-tag.outputs.build_id }} [skip ci]"
 
   #########################################
   # PREDICT SERVICE
@@ -420,6 +336,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v2.2.0
@@ -464,7 +382,7 @@ jobs:
             value: ${{ needs.image-tag.outputs.build_id }}
             branch: ${{ env.DEPLOY_BRANCH }}
             token: ${{ secrets.YAML_UPDATER_TOKEN }}
-            message: "Update predict staging image tag to ${{ needs.image-tag.outputs.build_id }}"
+            message: "Update predict staging image tag to ${{ needs.image-tag.outputs.build_id }} [skip ci]"
 
   #########################################
   # META DATA
@@ -478,6 +396,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v2.2.0
@@ -523,7 +443,7 @@ jobs:
             value: ${{ needs.image-tag.outputs.build_id }}
             branch: ${{ env.DEPLOY_BRANCH }}
             token: ${{ secrets.YAML_UPDATER_TOKEN }}
-            message: "Update meta-data staging image tag to ${{ needs.image-tag.outputs.build_id }}"
+            message: "Update meta-data staging image tag to ${{ needs.image-tag.outputs.build_id }} [skip ci]"
 
   #########################################
   # VIEW
@@ -537,6 +457,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v2.2.0
@@ -572,7 +494,7 @@ jobs:
             value: ${{ needs.image-tag.outputs.build_id }}
             branch: ${{ env.DEPLOY_BRANCH }}
             token: ${{ secrets.YAML_UPDATER_TOKEN }}
-            message: "Update view staging image tag to ${{ needs.image-tag.outputs.build_id }}"
+            message: "Update view staging image tag to ${{ needs.image-tag.outputs.build_id }} [skip ci]"
 
   #########################################
   # CALIBRATE
@@ -586,6 +508,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v2.2.0
@@ -619,7 +543,7 @@ jobs:
             valueFile: "k8s/calibrate/k8s-aks/airqo-calibrate-api/values-stage.yaml"
             branch: ${{ env.DEPLOY_BRANCH }}
             token: ${{ secrets.YAML_UPDATER_TOKEN }}
-            message: "Update calibrate staging tags to ${{ needs.image-tag.outputs.build_id }}"
+            message: "Update calibrate staging tags to ${{ needs.image-tag.outputs.build_id }} [skip ci]"
             changes: |
               {
                 "image.tag": "${{ needs.image-tag.outputs.build_id }}"
@@ -637,6 +561,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v2.2.0
@@ -692,7 +618,7 @@ jobs:
             value: ${{ needs.image-tag.outputs.build_id }}
             branch: ${{ env.DEPLOY_BRANCH }}
             token: ${{ secrets.YAML_UPDATER_TOKEN }}
-            message: "Update workflows staging image tag to ${{ needs.image-tag.outputs.build_id }}"
+            message: "Update workflows staging image tag to ${{ needs.image-tag.outputs.build_id }} [skip ci]"
 
   #########################################
   # SPATIAL
@@ -706,6 +632,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Login to Azure
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -735,7 +663,7 @@ jobs:
             value: ${{ needs.image-tag.outputs.build_id }}
             branch: ${{ env.DEPLOY_BRANCH }}
             token: ${{ secrets.YAML_UPDATER_TOKEN }}
-            message: "Update spatial staging image tag to ${{ needs.image-tag.outputs.build_id }}"
+            message: "Update spatial staging image tag to ${{ needs.image-tag.outputs.build_id }} [skip ci]"
 
   #########################################
   # WEBSITE API
@@ -749,6 +677,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Login to Azure
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -777,7 +707,7 @@ jobs:
             value: ${{ needs.image-tag.outputs.build_id }}
             branch: ${{ env.DEPLOY_BRANCH }}
             token: ${{ secrets.YAML_UPDATER_TOKEN }}
-            message: "Update website-api staging image tag to ${{ needs.image-tag.outputs.build_id }}"
+            message: "Update website-api staging image tag to ${{ needs.image-tag.outputs.build_id }} [skip ci]"
 
   #########################################
   # REDIS
@@ -791,6 +721,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Login to Azure
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -821,6 +753,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Login to Azure
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0

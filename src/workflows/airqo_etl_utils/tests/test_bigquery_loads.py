@@ -133,7 +133,8 @@ def test_nasa_workflow_without_readings_loads_nothing(bigquery_client, dag_id):
 @pytest.mark.parametrize("dag_id", NASA_WORKFLOWS)
 def test_nasa_workflow_fails_its_task_when_the_load_fails(bigquery_client, dag_id):
     """Fails when a failed load to the raw table leaves the NASA task a success, or when the load is attempted a second time."""
-    bigquery_client.load_table_from_dataframe.side_effect = (
+    # BigQuery reports a failed load at the wait for the load job.
+    bigquery_client.load_table_from_dataframe.return_value.result.side_effect = (
         google_api_exceptions.ServiceUnavailable("unavailable")
     )
 

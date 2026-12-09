@@ -58,7 +58,7 @@ class EarthEngineAdapter(DataSourceAdapter):
             features = images.getInfo()["features"]
         except Exception as e:
             logger.error(
-                f"Earth Engine: the data of {device.get('collection')} was not retrieved: {type(e).__name__}"
+                f"Earth Engine: the data of {device.get('collection')} was not retrieved: {type(e).__name__}: {e}"
             )
             return Result(data={"records": [], "meta": {}}, error=self.FETCH_FAILED)
 

@@ -9,7 +9,6 @@ from airqo_etl_utils.http_client import HttpClient
 from airqo_etl_utils.weather_data_utils import WeatherDataUtils
 
 ADDRESS = "https://api.example.com/weatherapi/locationforecast/2.0/compact"
-HEADERS = {"User-Agent": "AirQo-workflows/1.0 (data-engineering@airqo.net)"}
 
 SITES = pd.DataFrame(
     {"site_latitude": [0.3476, 0.3136], "site_longitude": [32.5825, 32.5811]}
@@ -64,13 +63,15 @@ def test_forecast_of_each_rounded_place_is_requested(met_no, fetch):
     weather = fetch(sites=SITES)
 
     requests_sent = sorted(
-        (call.args, tuple(sorted(call.kwargs["params"].items())), call.kwargs["headers"])
+        (call.args, tuple(sorted(call.kwargs["params"].items())))
         for call in met_no.call_args_list
     )
     assert requests_sent == [
-        ((ADDRESS,), (("lat", latitude), ("lon", longitude)), HEADERS)
+        ((ADDRESS,), (("lat", latitude), ("lon", longitude)))
         for latitude, longitude in [(0.31, 32.58), (0.35, 32.58)]
     ]
+    # MET Norway refuses a request that does not identify its client.
+    assert all(call.kwargs["headers"].get("User-Agent") for call in met_no.call_args_list)
     assert sorted(weather["met_no_query_latitude"]) == [0.31, 0.35]
     assert weather["air_temperature"].tolist() == [27.7, 27.7]
 
