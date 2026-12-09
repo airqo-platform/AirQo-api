@@ -115,6 +115,11 @@ docker build -t auth-service .
 docker run -d -p 3000:3000 -e NODE_ENV=production auth-service
 ```
 
+## Deployment
+
+- **Staging** deploys automatically when a push to the `staging` branch (usually a merged PR) changes files under `src/auth-service/` or `k8s/auth-service/`. A merge that touches no auth-service files does not redeploy it.
+- **Production** deploys are started manually.
+
 ## Testing
 
 ```bash
