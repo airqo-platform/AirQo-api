@@ -1,21 +1,9 @@
-import uuid
-import numpy as np
 import pandas as pd
-import json
-import os
-from pathlib import Path
-from datetime import datetime, timedelta, timezone
-from confluent_kafka import KafkaException
-from typing import List, Dict, Any, Union, Tuple, Optional
-import ast
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import List, Dict, Any, Optional
 
 from ..config import configuration as Config
-from airqo_etl_utils.storage import GCSFileStorage, FileStorage
 from ..bigquery_api import BigQueryApi
-from airqo_etl_utils.data_api import DataApi
 from airqo_etl_utils.sources import DataSourceAdapter, get_adapter
-from ..airqo_gx_expectations import AirQoGxExpectations
 from ..constants import (
     DeviceCategory,
     DeviceNetwork,
@@ -23,17 +11,10 @@ from ..constants import (
     DataSource,
     DataType,
     MetaDataType,
-    ColumnDataType,
 )
-from ..message_broker_utils import MessageBrokerUtils
 
-from airqo_etl_utils.utils import Utils, drop_rows_with_bad_data
-from ..date import DateUtils
+from airqo_etl_utils.utils import Utils
 from ..data_validator import DataValidationUtils
-from ..cache import TTLCache
-from ..config import configuration
-import os
-import time
 
 import logging
 
