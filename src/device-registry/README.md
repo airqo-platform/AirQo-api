@@ -164,6 +164,11 @@ This project uses Kubernetes for container orchestration.
 
 3. **Reference the image in your Kubernetes manifests**
 
+In CI:
+
+- **Staging** deploys automatically when a push to the `staging` branch (usually a merged PR) changes files under `src/device-registry/` or `k8s/device-registry/`. A merge that touches no device-registry files does not redeploy it.
+- **Production** deploys are started manually.
+
 ## API Overview
 
 All active endpoints are served under `/api/v2/devices`. Key resource groups:
