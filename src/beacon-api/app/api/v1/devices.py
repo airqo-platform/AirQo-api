@@ -16,8 +16,14 @@ from app.schemas.device import (
     DeviceUpsertResponse,
     KeyValuePayload,
     DeviceSyncResponse,
+    DeviceTargetFirmwareUpdate,
+    DeviceFirmwareResponse,
+    DeviceTargetFirmwareBulkUpdate,
+    DeviceFirmwareBulkResponse,
 )
+from app.models.sync import SyncDevice
 from app.services import device_readings_service, device_service, site_service
+from app.services.org_access import OrgContext, devices_not_owned, org_manager
 from app.services.diagnostics.summaries import apply_diagnostics_to_devices
 from app.utils.networks import is_network_enabled
 
@@ -205,6 +211,87 @@ async def create_device_configdata(
         raise
     except Exception as e:
         logger.exception(f"Unexpected error creating config data for device {device_id}: {e}")
+        raise HTTPException(status_code=500, detail="Internal Server Error")
+
+def _apply_target_firmware(db: Session, ctx: OrgContext, devices, firmware_version: Optional[str]) -> dict:
+    """Set the target on devices that exist; refuse all of them if any isn't the organisation's."""
+    not_owned = devices_not_owned(db, ctx, [d.device_id for d in devices])
+    if not_owned:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Some of these devices don't belong to this organisation.",
+                "not_in_organisation": not_owned,
+            },
+        )
+    result = device_service.set_target_firmware(db, devices, firmware_version)
+    if not result.get("success", True):
+        raise HTTPException(status_code=result.get("status_code", 400), detail=result.get("message"))
+    logger.info(
+        "Target firmware of %s set to %s by user %s in %s",
+        ",".join(d.device_id for d in devices), firmware_version, ctx.user_id, ctx.group_title,
+    )
+    return result
+
+
+@router.patch("/firmware", response_model=DeviceFirmwareBulkResponse)
+def set_devices_target_firmware(
+    payload: DeviceTargetFirmwareBulkUpdate,
+    db: Session = Depends(get_db),
+    ctx: OrgContext = Depends(org_manager),
+):
+    """
+    Set (or, with ``null``, cancel) the firmware several devices install on
+    their next check-in. Needs ``?group=``; only the organisation's admins and
+    device maintainers may do this, and only for its own devices. All the
+    devices change, or none do.
+    """
+    device_ids = list(dict.fromkeys(d.strip() for d in payload.device_ids if d and d.strip()))
+    if not device_ids:
+        raise HTTPException(status_code=422, detail="Choose at least one device.")
+    try:
+        devices = db.query(SyncDevice).filter(SyncDevice.device_id.in_(device_ids)).all()
+        found = {d.device_id for d in devices}
+        missing = [d for d in device_ids if d not in found]
+        if missing:
+            raise HTTPException(
+                status_code=404,
+                detail={"message": "Some of these devices weren't found.", "not_found": missing},
+            )
+        return _apply_target_firmware(db, ctx, devices, payload.target_firmware)
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        logger.exception(f"Unexpected error setting target firmware for {len(device_ids)} devices: {e}")
+        raise HTTPException(status_code=500, detail="Internal Server Error")
+
+
+@router.patch("/{device_id}/firmware", response_model=DeviceFirmwareResponse)
+def set_device_target_firmware(
+    device_id: str,
+    payload: DeviceTargetFirmwareUpdate,
+    db: Session = Depends(get_db),
+    ctx: OrgContext = Depends(org_manager),
+):
+    """
+    Set the firmware version a device should install next (``null`` clears it).
+    The device downloads it on its next check-in. Needs ``?group=``; only the
+    organisation's admins and device maintainers may do this, for its own
+    devices. Network and the other registry fields are not editable here: every
+    device sync overwrites them from the platform, so they are changed in Vertex.
+    """
+    try:
+        device = device_service.find_synced_device(db, device_id)
+        if device is None:
+            raise HTTPException(status_code=404, detail=f"Device {device_id} not found")
+        result = _apply_target_firmware(db, ctx, [device], payload.target_firmware)
+        return {"success": True, "message": result["message"], "data": result["data"][0]}
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        logger.exception(f"Unexpected error setting target firmware for device {device_id}: {e}")
         raise HTTPException(status_code=500, detail="Internal Server Error")
 
 from fastapi import APIRouter, Depends, HTTPException, Header, Query

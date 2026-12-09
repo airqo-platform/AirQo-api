@@ -3,7 +3,7 @@ import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
-from sqlalchemy import and_, func, or_
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.device_data import SyncRawDeviceData
@@ -13,8 +13,10 @@ from app.models.sync import (
     SyncMetadataValues,
     SyncConfigValues,
     SyncCohortDevice,
+    SyncGridSite,
 )
 from app.models.device_schema import DeviceProfile
+from app.models.firmware import Firmware
 from typing import List, Dict, Any, Tuple, Optional
 from uuid import UUID
 from app.utils.performance import PerformanceAnalysis
@@ -587,6 +589,7 @@ def _beacon_data_from_db(db_device: SyncDevice) -> Dict[str, Any]:
         "profile_id": str(db_device.profile_id) if db_device.profile_id else None,
         "current_firmware": db_device.current_firmware,
         "previous_firmware": db_device.previous_firmware,
+        "target_firmware": db_device.target_firmware,
         "file_upload_state": db_device.file_upload_state,
         "firmware_download_state": db_device.firmware_download_state,
         "device_number": db_device.device_number,
@@ -801,6 +804,7 @@ def _beacon_data_from_platform(
         "site_id": platform_site_id if dev.get("status") == "deployed" else None,
         "current_firmware": None,
         "previous_firmware": None,
+        "target_firmware": None,
         "file_upload_state": False,
         "firmware_download_state": None,
         "device_number": dev.get("device_number"),
@@ -1298,6 +1302,189 @@ async def _ensure_device(db: Session, device_id: str) -> SyncDevice:
         db.commit()
         db.refresh(device)
     return device
+
+
+def _firmware_state(device: SyncDevice) -> Dict[str, Any]:
+    return {
+        "device_id": device.device_id,
+        "device_name": device.device_name,
+        "current_firmware": device.current_firmware,
+        "previous_firmware": device.previous_firmware,
+        "target_firmware": device.target_firmware,
+        "firmware_download_state": device.firmware_download_state,
+    }
+
+
+def find_synced_device(db: Session, device_id: str) -> Optional[SyncDevice]:
+    """A synced device by registry id, else by name."""
+    return (
+        db.query(SyncDevice).filter(SyncDevice.device_id == device_id).first()
+        or db.query(SyncDevice).filter(SyncDevice.device_name == device_id).first()
+    )
+
+
+def set_target_firmware(db: Session, devices: List[SyncDevice], firmware_version: Optional[str]) -> Dict[str, Any]:
+    """Set (or clear, with None) the firmware version these devices should install next.
+
+    The version must be one uploaded to Beacon, so the devices can download it.
+    All devices change, or none do. Callers check the devices exist and belong
+    to the caller's organisation first.
+    """
+    version = (firmware_version or "").strip() or None
+    if version is not None:
+        exists = db.query(Firmware.id).filter(Firmware.firmware_version == version).first()
+        if exists is None:
+            return {
+                "success": False,
+                "status_code": 400,
+                "message": f"Firmware version {version} has not been uploaded to Beacon",
+            }
+
+    for device in devices:
+        device.target_firmware = version
+    db.commit()
+    for device in devices:
+        db.refresh(device)
+    count = len(devices)
+    noun = "device" if count == 1 else "devices"
+    return {
+        "success": True,
+        "message": (
+            f"Target firmware set to {version} for {count} {noun}" if version
+            else f"Pending firmware update cancelled for {count} {noun}"
+        ),
+        "updated": count,
+        "data": [_firmware_state(device) for device in devices],
+    }
+
+
+FIRMWARE_DEVICE_STATES = ("all", "installed", "pending", "available")
+
+
+def _firmware_device_state(device: SyncDevice, version: str) -> str:
+    if device.current_firmware == version:
+        return "moving" if device.target_firmware and device.target_firmware != version else "installed"
+    if device.target_firmware == version:
+        return "pending"
+    return "other"
+
+
+def list_firmware_devices(
+    db: Session,
+    version: str,
+    owned_device_ids=None,
+    state: str = "all",
+    search: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 50,
+    network: Optional[str] = None,
+    grid_id: Optional[str] = None,
+    cohort_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Devices that run ``version`` or have been told to install it.
+
+    ``owned_device_ids`` is a select of the organisation's device ids, or None
+    for no restriction (the system organisation). ``state`` narrows the page to
+    devices that run the version (``installed``, including ones moving off it)
+    or are waiting to install it (``pending``); counts always cover both.
+    ``available`` lists the organisation's other devices instead: neither
+    running the version nor waiting for it, so they can be given it.
+    ``network`` (comma-separated manufacturers, as on the device list),
+    ``grid_id`` and ``cohort_id`` (as on the maintenance map: a grid through the
+    device's site, a cohort through its members) narrow the list and the
+    counts alike.
+    """
+    runs_it = SyncDevice.current_firmware == version
+    not_running_it = or_(SyncDevice.current_firmware.is_(None), SyncDevice.current_firmware != version)
+    waiting_for_it = and_(SyncDevice.target_firmware == version, not_running_it)
+    not_waiting_for_it = or_(SyncDevice.target_firmware.is_(None), SyncDevice.target_firmware != version)
+
+    organisation = db.query(SyncDevice)
+    allowed_networks = enabled_networks()
+    if allowed_networks:
+        organisation = organisation.filter(func.lower(SyncDevice.network_id).in_(sorted(allowed_networks)))
+    if owned_device_ids is not None:
+        organisation = organisation.filter(SyncDevice.device_id.in_(owned_device_ids))
+    requested_networks = _parse_network_filter(network)
+    if requested_networks:
+        organisation = organisation.filter(func.lower(SyncDevice.network_id).in_(requested_networks))
+    if grid_id:
+        grid_sites = select(SyncGridSite.site_id).where(
+            SyncGridSite.grid_id == grid_id,
+            SyncGridSite.is_active == True,  # noqa: E712 - as the maintenance map links grids
+        )
+        organisation = organisation.filter(SyncDevice.site_id.in_(grid_sites))
+    if cohort_id:
+        members = select(SyncCohortDevice.device_id).where(SyncCohortDevice.cohort_id == cohort_id)
+        organisation = organisation.filter(SyncDevice.device_id.in_(members))
+    base = organisation.filter(or_(runs_it, SyncDevice.target_firmware == version))
+
+    counts = {
+        "all": base.count(),
+        "installed": base.filter(runs_it).count(),
+        "pending": base.filter(waiting_for_it).count(),
+    }
+
+    scoped = base
+    if state == "installed":
+        scoped = base.filter(runs_it)
+    elif state == "pending":
+        scoped = base.filter(waiting_for_it)
+    elif state == "available":
+        scoped = organisation.filter(not_running_it, not_waiting_for_it)
+    scoped = _apply_synced_device_search(scoped, search)
+
+    total = scoped.count()
+    devices = (
+        scoped.order_by(SyncDevice.device_name, SyncDevice.device_id)
+        .offset(max(skip, 0))
+        .limit(max(limit, 1))
+        .all()
+    )
+
+    ids = [d.device_id for d in devices]
+    last_seen: Dict[str, datetime] = {}
+    if ids:
+        rows = (
+            db.query(SyncRawDeviceData.device_id, func.max(SyncRawDeviceData.created_at_ts))
+            .filter(SyncRawDeviceData.device_id.in_(ids))
+            .group_by(SyncRawDeviceData.device_id)
+            .all()
+        )
+        last_seen = {device_id: seen for device_id, seen in rows if seen is not None}
+
+    threshold = online_threshold_utc()
+
+    def _as_utc(value: datetime) -> datetime:
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+    items = []
+    for device in devices:
+        seen = last_seen.get(device.device_id)
+        items.append({
+            "device_id": device.device_id,
+            "device_name": device.device_name,
+            "network_id": device.network_id,
+            "category": device.category,
+            "site_id": device.site_id,
+            "status": device.status,
+            "current_firmware": device.current_firmware,
+            "previous_firmware": device.previous_firmware,
+            "target_firmware": device.target_firmware,
+            "firmware_download_state": device.firmware_download_state,
+            "firmware_state": _firmware_device_state(device, version),
+            "last_seen_at": _as_utc(seen) if seen else None,
+            "is_online": bool(seen and _as_utc(seen) >= threshold),
+        })
+
+    return {
+        "total": total,
+        "skip": max(skip, 0),
+        "limit": max(limit, 1),
+        "counts": counts,
+        "devices": items,
+    }
+
 
 async def create_device_metadata(db: Session, device_id: str, category_name: str, values: Dict[str, Any]) -> Dict[str, Any]:
     try:

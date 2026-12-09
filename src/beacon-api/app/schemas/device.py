@@ -8,6 +8,7 @@ class DeviceBase(BaseModel):
     profile_id: Optional[Union[UUID, str]] = None
     current_firmware: Optional[str] = None
     previous_firmware: Optional[str] = None
+    target_firmware: Optional[str] = None
     file_upload_state: Optional[bool] = False
     firmware_download_state: Optional[str] = None
     device_number: Optional[int] = None
@@ -20,6 +21,8 @@ class DeviceBeaconData(BaseModel):
     profile_id: Optional[Union[UUID, str]] = None
     current_firmware: Optional[str] = None
     previous_firmware: Optional[str] = None
+    # Firmware version the device should install next; set in Beacon.
+    target_firmware: Optional[str] = None
     file_upload_state: Optional[bool] = False
     firmware_download_state: Optional[str] = None
     device_number: Optional[int] = None
@@ -124,6 +127,56 @@ class DeviceUpsertResponse(BaseModel):
 
 class KeyValuePayload(BaseModel):
     values: Dict[str, Any]
+
+
+class DeviceTargetFirmwareUpdate(BaseModel):
+    """Body of PATCH /devices/{id}/firmware.
+
+    Only the target can be set here. Network and the other registry fields come
+    from the platform on every device sync, so they are changed in Vertex.
+    """
+    model_config = ConfigDict(extra="forbid")
+
+    target_firmware: Optional[str] = Field(
+        ..., description="Firmware version the device should install next; null clears it"
+    )
+
+
+class DeviceFirmwareState(BaseModel):
+    device_id: str
+    device_name: Optional[str] = None
+    current_firmware: Optional[str] = None
+    previous_firmware: Optional[str] = None
+    target_firmware: Optional[str] = None
+    firmware_download_state: Optional[str] = None
+
+
+class DeviceFirmwareResponse(BaseModel):
+    success: bool
+    message: str
+    data: Optional[DeviceFirmwareState] = None
+
+
+# The most devices one bulk request may change.
+MAX_BULK_FIRMWARE_DEVICES = 500
+
+
+class DeviceTargetFirmwareBulkUpdate(BaseModel):
+    """Body of PATCH /devices/firmware: one target for several devices, all or none."""
+    model_config = ConfigDict(extra="forbid")
+
+    device_ids: List[str] = Field(..., min_length=1, max_length=MAX_BULK_FIRMWARE_DEVICES,
+                                  description="Registry ids of the devices to change")
+    target_firmware: Optional[str] = Field(
+        ..., description="Firmware version the devices should install next; null cancels their pending update"
+    )
+
+
+class DeviceFirmwareBulkResponse(BaseModel):
+    success: bool
+    message: str
+    updated: int
+    data: List[DeviceFirmwareState] = []
 
 class DeviceResponse(BaseModel):
     success: bool

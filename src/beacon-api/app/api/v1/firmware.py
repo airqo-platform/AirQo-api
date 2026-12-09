@@ -1,16 +1,18 @@
 """Firmware management routes"""
 from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, Response, Request, Query
 from sqlalchemy.orm import Session
-from typing import Optional, List
+from typing import Literal, Optional, List
 import uuid as uuid_pkg
 import re
 import logging
 
 from app.db.session import get_db
-from app.schemas.firmware import FirmwareRead, FirmwareUpdate
+from app.schemas.firmware import FirmwareDevicesResponse, FirmwareRead, FirmwareUpdate
 from app.models.firmware import FirmwareType
 from app.crud.crud_firmware import crud_firmware
 from app.core.config import settings
+from app.services import device_service
+from app.services.org_access import OrgContext, org_member, owned_device_select
 
 logger = logging.getLogger(__name__)
 
@@ -165,104 +167,9 @@ def get_latest_firmware(
     
     return firmware
 
-@router.get("/{firmware_id}", response_model=FirmwareRead)
-def get_firmware(
-    firmware_id: str,
-    db: Session = Depends(get_db)
-):
-    """
-    Get specific firmware by ID.
-    """
-    try:
-        firmware_uuid = uuid_pkg.UUID(firmware_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid firmware_id format. Must be UUID.")
-    
-    firmware = crud_firmware.get(db=db, id=firmware_uuid)
-    if not firmware:
-        raise HTTPException(status_code=404, detail="Firmware not found.")
-    
-    return firmware
-
-@router.get("/{firmware_id}/download/{file_type}")
-def download_firmware_file_by_id(
-    request: Request,
-    firmware_id: str,
-    file_type: str,
-    db: Session = Depends(get_db)
-):
-    """
-    Download firmware file by firmware ID.
-    
-    Args:
-        firmware_id: UUID of the firmware
-        file_type: Type of file to download ('bin', 'hex', or 'bootloader')
-    
-    Supports HTTP Range requests for partial downloads.
-    """
-    
-    try:
-        firmware_uuid = uuid_pkg.UUID(firmware_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid firmware_id format. Must be UUID.")
-    
-    # Get firmware first to check file size
-    firmware = crud_firmware.get(db=db, id=firmware_uuid)
-    if not firmware:
-        raise HTTPException(status_code=404, detail="Firmware not found.")
-    
-    # Parse Range header if present
-    range_header = request.headers.get("range")
-    
-    # First call to get file size
-    file_data, file_size, blob_path, _, _ = crud_firmware.download_firmware_file(
-        db=db,
-        firmware_id=firmware_uuid,
-        file_type=file_type,
-        bucket_name=settings.GCS_BUCKET_NAME
-    )
-    
-    # Parse range after we know file size
-    range_result = parse_range_header(range_header, file_size)
-    
-    if range_result:
-        range_start, range_end = range_result
-        # Download with range
-        file_data, file_size, blob_path, range_start, range_end = crud_firmware.download_firmware_file(
-            db=db,
-            firmware_id=firmware_uuid,
-            file_type=file_type,
-            bucket_name=settings.GCS_BUCKET_NAME,
-            range_start=range_start,
-            range_end=range_end
-        )
-        
-        # Prepare response for partial content
-        status_code = 206
-        headers = {
-            "Content-Disposition": f"attachment; filename={firmware.firmware_version}.{file_type if file_type != 'bootloader' else 'hex'}",
-            "Accept-Ranges": "bytes",
-            "Content-Range": f"bytes {range_start}-{range_end}/{file_size}",
-            "Content-Length": str(len(file_data)),
-            "Cache-Control": "no-cache"
-        }
-    else:
-        # Full file download
-        status_code = 200
-        headers = {
-            "Content-Disposition": f"attachment; filename={firmware.firmware_version}.{file_type if file_type != 'bootloader' else 'hex'}",
-            "Accept-Ranges": "bytes",
-            "Content-Length": str(file_size),
-            "Cache-Control": "no-cache"
-        }
-    
-    return Response(
-        content=file_data,
-        status_code=status_code,
-        media_type="application/octet-stream",
-        headers=headers
-    )
-
+# Declared before /{firmware_id}: FastAPI matches routes in order, and devices
+# download over the air from /firmware/download?org_token=...&firmware_version=...
+# which the /{firmware_id} route would otherwise answer with a 400.
 @router.get("/download")
 def download_firmware_file(
     request: Request,
@@ -376,6 +283,168 @@ def download_firmware_file(
         media_type="application/octet-stream",
         headers=headers
     )
+
+
+@router.get("/{firmware_id}", response_model=FirmwareRead)
+def get_firmware(
+    firmware_id: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Get specific firmware by ID.
+    """
+    try:
+        firmware_uuid = uuid_pkg.UUID(firmware_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid firmware_id format. Must be UUID.")
+    
+    firmware = crud_firmware.get(db=db, id=firmware_uuid)
+    if not firmware:
+        raise HTTPException(status_code=404, detail="Firmware not found.")
+    
+    return firmware
+
+@router.get("/{firmware_id}/download/{file_type}")
+def download_firmware_file_by_id(
+    request: Request,
+    firmware_id: str,
+    file_type: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Download firmware file by firmware ID.
+    
+    Args:
+        firmware_id: UUID of the firmware
+        file_type: Type of file to download ('bin', 'hex', or 'bootloader')
+    
+    Supports HTTP Range requests for partial downloads.
+    """
+    
+    try:
+        firmware_uuid = uuid_pkg.UUID(firmware_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid firmware_id format. Must be UUID.")
+    
+    # Get firmware first to check file size
+    firmware = crud_firmware.get(db=db, id=firmware_uuid)
+    if not firmware:
+        raise HTTPException(status_code=404, detail="Firmware not found.")
+    
+    # Parse Range header if present
+    range_header = request.headers.get("range")
+    
+    # First call to get file size
+    file_data, file_size, blob_path, _, _ = crud_firmware.download_firmware_file(
+        db=db,
+        firmware_id=firmware_uuid,
+        file_type=file_type,
+        bucket_name=settings.GCS_BUCKET_NAME
+    )
+    
+    # Parse range after we know file size
+    range_result = parse_range_header(range_header, file_size)
+    
+    if range_result:
+        range_start, range_end = range_result
+        # Download with range
+        file_data, file_size, blob_path, range_start, range_end = crud_firmware.download_firmware_file(
+            db=db,
+            firmware_id=firmware_uuid,
+            file_type=file_type,
+            bucket_name=settings.GCS_BUCKET_NAME,
+            range_start=range_start,
+            range_end=range_end
+        )
+        
+        # Prepare response for partial content
+        status_code = 206
+        headers = {
+            "Content-Disposition": f"attachment; filename={firmware.firmware_version}.{file_type if file_type != 'bootloader' else 'hex'}",
+            "Accept-Ranges": "bytes",
+            "Content-Range": f"bytes {range_start}-{range_end}/{file_size}",
+            "Content-Length": str(len(file_data)),
+            "Cache-Control": "no-cache"
+        }
+    else:
+        # Full file download
+        status_code = 200
+        headers = {
+            "Content-Disposition": f"attachment; filename={firmware.firmware_version}.{file_type if file_type != 'bootloader' else 'hex'}",
+            "Accept-Ranges": "bytes",
+            "Content-Length": str(file_size),
+            "Cache-Control": "no-cache"
+        }
+    
+    return Response(
+        content=file_data,
+        status_code=status_code,
+        media_type="application/octet-stream",
+        headers=headers
+    )
+
+@router.get("/{firmware_id}/devices", response_model=FirmwareDevicesResponse)
+def list_firmware_devices(
+    firmware_id: str,
+    state: Literal["all", "installed", "pending", "available"] = Query(
+        "all",
+        description=(
+            "installed: runs this version; pending: waiting to install it; all: either; "
+            "available: the organisation's other devices, to give this version to"
+        ),
+    ),
+    search: Optional[str] = Query(None, description="Matches device id, name, site, category or status"),
+    network: Optional[str] = Query(
+        None, description="Comma-separated sensor manufacturer(s) / network(s), e.g. airqo,airgradient"
+    ),
+    grid_id: Optional[str] = Query(None, description="Only devices whose site is in this grid"),
+    cohort_id: Optional[str] = Query(None, description="Only devices in this cohort"),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db),
+    ctx: OrgContext = Depends(org_member),
+):
+    """
+    Devices of the caller's organisation (``?group=``) that run this firmware
+    or have been told to install it, with where each one stands and whether it
+    has reported since yesterday. ``meta.counts`` covers the devices that run
+    or wait for it, whatever ``state`` the page is narrowed to.
+    ``state=available`` lists the organisation's other devices instead, to
+    choose ones to give this version through PATCH /devices/firmware.
+    """
+    try:
+        firmware_uuid = uuid_pkg.UUID(firmware_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid firmware_id format. Must be UUID.")
+    firmware = crud_firmware.get(db=db, id=firmware_uuid)
+    if not firmware:
+        raise HTTPException(status_code=404, detail="Firmware not found.")
+
+    page = device_service.list_firmware_devices(
+        db,
+        firmware.firmware_version,
+        owned_device_ids=owned_device_select(db, ctx),
+        state=state,
+        search=search,
+        skip=skip,
+        limit=limit,
+        network=network,
+        grid_id=grid_id,
+        cohort_id=cohort_id,
+    )
+    return {
+        "success": True,
+        "message": "Firmware devices fetched successfully",
+        "firmware": {
+            "id": firmware.id,
+            "firmware_version": firmware.firmware_version,
+            "firmware_type": firmware.firmware_type,
+            "description": firmware.description,
+            "created_at": firmware.created_at,
+        },
+        "meta": {k: page[k] for k in ("total", "skip", "limit", "counts")},
+        "devices": page["devices"],
+    }
 
 @router.patch("/{firmware_id}", response_model=FirmwareRead)
 def update_firmware(
