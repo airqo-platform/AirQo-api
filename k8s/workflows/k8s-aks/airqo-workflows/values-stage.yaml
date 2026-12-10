@@ -10,7 +10,7 @@ images:
     initContainer: airqoacr.azurecr.io/airqo-stage-workflows-xcom
     redisContainer: airqoacr.azurecr.io/airqo-stage-redis
     containers: airqoacr.azurecr.io/airqo-stage-workflows
-  tag: stage-07807991-1796822368
+  tag: stage-294784c6-1796881410
 inPodRedis:
   enabled: true
 checkMigrations:
