@@ -1,10 +1,9 @@
-"""Tests for CAMSAdapter and the retrieve_cams_variable backwards-compat shim.
+"""Tests for CAMSAdapter.
 
 Covers:
 - _latest_available_run: CAMS timing logic (00Z/12Z runs, 5-hour delay)
 - fetch(): file-existence skip, parallel download, error propagation, Result shape
 - fetch() with dates/resolution overrides
-- retrieve_cams_variable shim: skip when file exists, delegates to adapter
 """
 import pytest
 from datetime import datetime, timezone
@@ -14,7 +13,6 @@ from unittest.mock import patch, MagicMock, call
 from airqo_etl_utils.sources.cams_cds_adapter import (
     CAMSAdapter,
     CAMS_VARIABLES,
-    retrieve_cams_variable,
     _CAMS_AVAILABILITY_DELAY_HRS,
     _CAMS_MAX_LEADTIME_HRS,
 )
@@ -370,30 +368,6 @@ def test_download_variable_reraises_on_cds_error():
                 leadtime_hour=0,
                 output_path="/tmp/test.zip",
             )
-
-
-def test_shim_skips_when_file_exists(tmp_path):
-    existing = tmp_path / "pm10.zip"
-    existing.touch()
-    with patch.object(CAMSAdapter, "_download_variable") as mock_dl:
-        retrieve_cams_variable("particulate_matter_10um", str(existing))
-    mock_dl.assert_not_called()
-
-
-def test_shim_downloads_when_file_absent(tmp_path):
-    path = str(tmp_path / "pm10.zip")
-    with patch.object(CAMSAdapter, "_download_variable") as mock_dl, patch.object(
-        CAMSAdapter, "_latest_available_run", return_value=("2024-03-25", 12, 6)
-    ):
-        retrieve_cams_variable("particulate_matter_10um", path)
-
-    mock_dl.assert_called_once_with(
-        cds_name="particulate_matter_10um",
-        run_date="2024-03-25",
-        run_hour=12,
-        leadtime_hour=6,
-        output_path=path,
-    )
 
 
 def test_copernicus_registered_in_registry():

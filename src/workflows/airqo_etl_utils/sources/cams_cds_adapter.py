@@ -279,36 +279,3 @@ class CAMSAdapter(DataSourceAdapter):
 from airqo_etl_utils.sources.registry import register_adapter  # noqa: E402
 
 register_adapter(DeviceNetwork.COPERNICUS, CAMSAdapter)
-
-
-def retrieve_cams_variable(variable_name: str, output_zip_path: str) -> None:
-    """Download a single CAMS variable to *output_zip_path*.
-
-    This thin wrapper exists so that legacy code (e.g. ``SatelliteUtils``) that
-    still calls this function signature continues to work without modification.
-    New code should use :class:`CAMSAdapter` directly.
-
-    Args:
-        variable_name: CDS API variable name
-            (e.g. ``"particulate_matter_10um"``).
-        output_zip_path: Local destination path for the downloaded ZIP.
-
-    Raises:
-        Exception: If the download fails.
-    """
-    if Path(output_zip_path).exists():
-        logger.info(
-            "CAMS (shim): '%s' already exists at '%s', skipping.",
-            variable_name,
-            output_zip_path,
-        )
-        return
-
-    run_date, run_hour, leadtime_hour = CAMSAdapter._latest_available_run()
-    CAMSAdapter._download_variable(
-        cds_name=variable_name,
-        run_date=run_date,
-        run_hour=run_hour,
-        leadtime_hour=leadtime_hour,
-        output_path=output_zip_path,
-    )
