@@ -654,7 +654,7 @@ class _MetadataMixin:
             RuntimeError: If metadata computation fails for all entities
             google.api_core.exceptions.GoogleAPIError: If BigQuery API call fails
         """
-        # Figure out how to batch the computation given different maintenance dates
+        # TODO: Review this function for the batch implementation, because each device has its own maintenance date.
         pass
 
     @staticmethod

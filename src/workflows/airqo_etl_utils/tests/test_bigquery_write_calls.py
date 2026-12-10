@@ -1,14 +1,15 @@
 from unittest.mock import MagicMock, patch
 
+import pandas as pd
 import pytest
 
 from airqo_etl_utils.datautils import DataUtils
+from airqo_etl_utils.schemas import tables
 from airqo_etl_utils.tests.conftest import FORMATTED, INPUT, PREPARED
 from airqo_etl_utils.tests.test_events_posts import _dag_bag
 
 # Each row names a task, its preparation step, the table that it hands over, and the write that it asks for.
 APPEND_TASKS = [
-    ("satellite_data.py", "Satellite-Data", "save_to_bigquery", None, INPUT, "setting:BIGQUERY_SATELLITE_DATA_TABLE"),
     ("satellite_data.py", "Copernicus-Climate-measurements", "store_data", None, FORMATTED, "RAW/SATELLITE/RAW"),
     ("satellite_data.py", "NOMADS-measurements", "store_data", None, FORMATTED, "RAW/SATELLITE/RAW"),
     ("satellite_data.py", "Satellite-Data-Location-Approximations", "load_to_bigquery", None, FORMATTED, "AVERAGED/SATELLITE/HOURLY"),
@@ -84,28 +85,67 @@ def test_task_appends_its_table_to_its_bigquery_table(
     assert writes.formatted == ([own_table] if handed_over == FORMATTED else [])
 
 
+def _statements(writes) -> list:
+    """Give each statement that the client ran, with every run of white space as one space."""
+    return [" ".join(statement.split()) for statement in writes.statements]
+
+
 @pytest.mark.parametrize("dag_file, dag_id, task_id, table", RELOAD_TASKS)
 def test_cleanup_task_reloads_its_table_into_its_bigquery_table(
     writes, dag_file, dag_id, task_id, table
 ):
-    """Fails when a cleanup task reloads another BigQuery table, hands over another table of data, or asks for another write than one reload with the time range of its data."""
+    """Fails when a cleanup task reloads another BigQuery table, hands over another table of data, deletes another time range than the range of its data, adds a filter to the delete, or loads before it deletes."""
     _task(dag_file, dag_id, task_id)(writes.tables[INPUT])
 
-    assert writes.asked == [("RELOAD", table, INPUT, {})]
+    assert writes.asked == [
+        ("DELETE", table, writes.time_range(INPUT), {}),
+        ("APPEND", table, INPUT, {}),
+    ]
+    assert _statements(writes) == [
+        f"DELETE FROM `{table}` WHERE timestamp between '2026-07-01T00:00:00Z' and '2026-07-01T00:00:00Z'"
+    ]
 
 
 def test_daily_cleanup_task_reloads_the_formatted_table_with_open_bounds(writes):
-    """Fails when the daily cleanup task reloads another BigQuery table, hands over another table of data, or passes other bounds for the delete."""
+    """Fails when the daily cleanup task reloads another BigQuery table, hands over another table of data, deletes another time range than the range of the formatted data, or adds a filter to the delete."""
     _task("daily_measurements.py", "Cleanup-Daily-Measurements", "cleanup_and_load")(
         writes.tables[INPUT]
     )
 
+    table = "AVERAGED/GENERAL/DAILY"
     assert writes.asked == [
-        (
-            "RELOAD",
-            "AVERAGED/GENERAL/DAILY",
-            FORMATTED,
-            {"start_date_time": None, "end_date_time": None},
-        )
+        ("DELETE", table, writes.time_range(FORMATTED), {}),
+        ("APPEND", table, FORMATTED, {}),
+    ]
+    assert _statements(writes) == [
+        f"DELETE FROM `{table}` WHERE timestamp between '2026-07-01T00:00:00Z' and '2026-07-01T02:00:00Z'"
     ]
     assert writes.formatted == [INPUT]
+
+
+WEATHER_LOAD = (
+    "weather_measurements.py",
+    "Historical-Hourly-Weather-Measurements",
+    "load",
+)
+
+
+def test_load_fails_before_the_load_job_when_a_column_of_the_table_is_missing(writes):
+    """Fails when a table of data that lacks a column of its BigQuery table is loaded in place of a failed task."""
+    column = tables.WeatherDataTable.columns()[0]["name"]
+
+    with pytest.raises(Exception):
+        _task(*WEATHER_LOAD)(writes.tables[INPUT].drop(columns=[column]))
+
+    assert writes.asked == []
+
+
+def test_load_sends_the_columns_of_the_table_and_one_of_each_row(writes):
+    """Fails when a column outside the BigQuery table or a repeated row reaches the load job."""
+    _task(*WEATHER_LOAD)(pd.concat([writes.tables[INPUT]] * 2))
+
+    (loaded,) = writes.loaded
+    assert set(loaded.columns) == {
+        column["name"] for column in tables.WeatherDataTable.columns()
+    }
+    assert len(loaded) == 1

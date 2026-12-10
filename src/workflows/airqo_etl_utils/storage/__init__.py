@@ -64,6 +64,7 @@ __all__ = [
     "AzureBlobFileStorage",
     "GoogleDriveFileStorage",
     "get_configured_storage",
+    "require_storage",
 ]
 
 
@@ -147,10 +148,27 @@ def get_configured_storage() -> Optional[StorageAdapter]:
             adapter = BigQueryAdapter(client=client, schema_mapping=schema_mapping)
             register_storage("bigquery", adapter)
             return adapter
-        except Exception:
+        except Exception as error:
+            logger.error(
+                f"The build of the BigQuery storage adapter failed: {type(error).__name__}"
+            )
             return None
 
     return None
+
+
+def require_storage() -> StorageAdapter:
+    """Return the configured storage adapter.
+
+    Raises:
+        RuntimeError: If no storage adapter is available.
+    """
+    adapter = get_configured_storage()
+    if adapter is None:
+        raise RuntimeError(
+            "No configured storage backend available. Set STORAGE_BACKEND or register a backend via register_storage()."
+        )
+    return adapter
 
 
 # During import, ensure a default backend is available (if possible)

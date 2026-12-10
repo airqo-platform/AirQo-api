@@ -8,8 +8,11 @@ from airqo_etl_utils.destinations import EVENTS_ENDPOINT
 
 WORKFLOWS = Path(__file__).parent.parent.parent
 SEND = "send_to_destination"
-# A task calls the shared send functions of this module with its target.
-SENDING_MODULE = "airqo_etl_utils/datautils/sending.py"
+# A task calls the shared send functions of these modules with its target, through the class that each module holds.
+SENDING_MODULES = {
+    "airqo_etl_utils/datautils/sending.py": "DataUtils",
+    "airqo_etl_utils/meta_data_utils.py": "MetaDataUtils",
+}
 
 
 def _last_name(node: ast.AST) -> str:
@@ -49,8 +52,9 @@ def _shared_sends() -> dict:
     The target is ``table`` for the table that the formatting step looks up, ``EVENTS_ENDPOINT`` for the events endpoint, or the name of the parameter that carries the target.
     """
     functions = {
-        f"DataUtils.{function.name}": function
-        for function in _functions(SENDING_MODULE)
+        f"{holder}.{function.name}": function
+        for module, holder in SENDING_MODULES.items()
+        for function in _functions(module)
     }
     shared = {}
     for name, function in functions.items():
@@ -147,7 +151,7 @@ def _files_that_send(shared: dict) -> set:
     sending = set()
     for file in files:
         module = str(file.relative_to(WORKFLOWS))
-        if module != SENDING_MODULE and any(
+        if module not in SENDING_MODULES and any(
             _calls(function, senders) for function in _functions(module)
         ):
             sending.add(module)

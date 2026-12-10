@@ -2,12 +2,10 @@
 
 from datetime import datetime, timedelta
 from functools import lru_cache
-from typing import Dict, List, Any, Sequence, Optional, Tuple, Type
+from typing import Dict, List, Any, Sequence, Optional, Tuple
 import logging
 
 from dateutil.relativedelta import relativedelta
-from google.api_core import exceptions as google_api_exceptions
-from google.cloud import bigquery
 from pymongo.errors import ServerSelectionTimeoutError
 import mlflow
 import numpy as np
@@ -20,7 +18,7 @@ from sklearn.preprocessing import OneHotEncoder, LabelEncoder
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 from .config import configuration, db
-from .constants import Frequency, JobAction, SITE_DAILY_FORECAST_MET_COLUMNS
+from .constants import Frequency, SITE_DAILY_FORECAST_MET_COLUMNS
 from .date import DateUtils
 from airqo_etl_utils.storage import (
     get_configured_storage,
@@ -30,8 +28,6 @@ from airqo_etl_utils.storage import (
 from airqo_etl_utils.weather_data_utils import WeatherDataUtils
 from airqo_etl_utils.utils.machine_learning.mlflow_tracker import MlflowTracker
 from airqo_etl_utils.sql import query_manager
-from airqo_etl_utils.schemas.base import TableModel
-from airqo_etl_utils.schemas.tables import ForecastMeasurementsTable
 
 logger = logging.getLogger("airflow.task")
 
@@ -2740,86 +2736,6 @@ class ForecastModelTrainer(BaseMlUtils):
         return forecast_df.sort_values(["site_id", "timestamp"]).reset_index(drop=True)
 
     @staticmethod
-    def _build_bigquery_schema(
-        table_model: Type[TableModel],
-    ) -> List[bigquery.SchemaField]:
-        """Convert the columns of a table model into BigQuery SchemaField objects."""
-        return [
-            bigquery.SchemaField(
-                field["name"],
-                field["type"],
-                mode=field.get("mode", "NULLABLE"),
-            )
-            for field in table_model.columns()
-        ]
-
-    @staticmethod
-    def _ensure_bigquery_table_exists(
-        table: str, table_model: Type[TableModel]
-    ) -> None:
-        """Create the target BigQuery dataset/table when they do not exist."""
-        from .bigquery_api import BigQueryApi
-
-        try:
-            project_id, dataset_id, _ = table.split(".", 2)
-        except ValueError as exc:
-            raise ValueError(
-                f"BigQuery table must be fully qualified as project.dataset.table, got '{table}'."
-            ) from exc
-
-        bigquery_api = BigQueryApi()
-
-        dataset_ref = bigquery.Dataset(f"{project_id}.{dataset_id}")
-        bigquery_api.client.create_dataset(dataset_ref, exists_ok=True)
-
-        try:
-            existing_table = bigquery_api.client.get_table(table)
-            desired_schema = ForecastModelTrainer._build_bigquery_schema(table_model)
-            existing_columns = {field.name for field in existing_table.schema}
-            missing_fields = [
-                field for field in desired_schema if field.name not in existing_columns
-            ]
-            if missing_fields:
-                existing_table.schema = list(existing_table.schema) + missing_fields
-                bigquery_api.client.update_table(existing_table, ["schema"])
-            return
-        except google_api_exceptions.NotFound:
-            pass
-
-        table_obj = bigquery.Table(
-            table,
-            schema=ForecastModelTrainer._build_bigquery_schema(table_model),
-        )
-        bigquery_api.client.create_table(table_obj, exists_ok=True)
-
-    @staticmethod
-    def _read_site_forecasts_from_bigquery(table: str) -> pd.DataFrame:
-        """
-        Load persisted site forecasts from a BigQuery table.
-
-        The helper is used before forecast persistence so new forecast rows can be
-        reconciled with records that are already stored. A missing table is treated
-        as an empty forecast store because first-time deployments should be able to
-        create and populate the destination without failing on the initial read.
-
-        Args:
-            table: Fully qualified BigQuery table name to read from.
-
-        Returns:
-            A DataFrame containing the table contents, or an empty DataFrame when
-            the table has not been created yet.
-        """
-        from .bigquery_api import BigQueryApi
-
-        bigquery_api = BigQueryApi()
-        try:
-            bigquery_api.client.get_table(table)
-        except google_api_exceptions.NotFound:
-            return pd.DataFrame()
-
-        return bigquery_api.execute_data_query(query=f"SELECT * FROM `{table}`")
-
-    @staticmethod
     def _enrich_site_daily_forecasts_with_met_no_weather(
         data: pd.DataFrame,
         *,
@@ -3412,31 +3328,6 @@ class ForecastModelTrainer(BaseMlUtils):
         )
 
     @staticmethod
-    def _save_site_daily_forecasts_to_bigquery(data: pd.DataFrame) -> Dict[str, Any]:
-        """Persist site forecasts to BigQuery, creating the table on demand."""
-        from .bigquery_api import BigQueryApi
-
-        table = configuration.DAILY_FORECAST_TABLE
-        if not table:
-            raise ValueError("Missing required config: DAILY_FORECAST_TABLE.")
-
-        ForecastModelTrainer._ensure_bigquery_table_exists(
-            table, table_model=ForecastMeasurementsTable
-        )
-        existing = ForecastModelTrainer._read_site_forecasts_from_bigquery(table)
-        retained = ForecastModelTrainer._retain_recent_site_forecasts(
-            ForecastModelTrainer._replace_site_daily_forecasts(existing, data)
-        )
-
-        BigQueryApi().load_data(
-            dataframe=retained,
-            table=table,
-            job_action=JobAction.OVERWRITE,
-        )
-
-        return {"rows": int(len(retained)), "table": table}
-
-    @staticmethod
     def _save_site_daily_forecasts_to_mongo(data: pd.DataFrame) -> Dict[str, Any]:
         """Persist site forecasts to MongoDB with batched upsert and per-site retention."""
         if not configuration.MONGO_URI:
@@ -3722,50 +3613,6 @@ class ForecastModelTrainer(BaseMlUtils):
             return {"updated": False, "reason": "met_unavailable"}
         details = ForecastModelTrainer.save_site_hourly_forecasts_to_mongo(data)
         return {"updated": True, "details": details}
-
-    @staticmethod
-    def save_site_daily_forecasts_best_effort(data: pd.DataFrame) -> Dict[str, Any]:
-        """Write site forecasts to every configured target, failing only if all fail.
-
-        Forecasts are dual-written to BigQuery and MongoDB because they serve
-        different consumers: BigQuery is the analytics read path (dashboards,
-        exports, historical queries) while MongoDB is the low-latency API
-        serving path (mobile app, public API). If one target fails — e.g. a
-        transient BigQuery quota error — the other still receives data so
-        end-user forecast availability is maintained. An exception is raised
-        only when every target fails, ensuring the Airflow task marks the run
-        as failed and triggers an alert.
-        """
-        if data.empty:
-            raise ValueError("No site forecasts available to persist.")
-
-        outcomes: Dict[str, Any] = {}
-        errors: Dict[str, str] = {}
-
-        writers = {
-            "bigquery": ForecastModelTrainer._save_site_daily_forecasts_to_bigquery,
-            "mongo": ForecastModelTrainer._save_site_daily_forecasts_to_mongo,
-        }
-
-        for target, writer in writers.items():
-            try:
-                outcomes[target] = writer(data.copy())
-            except Exception as exc:
-                logger.exception(
-                    "Failed to save site daily forecasts to %s: %s", target, exc
-                )
-                errors[target] = str(exc)
-
-        if not outcomes:
-            raise RuntimeError(
-                f"Failed to save site daily forecasts to any target. Errors: {errors}"
-            )
-
-        return {
-            "saved_to": list(outcomes.keys()),
-            "details": outcomes,
-            "errors": errors,
-        }
 
     @staticmethod
     def _build_site_forecast_features(raw_data: pd.DataFrame) -> pd.DataFrame:

@@ -1001,6 +1001,7 @@ class BigQueryApi:
         )
         return result_df
 
+    # TODO: Review this function for the batch implementation of the data drift computation.
     def fetch_max_min_values_batch(
         self,
         table: str,

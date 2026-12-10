@@ -17,7 +17,8 @@ from .airqo_data_drift_compute import AirQoDataDriftCompute
 from .weather_data_utils import WeatherDataUtils
 from .constants import MetaDataType, DataType, DeviceCategory, Frequency, DeviceNetwork
 from .config import configuration as Config
-from .storage import FileStorage, GCSFileStorage
+from .destinations import BIGQUERY, OVERWRITE, send_to_destination
+from .storage import FileStorage, GCSFileStorage, require_storage
 
 import logging
 
@@ -242,9 +243,7 @@ class MetaDataUtils:
         table, _ = DataUtils._get_metadata_table(
             MetaDataType.DATAQUALITYCHECKS, MetaDataType.DEVICES
         )
-        big_query_api = BigQueryApi()
-
-        updated = big_query_api.batch_update_records(
+        updated = require_storage().batch_update_records(
             table,
             {
                 "auto_baseline_computed": True,
@@ -528,6 +527,155 @@ class MetaDataUtils:
         merged_data = pd.DataFrame(merged_data)
         merged_data["last_updated"] = datetime.now(timezone.utc)
         return merged_data
+
+    @staticmethod
+    def update_meta_data(
+        dataframe: pd.DataFrame, target: str, component: MetaDataType
+    ) -> None:
+        """Replace the BigQuery table ``target`` with the rows of ``dataframe`` and the held rows of the other sites, devices, grids, AirQlouds or cohorts.
+
+        Raises:
+            Exception: If ``component`` has no merge rule.
+        """
+        storage = require_storage()
+        dataframe["last_updated"] = datetime.now(timezone.utc)
+        dataframe.reset_index(drop=True, inplace=True)
+        dataframe = storage.validate_data(dataframe=dataframe, table=target)
+
+        unique_ids = {
+            "sites": ["id"],
+            "devices": ["device_id", "device_number", "network"],
+            "grids": ["id", "network"],
+            "airqlouds": ["id", "network"],
+            "cohorts": ["id", "network"],
+        }
+
+        unique_id = unique_ids.get(component.str, None)
+        if unique_id is None:
+            raise Exception(f"Invalid metadata component: {component.str}")
+
+        dataframe.drop_duplicates(subset=unique_id, inplace=True, keep="first")
+
+        q = f"SELECT * FROM `{target}` "
+        if "last_updated" in dataframe.columns.to_list():
+            q += "ORDER BY last_updated"
+
+        available_data = storage.download_query(q)
+
+        if not available_data.empty:
+            # TODO: Include update some fields of existing data as well as adding new ones
+            # Update device_maintenance, site_id, deployed, key, active, assigned_grid, mount_type, mobility if changed.
+            available_data.drop_duplicates(subset=unique_id, inplace=True, keep="first")
+            data_not_for_updating = available_data.loc[
+                ~available_data[unique_id[0]].isin(dataframe[unique_id[0]].to_list())
+            ]
+            if component == MetaDataType.DEVICES:
+                # Update dynamic fields in existing data before merging with new data
+                MetaDataUtils._update_dynamic_metadata_fields(
+                    new_data=dataframe, existing_data=data_not_for_updating
+                )
+            dataframe = pd.concat([data_not_for_updating, dataframe], ignore_index=True)
+
+        send_to_destination(BIGQUERY, dataframe, target=target, mode=OVERWRITE)
+
+    @staticmethod
+    def _update_dynamic_metadata_fields(
+        new_data: pd.DataFrame, existing_data: pd.DataFrame
+    ) -> None:
+        """Copy the changing device fields from ``new_data`` into the rows of ``existing_data`` with the same device, in place."""
+        columns_to_update = [
+            "device_number",
+            "site_id",
+            "device_maintenance",
+            "deployed",
+            "key",
+            "active",
+            "assigned_grid",
+            "mount_type",
+            "mobility",
+        ]
+
+        existing_data.set_index("device_id", inplace=True)
+        new_data.set_index("device_id", inplace=True)
+
+        existing_data.update(new_data[columns_to_update])
+
+        # Reset the index for both DataFrames
+        existing_data.reset_index(inplace=True)
+        new_data.reset_index(inplace=True)
+
+    @staticmethod
+    def update_sites_meta_data(dataframe: pd.DataFrame, target: str) -> None:
+        """Replace the site metadata table ``target`` with the rows of ``dataframe`` and the held rows of the other sites."""
+        storage = require_storage()
+        dataframe.reset_index(drop=True, inplace=True)
+        dataframe = storage.validate_data(dataframe=dataframe, table=target)
+
+        unique_id = "site_id"
+        dataframe.drop_duplicates(subset=[unique_id], inplace=True, keep="first")
+
+        available_data = storage.download_query(f"SELECT * FROM `{target}`")
+
+        if available_data.empty:
+            up_to_date_data = dataframe
+        else:
+            available_data.drop_duplicates(
+                subset=[unique_id], inplace=True, keep="first"
+            )
+            data_not_for_updating = available_data.loc[
+                ~available_data[unique_id].isin(dataframe[unique_id].to_list())
+            ]
+            up_to_date_data = pd.concat(
+                [data_not_for_updating, dataframe], ignore_index=True
+            )
+
+        send_to_destination(BIGQUERY, up_to_date_data, target=target, mode=OVERWRITE)
+
+    @staticmethod
+    def update_airqlouds_sites_table(dataframe: pd.DataFrame, target: str) -> None:
+        """Replace the table ``target``, which links AirQlouds and sites, with its held rows and the rows of ``dataframe``, each row once."""
+        storage = require_storage()
+        dataframe.reset_index(drop=True, inplace=True)
+        dataframe = storage.validate_data(dataframe=dataframe, table=target)
+
+        available_data = storage.download_query(f"SELECT * FROM `{target}`")
+
+        up_to_date_data = pd.concat([available_data, dataframe], ignore_index=True)
+        up_to_date_data.drop_duplicates(inplace=True, keep="first")
+
+        send_to_destination(BIGQUERY, up_to_date_data, target=target, mode=OVERWRITE)
+
+    @staticmethod
+    def update_grids_sites_table(dataframe: pd.DataFrame, target: str) -> None:
+        """Replace the table ``target``, which links grids and sites, with the rows of ``dataframe`` and the held rows of other pairs of grid and site."""
+        storage = require_storage()
+        dataframe.reset_index(drop=True, inplace=True)
+        dataframe = storage.validate_data(dataframe=dataframe, table=target)
+
+        available_data = storage.download_query(f"SELECT * FROM `{target}`")
+
+        up_to_date_data = pd.concat([dataframe, available_data], ignore_index=True)
+        up_to_date_data.drop_duplicates(
+            subset=["grid_id", "site_id"], inplace=True, keep="first"
+        )
+
+        send_to_destination(BIGQUERY, up_to_date_data, target=target, mode=OVERWRITE)
+
+    @staticmethod
+    def update_cohorts_devices_table(dataframe: pd.DataFrame, target: str) -> None:
+        """Replace the table ``target``, which links cohorts and devices, with its held rows and the rows of ``dataframe`` for other pairs of cohort and device."""
+        storage = require_storage()
+        dataframe.reset_index(drop=True, inplace=True)
+        dataframe = storage.validate_data(dataframe=dataframe, table=target)
+
+        available_data = storage.download_query(f"SELECT * FROM `{target}`")
+
+        up_to_date_data = pd.concat([available_data, dataframe], ignore_index=True)
+        up_to_date_data.drop_duplicates(
+            subset=["cohort_id", "device_id"], inplace=True, keep="first"
+        )
+
+        send_to_destination(BIGQUERY, up_to_date_data, target=target, mode=OVERWRITE)
 
     @staticmethod
     def extract_sites_meta_data(
