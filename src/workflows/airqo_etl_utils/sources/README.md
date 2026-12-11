@@ -45,9 +45,15 @@ An adapter implements the contract in one of two ways.
      `purpleair_adapter.py` work this way.
 2. **The adapter overrides `fetch()`.** Use this way for a provider that
    does not fit the loop over date windows, such as an endpoint that returns
-   only the latest reading (`airgradient_adapter.py`), a file download
-   (`nomads_adapter.py`, `cams_cds_adapter.py`) or a provider that is read
-   one sensor at a time (`plumelabs_adapter.py`).
+   only the latest reading (`airgradient_adapter.py`), an endpoint that
+   takes a fixed range in place of dates (`lamata_adapter.py`), a file
+   download (`nomads_adapter.py`, `cams_cds_adapter.py`) or a provider that
+   is read one sensor at a time (`plumelabs_adapter.py`).
+
+`lamata_adapter.py` also has `fetch_devices()`, which returns the devices
+that Lamata lists in a `Result`. A caller reaches it through
+`get_adapter(DeviceNetwork.LAMATA)`. The workflows take the Lamata devices
+from the AirQo device registry, as they take the devices of every network.
 
 `airqo_metadata_adapter.py` reads the devices, sites, grids, cohorts and
 AirQlouds of the AirQo device registry. The caller names the kind with a
@@ -59,12 +65,12 @@ when the registry call failed.
 
 A source record model in `schemas/records.py` names the fields that the
 pipeline needs from the records of one provider. `SOURCE_RECORD_MODELS` holds
-the models for ThingSpeak, AirGradient, IQAir and TAHMO.
+the models for ThingSpeak, AirGradient, IQAir, Lamata and TAHMO.
 
 `fetch_from_adapter()` compares the first records of each fetch with the
 model of the network. A record that differs gives one warning in the log, and
-the records stay as they are. The ThingSpeak, AirGradient, IQAir and TAHMO
-fetches go through `fetch_from_adapter()`, so the check runs for them.
+the records stay as they are. The ThingSpeak, AirGradient, IQAir, Lamata and
+TAHMO fetches go through `fetch_from_adapter()`, so the check runs for them.
 
 ## Failures
 
@@ -94,6 +100,12 @@ failed fetch from an empty one:
   Engine adapters set `NO_DATA` when the request gave no records, and the
   OpenWeather adapter sets the text "Missing coordinates" for a place
   without coordinates.
+- The Lamata adapter. The error is `FETCH_FAILED` when the request failed,
+  and `NO_DATA` when the device has no readings in the time frame or the
+  time frame starts more than 30 days back. A failed sign-in is not tried
+  again in the same run.
+  After a failed sign-in, the adapter writes one line to the log and gives
+  `FETCH_FAILED` for each Lamata device of the run without a request.
 
 The other adapters report a failure in other ways:
 
@@ -108,20 +120,30 @@ A caller of an adapter that sets the two values applies this rule:
   other devices stays.
 - The adapter or the extraction writes each failed request to the log.
 - The device extraction sends no request for a device without the
-  identifier of its provider: the device number for AirQo and AirGradient,
-  and the address for IQAir.
+  identifier of its provider: the device number for AirQo, AirGradient and
+  Lamata, and the address for IQAir.
 
 ## Settings and authentication
 
 - `IntegrationConfig` in `config_models.py` is the typed form of one network
   block in `INTEGRATION_DETAILS`. It gives every field a default value and
   holds the credentials as `SecretStr` values, which do not show in a log.
-  The AirNow, AirBeam, AirGradient, TAHMO, PurpleAir and PlumeLabs adapters
-  read their settings through it.
+  The AirNow, AirBeam, AirGradient, TAHMO, PurpleAir, PlumeLabs and Lamata
+  adapters read their settings through it.
 - `AuthHeaderBuilder.build()` in `utils/auth/headers.py` adds the credentials
   of a network to the request headers or to the query parameters. It handles
   AirQo, TAHMO, AirNow, AirGradient and PurpleAir. The AirGradient adapter asks for the
   token only for a device that requires authentication.
+- The Lamata adapter signs in itself. It exchanges the API key for a bearer
+  token that is valid for one hour, and it keeps the token in the Airflow
+  Variable `lamata_access_token`, so the devices of a run and the runs of
+  one hour share one sign-in. When Lamata refuses a token, the adapter takes
+  the newer token of the Variable or signs in once, and repeats the request
+  once.
+- Lamata gives its times in the local time of Lagos. The adapter returns
+  them in UTC. The history endpoint takes a range and no dates, so the
+  adapter asks the shortest range that holds the start of the time frame
+  (`24h`, `7d` or `1m`) and keeps the readings of the time frame.
 
 ## How to add an adapter
 
@@ -142,4 +164,6 @@ A caller of an adapter that sets the two values applies this rule:
    assert the outgoing address, the parameters and the `Result`.
 
 `HttpClient` retries the GET and DELETE requests of every adapter and
-applies a timeout.
+applies a timeout. The Lamata adapter turns off the retries of
+`HttpClient`, because Lamata counts each request against an hourly limit.
+The adapter repeats a request only after Lamata refuses the token.

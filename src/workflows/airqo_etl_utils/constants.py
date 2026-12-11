@@ -69,6 +69,7 @@ class DeviceNetwork(IntEnum):
     OPENWEATHER = 13
     NOMADS = 14
     NONE = 15
+    LAMATA = 16
 
     def __str__(self) -> str:
         return self.name.lower()
