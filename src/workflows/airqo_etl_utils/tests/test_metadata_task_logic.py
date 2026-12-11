@@ -3,7 +3,6 @@ from unittest.mock import patch
 import pandas as pd
 import pytest
 
-from airqo_etl_utils.bigquery_api import BigQueryApi
 from airqo_etl_utils.config import configuration
 from airqo_etl_utils.meta_data_utils import MetaDataUtils
 from airqo_etl_utils.storage import GCSFileStorage
@@ -48,15 +47,13 @@ def test_store_uploads_nothing_for_a_run_without_records(storage):
     storage.assert_not_called()
 
 
-def test_baseline_flag_update_runs_nothing_for_a_run_without_baselines():
+def test_baseline_flag_update_runs_nothing_for_a_run_without_baselines(client_writes):
     """Fails when the baseline workflow sends an update to BigQuery although the run computed no baseline."""
     update = _task(
         "AirQo-devices-computed-store-device-baseline-weekly",
         "update_computed_data_table",
     )
-    with patch("airqo_etl_utils.bigquery_api.bigquery.Client"), patch.object(
-        BigQueryApi, "batch_update_records"
-    ) as batch_update:
-        update(pd.DataFrame())
 
-    batch_update.assert_not_called()
+    update(pd.DataFrame())
+
+    assert client_writes.asked == []

@@ -654,7 +654,7 @@ class _MetadataMixin:
             RuntimeError: If metadata computation fails for all entities
             google.api_core.exceptions.GoogleAPIError: If BigQuery API call fails
         """
-        # Figure out how to batch the computation given different maintenance dates
+        # TODO: Review this function for the batch implementation, because each device has its own maintenance date.
         pass
 
     @staticmethod
@@ -853,7 +853,12 @@ class _MetadataMixin:
         has_number = pd.notna(device_number) and device_number != -1
         has_address = isinstance(api_code, str) and bool(api_code.strip())
         if (
-            network in (DeviceNetwork.AIRQO.str, DeviceNetwork.AIRGRADIENT.str)
+            network
+            in (
+                DeviceNetwork.AIRQO.str,
+                DeviceNetwork.AIRGRADIENT.str,
+                DeviceNetwork.LAMATA.str,
+            )
             and not has_number
         ) or (network == DeviceNetwork.IQAIR.str and not has_address):
             logger.warning(

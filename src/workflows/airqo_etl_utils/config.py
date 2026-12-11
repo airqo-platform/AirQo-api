@@ -139,6 +139,10 @@ class Config:
     AIR_GRADIENT_API_KEY = os.getenv("AIR_GRADIENT_API_KEY")
     AIR_GRADIENT_BASE_URL = os.getenv("AIR_GRADIENT_BASE_URL")
 
+    # Lamata
+    LAMATA_API_KEY = os.getenv("LAMATA_API_KEY")
+    LAMATA_BASE_URL = os.getenv("LAMATA_BASE_URL")
+
     # Tahmo
     TAHMO_BASE_URL = os.getenv("TAHMO_API_BASE_URL")
     TAHMO_API_MAX_PERIOD = os.getenv("TAHMO_API_MAX_PERIOD")
@@ -272,6 +276,16 @@ class Config:
             "endpoints": {
                 "raw": "locations/{id}/measures/raw",
                 "current": "world/locations/{id}/measures/current",
+            },
+        },
+        "lamata": {
+            "url": LAMATA_BASE_URL,
+            "secret": {"api_key": LAMATA_API_KEY},
+            "endpoints": {
+                "token": "auth/token",
+                "devices": "devices",
+                "details": "devices/details",
+                "history": "devices/history",
             },
         },
     }
@@ -439,6 +453,20 @@ class Config:
         "latitude": "latitude",
     }
 
+    LAMATA_LOW_COST_FIELD_MAPPING = {
+        "pm1_0": "pm1",
+        "pm2_5": "pm2_5",
+        "pm10": "pm10",
+        "temperature": "temperature",
+        "humidity": "humidity",
+        "co2": "co2",
+        "tvoc": "tvoc",
+        "pressure": "pressure",
+        "no2": "no2",
+        "battery_percentage": "battery",
+        "timestamp": "timestamp",
+    }
+
     AIRBEAM_BAM_FIELD_MAPPING = {"pm2.5": "pm2_5", "pm10": "pm10", "no2": "no2"}
 
     DATA_RESOLUTION_MAPPING = {
@@ -447,7 +475,13 @@ class Config:
             "raw": "instant",
             "raw_low_cost": "instant",
             "current": "current",
-        }
+        },
+        # The raw data workflow takes the current reading of each device, and every other workflow reads the history.
+        "lamata": {
+            "raw": "details",
+            "raw_low_cost": "history",
+            "hourly": "history",
+        },
     }
 
     AIRQO_DATA_COLUMN_NAME_MAPPING = {
@@ -534,6 +568,7 @@ class Config:
                 "airqo": AIRQO_LOW_COST_FIELD_MAPPING,
                 "iqair": IQAIR_LOW_COST_FIELD_MAPPING,
                 "airgradient": AIR_GRADIENT_LOW_COST_FIELD_MAPPING,
+                "lamata": LAMATA_LOW_COST_FIELD_MAPPING,
             },
             "other_fields_cols": [
                 "s1_pm2_5",

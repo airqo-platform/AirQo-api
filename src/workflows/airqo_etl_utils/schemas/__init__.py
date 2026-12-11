@@ -7,6 +7,7 @@ from .base import RecordModel
 from .records import (
     AirGradientReading,
     IQAirReading,
+    LamataReading,
     PublishedMeasurement,
     SOURCE_RECORD_MODELS,
     ThingSpeakFeed,
@@ -17,6 +18,7 @@ from .validation import validate_records
 __all__ = [
     "AirGradientReading",
     "IQAirReading",
+    "LamataReading",
     "PublishedMeasurement",
     "RecordModel",
     "SOURCE_RECORD_MODELS",
