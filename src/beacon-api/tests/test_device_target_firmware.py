@@ -256,18 +256,40 @@ class TestFirmwareDevices(_Case):
         self.assertIsNotNone(by_id["aq_2"]["last_seen_at"])
         self.assertIsNone(by_id["aq_4"]["last_seen_at"])
 
-    def test_state_and_search_narrow_the_page_but_not_the_counts(self):
+    def test_state_narrows_the_page_but_not_the_counts(self):
         pending = self.devices(V74, state="pending").json()
         self.assertEqual([d["device_id"] for d in pending["devices"]], ["aq_2", "aq_4"])
         self.assertEqual(pending["meta"]["total"], 2)
         self.assertEqual(pending["meta"]["counts"]["all"], 5)
         installed = self.devices(V74, state="installed").json()
         self.assertEqual([d["device_id"] for d in installed["devices"]], ["aq_1", "aq_3", "aq_5"])
-        found = self.devices(V74, search="g004").json()
-        self.assertEqual([d["device_id"] for d in found["devices"]], ["aq_4"])
         page = self.devices(V74, skip=1, limit=2).json()
         self.assertEqual([d["device_id"] for d in page["devices"]], ["aq_2", "aq_3"])
         self.assertEqual(self.devices(V74, state="bogus").status_code, 422)
+
+    def test_search_narrows_the_list_and_the_counts(self):
+        found = self.devices(V74, search="g004").json()
+        self.assertEqual([d["device_id"] for d in found["devices"]], ["aq_4"])
+        self.assertEqual(found["meta"]["total"], 1)
+        self.assertEqual(found["meta"]["counts"], {"all": 1, "installed": 0, "pending": 1})
+        # the tab counts follow the search whichever tab is open
+        self.assertEqual(self.devices(V74, state="installed", search="g004").json()["meta"]["counts"]["all"], 1)
+        self.assertEqual(self.devices(V74, search="nothing-like-this").json()["meta"]["counts"],
+                         {"all": 0, "installed": 0, "pending": 0})
+
+    def test_search_finds_devices_by_their_site_name(self):
+        db = self.Session()
+        add_site(db, "s-9", 0.3, 32.5, name="Market Square")
+        db.query(SyncDevice).filter(SyncDevice.device_id.in_(["aq_1", "aq_6"])).update(
+            {SyncDevice.site_id: "s-9"}, synchronize_session=False)
+        db.commit()
+        db.close()
+        at_market = self.devices(V74, search="market sq").json()
+        self.assertEqual([d["device_id"] for d in at_market["devices"]], ["aq_1"])
+        self.assertEqual(at_market["meta"]["counts"], {"all": 1, "installed": 1, "pending": 0})
+        available = self.devices(V74, state="available", search="Market").json()
+        self.assertEqual([d["device_id"] for d in available["devices"]], ["aq_6"])
+        self.assertEqual([d["device_id"] for d in self.devices(V74, search="s-9").json()["devices"]], ["aq_1"])
 
     def test_available_lists_the_other_devices_to_give_it_to(self):
         # 75: aq_3 waits for it; everyone else is available, aq_5 only to the system org

@@ -762,20 +762,23 @@ def _build_synced_devices_meta(
     }
 
 
-def _apply_synced_device_search(query, search: Optional[str]):
+def _apply_synced_device_search(query, search: Optional[str], site_names: bool = False):
+    """Match device id, name, site id, category or status; with ``site_names``, the site's name too."""
     if not search:
         return query
 
     search_term = f"%{search.strip()}%"
-    return query.filter(
-        or_(
-            SyncDevice.device_id.ilike(search_term),
-            SyncDevice.device_name.ilike(search_term),
-            SyncDevice.site_id.ilike(search_term),
-            SyncDevice.category.ilike(search_term),
-            SyncDevice.status.ilike(search_term),
-        )
-    )
+    matches = [
+        SyncDevice.device_id.ilike(search_term),
+        SyncDevice.device_name.ilike(search_term),
+        SyncDevice.site_id.ilike(search_term),
+        SyncDevice.category.ilike(search_term),
+        SyncDevice.status.ilike(search_term),
+    ]
+    if site_names:
+        named_sites = select(SyncSite.site_id).where(SyncSite.name.ilike(search_term))
+        matches.append(SyncDevice.site_id.in_(named_sites))
+    return query.filter(or_(*matches))
 
 
 def _get_synced_device_page(
@@ -1389,6 +1392,7 @@ def list_firmware_devices(
     or are waiting to install it (``pending``); counts always cover both.
     ``available`` lists the organisation's other devices instead: neither
     running the version nor waiting for it, so they can be given it.
+    ``search`` (device id or name, site id or name, category, status),
     ``network`` (comma-separated manufacturers, as on the device list),
     ``grid_id`` and ``cohort_id`` (as on the maintenance map: a grid through the
     device's site, a cohort through its members) narrow the list and the
@@ -1417,6 +1421,7 @@ def list_firmware_devices(
     if cohort_id:
         members = select(SyncCohortDevice.device_id).where(SyncCohortDevice.cohort_id == cohort_id)
         organisation = organisation.filter(SyncDevice.device_id.in_(members))
+    organisation = _apply_synced_device_search(organisation, search, site_names=True)
     base = organisation.filter(or_(runs_it, SyncDevice.target_firmware == version))
 
     counts = {
@@ -1432,7 +1437,6 @@ def list_firmware_devices(
         scoped = base.filter(waiting_for_it)
     elif state == "available":
         scoped = organisation.filter(not_running_it, not_waiting_for_it)
-    scoped = _apply_synced_device_search(scoped, search)
 
     total = scoped.count()
     devices = (

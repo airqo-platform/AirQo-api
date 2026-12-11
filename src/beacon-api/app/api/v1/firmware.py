@@ -393,7 +393,7 @@ def list_firmware_devices(
             "available: the organisation's other devices, to give this version to"
         ),
     ),
-    search: Optional[str] = Query(None, description="Matches device id, name, site, category or status"),
+    search: Optional[str] = Query(None, description="Matches device id or name, site id or name, category or status; narrows the counts too"),
     network: Optional[str] = Query(
         None, description="Comma-separated sensor manufacturer(s) / network(s), e.g. airqo,airgradient"
     ),
