@@ -55,14 +55,20 @@ class LamataAdapter(DataSourceAdapter):
         dates: Optional[List[Tuple[str, str]]] = None,
         resolution: Any = None,
     ) -> Result:
-        """Fetch the readings of one Lamata device for the whole time frame of ``dates``, with their times in UTC.
+        """Fetch the readings of one Lamata device with their times in UTC: the current reading, or the history of the whole time frame of ``dates``.
 
-        ``device`` holds the Lamata device identifier as ``device_number``.
+        ``device`` holds the Lamata device identifier as ``device_number``. ``resolution`` selects the endpoint through ``DATA_RESOLUTION_MAPPING``, and a resolution without an entry reads the history.
         """
         device_identifier = device.get("device_number")
         if not device_identifier:
             msg = f"Invalid api code for device: {device.get('device_id', 'unknown')}"
             return Result(data={"records": [], "meta": {"error": msg}}, error=msg)
+
+        endpoint = configuration.DATA_RESOLUTION_MAPPING.get(
+            DeviceNetwork.LAMATA.str, {}
+        ).get(str(resolution), "history")
+        if endpoint == "details":
+            return self._fetch_current(device_identifier)
 
         try:
             history_range = self._range(dates)
@@ -90,6 +96,21 @@ class LamataAdapter(DataSourceAdapter):
             data={"records": data, "meta": {}},
             error=None if data else self.NO_DATA,
         )
+
+    def _fetch_current(self, device_identifier: Any) -> Result:
+        """Fetch the current reading of one Lamata device, with the time of the reply as its time."""
+        try:
+            payload = self._get("details", {"device_id": int(device_identifier)})
+        except Exception as e:
+            return self._failed(f"device {device_identifier}", e)
+
+        payload = payload or {}
+        readings = ((payload.get("data") or {}).get("device") or {}).get("readings")
+        if not readings:
+            return Result(data={"records": [], "meta": {}}, error=self.NO_DATA)
+        # The readings carry no time of their own, so the reply time is the time of the reading.
+        reading = self._in_utc({**readings, "timestamp": payload.get("timestamp")})
+        return Result(data={"records": [reading], "meta": {}}, error=None)
 
     def fetch_devices(self) -> Result:
         """Fetch the devices that Lamata lists, as the Lamata API gives them."""

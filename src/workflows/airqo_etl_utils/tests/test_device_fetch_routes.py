@@ -571,6 +571,59 @@ def _extract_lamata_devices(lamata, other_devices=()) -> pd.DataFrame:
         )
 
 
+def test_raw_data_workflow_takes_the_current_lamata_reading_with_the_reply_time_in_utc(
+    lamata,
+):
+    """Fails when the raw data workflow reads the Lamata history in place of the current reading, or keeps the Lagos time of the reply."""
+    lamata.now = datetime(2026, 12, 11, 7, 49, 51, tzinfo=timezone.utc)
+    lamata.details[123] = {
+        "device_id": 123,
+        "location_name": "Victoria Island",
+        "last_online": "2026-12-11 09:00:00",
+        "online_status": "online",
+        "coordinates": {"latitude": 6.4277, "longitude": 3.4221},
+        "readings": {
+            "pm1_0": None,
+            "pm2_5": 114.6,
+            "pm10": 189.5,
+            "temperature": None,
+            "humidity": None,
+            "pressure": 0,
+            "co": 489,
+            "no2": None,
+            "o3": None,
+            "tvoc": None,
+            "battery_percentage": 0,
+            "solar_voltage": 0,
+            "rssi": 0,
+            "sd_capacity": 0,
+            "sd_remaining": 0,
+        },
+    }
+    devices = pd.DataFrame(
+        [{"device_id": "lamata_123", "device_number": 123, "network": "lamata"}]
+    )
+
+    with patch.object(DataUtils, "get_devices", return_value=devices), patch.object(
+        DataUtils,
+        "_process_and_append_device_data",
+        side_effect=lambda device, data, meta_data, config: data,
+    ):
+        data = DataUtils.extract_devices_data(
+            start_date_time="2026-12-11T07:30:00Z",
+            end_date_time="2026-12-11T07:39:59Z",
+            device_category=DeviceCategory.LOWCOST,
+            date_frequency="1H",
+        )
+
+    assert [url for url, _, _ in lamata.requests] == [
+        f"{lamata.address}/devices/details"
+    ]
+    assert data[["timestamp", "pm2_5", "pm10"]].to_dict("records") == [
+        {"timestamp": "2026-12-11T07:49:51Z", "pm2_5": 114.6, "pm10": 189.5}
+    ]
+
+
 def test_lamata_devices_of_one_run_give_their_mapped_readings_with_one_sign_in(lamata):
     """Fails when a Lamata device of the registry gives no mapped reading in UTC, or when the devices that one run fetches together each sign in."""
     expected = DataUtils.map_and_extract_data(

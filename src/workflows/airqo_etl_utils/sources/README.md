@@ -141,9 +141,14 @@ A caller of an adapter that sets the two values applies this rule:
   the newer token of the Variable or signs in once, and repeats the request
   once.
 - Lamata gives its times in the local time of Lagos. The adapter returns
-  them in UTC. The history endpoint takes a range and no dates, so the
-  adapter asks the shortest range that holds the start of the time frame
-  (`24h`, `7d` or `1m`) and keeps the readings of the time frame.
+  them in UTC.
+- The resolution of the workflow selects the Lamata endpoint through the
+  `lamata` entry of `DATA_RESOLUTION_MAPPING`. The raw data workflow passes
+  `raw` and reads the details endpoint: one current reading for each device,
+  with the time of the reply as its time. Every other resolution reads the
+  history endpoint, which takes a range and no dates, so the adapter asks
+  the shortest range that holds the start of the time frame (`24h`, `7d` or
+  `1m`) and keeps the readings of the time frame.
 
 ## How to add an adapter
 

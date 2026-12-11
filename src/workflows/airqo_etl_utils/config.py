@@ -284,6 +284,7 @@ class Config:
             "endpoints": {
                 "token": "auth/token",
                 "devices": "devices",
+                "details": "devices/details",
                 "history": "devices/history",
             },
         },
@@ -474,7 +475,13 @@ class Config:
             "raw": "instant",
             "raw_low_cost": "instant",
             "current": "current",
-        }
+        },
+        # The raw data workflow takes the current reading of each device, and every other workflow reads the history.
+        "lamata": {
+            "raw": "details",
+            "raw_low_cost": "history",
+            "hourly": "history",
+        },
     }
 
     AIRQO_DATA_COLUMN_NAME_MAPPING = {

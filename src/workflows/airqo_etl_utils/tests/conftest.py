@@ -3,7 +3,7 @@ import copy
 import json
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, create_autospec, patch
 import numpy as np
@@ -931,6 +931,7 @@ class LamataApi:
     def __init__(self):
         self.now = datetime(2026, 12, 10, 11, 5, 37, tzinfo=timezone.utc)
         self.history = {}
+        self.details = {}
         self.devices = []
         self.stored = {}
         self.sign_ins = []
@@ -971,6 +972,16 @@ class LamataApi:
                     "devices": copy.deepcopy(self.devices),
                     "total": len(self.devices),
                 },
+            }
+        if url.endswith("/details"):
+            return {
+                "status": "success",
+                "message": "Device details retrieved.",
+                # Lamata stamps its reply with the local time of Lagos, one hour ahead of UTC.
+                "timestamp": (self.now + timedelta(hours=1)).strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                ),
+                "data": {"device": copy.deepcopy(self.details[params["device_id"]])},
             }
         history = copy.deepcopy(self.history.get(params["device_id"], []))
         return {
