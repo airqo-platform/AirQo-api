@@ -1,0 +1,11 @@
+{
+  "exclude": [
+    "**/test/**",
+    "**/ut_*.js",
+    "config/tests-config.js",
+    ".mocharc.js",
+    "scripts/**",
+    "coverage/**",
+    "node_modules/**"
+  ]
+}

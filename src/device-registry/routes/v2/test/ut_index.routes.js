@@ -54,12 +54,6 @@ describe("Main Router", () => {
     });
   });
 
-  describe("GET /photos", () => {
-    it("should call the /photos route", async () => {
-      // Stub the route handler and test the endpoint
-    });
-  });
-
   describe("GET /tips", () => {
     it("should call the /tips route", async () => {
       // Stub the route handler and test the endpoint
