@@ -130,6 +130,8 @@ describe("generated OpenAPI spec (auth-service)", () => {
       "POST v3/verify",
     ];
     const KNOWN_WRITES_WITHOUT_INPUT = [
+      // Action endpoint: the user id in the path is its only input.
+      "POST v2/admin/users/{user_id}/sessions/revoke",
       "POST v2/billing/invoices/{invoiceId}/convert",
       "PATCH v2/campaigns/{id}/toggle-status",
       "PATCH v2/clients/{client_id}/secret",
