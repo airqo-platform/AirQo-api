@@ -183,7 +183,6 @@ describe("generated OpenAPI spec", () => {
       "PUT /activities/bulk",
       "POST /activities/bulk",
       "GET /by/nearest-coordinates",
-      "GET /collocations/export-collection",
       "POST /events",
       "POST /events/transform",
       "GET /feeds/recent/{ch_id}",
@@ -197,7 +196,6 @@ describe("generated OpenAPI spec", () => {
       "GET /shipping-batches",
       "GET /shipping-status",
       "POST /switch-organization/{organization_id}",
-      "POST /transmit/transform",
       "GET /uptime/health",
       "GET /user-organizations",
     ];
@@ -211,7 +209,6 @@ describe("generated OpenAPI spec", () => {
       "PUT /kya/lessons/{lesson_id}/assign-task/{task_id}",
       "PATCH /network-coverage/registry/{registryId}/soft-delete",
       "PUT /networks/{net_id}",
-      "PUT /photos/cloud",
       "POST /tips/migrate-taglines",
     ];
 

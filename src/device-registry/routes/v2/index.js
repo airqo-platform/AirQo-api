@@ -97,11 +97,6 @@ const routes = [
     route: "@routes/v2/activities.routes",
     name: "activities",
   },
-  {
-    path: "/lookups",
-    route: "@routes/v2/lookup.routes",
-    name: "lookups",
-  },
   { path: "/sites", route: "@routes/v2/sites.routes", name: "sites" },
   // bulk-update-jobs MUST be before the "/" devices route — the devices router
   // is mounted at "/" which matches all paths, so more specific paths must be
@@ -118,22 +113,15 @@ const routes = [
   { path: "/uptime", route: "@routes/v2/uptime.routes", name: "uptime" },
   { path: "/feeds", route: "@routes/v2/feeds.routes", name: "feeds" },
   {
-    path: "/collocations",
-    route: "@routes/v2/collocations.routes",
-    name: "collocations",
-  },
-  {
     path: "/measurements",
     route: "@routes/v2/measurements.routes",
     name: "measurements",
   },
-  { path: "/signals", route: "@routes/v2/signals.routes", name: "signals" },
   {
     path: "/locations",
     route: "@routes/v2/locations.routes",
     name: "locations",
   },
-  { path: "/photos", route: "@routes/v2/photos.routes", name: "photos" },
   {
     path: "/forecasts",
     route: "@routes/v2/forecasts.routes",
@@ -164,9 +152,7 @@ const routes = [
     name: "network-status",
   },
   { path: "/grids", route: "@routes/v2/grids.routes", name: "grids" },
-  { path: "/logs", route: "@routes/v2/log.routes", name: "logs" },
   { path: "/metadata", route: "@routes/v2/metadata.routes", name: "metadata" },
-  { path: "/transmit", route: "@routes/v2/transmit.routes", name: "transmit" },
 
   { path: "/health", route: "@routes/v2/health.routes", name: "health" },
   {
