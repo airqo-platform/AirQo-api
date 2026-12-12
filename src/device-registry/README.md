@@ -22,7 +22,7 @@ It follows the Model-View-Controller (MVC) architectural pattern and exposes a R
 ├── models            # Mongoose schemas
 ├── routes
 │   ├── v1            # legacy routes (read-only, no new development)
-│   └── v2            # active routes (31 route files)
+│   └── v2            # active routes (25 route files)
 ├── utils
 │   ├── common        # shared helpers (date, distance, generate-filter, etc.)
 │   ├── messaging     # Kafka / notification utilities
@@ -48,14 +48,11 @@ For detailed naming conventions see [CODEBASE_STRUCTURE.md](CODEBASE_STRUCTURE.m
 - **Health Tips** — manage air-quality health tips tied to AQI ranges; periodic coverage checks.
 - **Know Your Air (KYA)** — lessons, quizzes, questions, tasks, and per-user progress tracking.
 - **Learn** — structured courses, units, lessons, and guest-session management.
-- **Collocation** — batch collocation analysis between devices.
 - **Forecasts** — store and serve device-level air-quality forecasts.
-- **Signals** — near-real-time device signal queries with map and ranking endpoints.
 - **Readings** — pre-aggregated best air-quality, worst-site, hourly, and nearest-site queries.
 - **SDG Metrics** — annual PM2.5 population-weighted exposure metrics aligned to SDG 11.6.2.
 - **Uptime Monitoring** — per-device and per-network uptime calculation and reporting.
 - **Feeds** — ThingSpeak channel feed proxying and aggregation.
-- **Lookups** — enriched device/site lookup for cross-service consumers.
 - **Honeypot** — catches and logs unrecognised API probes for security visibility.
 
 ## Technical Stack
@@ -66,7 +63,6 @@ For detailed naming conventions see [CODEBASE_STRUCTURE.md](CODEBASE_STRUCTURE.m
 | Database | MongoDB (CQRS: separate command / query URIs) |
 | Cache | Redis |
 | Messaging | Apache Kafka |
-| Image storage | Cloudinary |
 | Background jobs | node-cron (36 scheduled jobs) |
 | Authentication | AirQo JWT tokens (`Authorization: JWT <token>`) |
 | Coverage | nyc + lcov → Codecov |
@@ -82,7 +78,6 @@ For detailed naming conventions see [CODEBASE_STRUCTURE.md](CODEBASE_STRUCTURE.m
 - MongoDB (local or remote — set `MONGO_URI` / `COMMAND_MONGO_URI` / `QUERY_MONGO_URI`)
 - Redis (set `REDIS_SERVER` and `REDIS_PORT`; for Sentinel, set `REDIS_USE_SENTINEL=true`, `REDIS_HOST`, `REDIS_PORT=26379`, and optionally `REDIS_SENTINEL_MASTER`, `REDIS_PASSWORD`, `REDIS_SENTINEL_PASSWORD`, `REDIS_DB`)
 - Kafka broker (optional — required for measurement ingestion)
-- Cloudinary account (optional — required for photo upload)
 
 ### Running Locally
 
@@ -179,18 +174,15 @@ All active endpoints are served under `/api/v2/devices`. Key resource groups:
 | `/sites` | Monitoring site management |
 | `/events` | Raw measurement ingestion and query |
 | `/readings` | Pre-aggregated air-quality queries |
-| `/signals` | Near-real-time device signals |
 | `/grids` | Geospatial grid management |
 | `/cohorts` | Device cohort management |
 | `/networks` | Network management and status |
 | `/tips` | Health tips |
 | `/kya` | Know Your Air content |
 | `/learn` | Structured learning courses |
-| `/collocations` | Device collocation batches |
 | `/forecasts` | Device-level forecasts |
 | `/uptime` | Device and network uptime |
 | `/sdg/pm-annual` | SDG 11.6.2 PM2.5 metrics |
-| `/photos` | Device and site photo management |
 | `/locations` | Location registry |
 | `/metadata` | Cross-resource metadata lookups |
 
