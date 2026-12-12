@@ -93,6 +93,8 @@ describe("client util: activation requests, approval and decline (in-memory Mong
       expect(saved.activationRequest.requestedAt).to.be.instanceOf(Date);
       expect(mailer.clientActivationRequest.calledOnce).to.be.true;
       expect(mailer.clientActivationRequestAdmin.calledOnce).to.be.true;
+      expect(mailer.clientActivationRequest.firstCall.args[0].requestNumber).to.equal(1);
+      expect(mailer.clientActivationRequestAdmin.firstCall.args[0].requestNumber).to.equal(1);
     });
 
     it("counts a repeat inside the cooldown without emailing anyone again", async () => {
@@ -153,6 +155,68 @@ describe("client util: activation requests, approval and decline (in-memory Mong
       expect(saved.activationRequest).to.not.have.property("declineReason");
       expect(saved.activationRequest).to.not.have.property("reviewedBy");
       expect(mailer.clientActivationRequestAdmin.calledOnce).to.be.true;
+    });
+
+    it("gives a reopened request a new request number for its emails", async () => {
+      const client = await makeClient({
+        activationRequest: { status: "declined", requestCount: 1 },
+      });
+
+      await clientUtil.activateClientRequest(req(client), sinon.spy());
+
+      expect(mailer.clientActivationRequestAdmin.firstCall.args[0].requestNumber).to.equal(2);
+    });
+
+    it("does nothing when the client was activated between the read and the claim", async () => {
+      const client = await makeClient({ isActive: true });
+      const Model = ClientModel(TENANT);
+      const realList = Model.list.bind(Model);
+      sinon.stub(Model, "list").callsFake(async (...args) => {
+        const response = await realList(...args);
+        response.data = response.data.map((c) => ({ ...c, isActive: false }));
+        return response;
+      });
+
+      const result = await clientUtil.activateClientRequest(req(client), sinon.spy());
+
+      expect(result).to.include({ success: true, status: httpStatus.OK });
+      const saved = await reload(client);
+      expect(saved.isActive).to.be.true;
+      expect(saved).to.not.have.property("activationRequest");
+      expect(mailer.clientActivationRequest.called).to.be.false;
+      expect(mailer.clientActivationRequestAdmin.called).to.be.false;
+    });
+
+    it("releases the cooldown when neither notification is accepted, so a retry notifies", async () => {
+      mailer.clientActivationRequest.resolves({ success: false, message: "queue down" });
+      mailer.clientActivationRequestAdmin.resolves({ success: false, message: "queue down" });
+      const client = await makeClient();
+
+      const result = await clientUtil.activateClientRequest(req(client), sinon.spy());
+
+      expect(result.success).to.be.false;
+      let saved = await reload(client);
+      expect(saved.activationRequest.status).to.equal("pending");
+      expect(saved.activationRequest).to.not.have.property("requestedAt");
+
+      mailer.clientActivationRequest.resolves({ success: true, status: httpStatus.OK });
+      mailer.clientActivationRequestAdmin.resolves({ success: true });
+      mailer.clientActivationRequestAdmin.resetHistory();
+      await clientUtil.activateClientRequest(req(client), sinon.spy());
+
+      saved = await reload(client);
+      expect(saved.activationRequest.requestedAt).to.be.instanceOf(Date);
+      expect(mailer.clientActivationRequestAdmin.calledOnce).to.be.true;
+    });
+
+    it("keeps the cooldown when at least one notification is accepted", async () => {
+      mailer.clientActivationRequest.resolves({ success: false, message: "queue down" });
+      const client = await makeClient();
+
+      await clientUtil.activateClientRequest(req(client), sinon.spy());
+
+      const saved = await reload(client);
+      expect(saved.activationRequest.requestedAt).to.be.instanceOf(Date);
     });
 
     it("leaves an already active client's state alone, as before", async () => {
@@ -240,6 +304,19 @@ describe("client util: activation requests, approval and decline (in-memory Mong
       expect(result.status).to.equal(httpStatus.NOT_FOUND);
     });
 
+    it("still succeeds when looking up the owner fails after the decline is saved", async () => {
+      const client = await makeClient();
+      sinon.stub(UserModel(TENANT), "findById").throws(new Error("users down"));
+      const next = sinon.spy();
+
+      const result = await clientUtil.declineClientActivation(req(client), next);
+
+      expect(next.called).to.be.false;
+      expect(result.success).to.be.true;
+      expect((await reload(client)).activationRequest.status).to.equal("declined");
+      expect(mailer.clientActivationDeclined.called).to.be.false;
+    });
+
     it("still succeeds when the decline email fails", async () => {
       mailer.clientActivationDeclined.resolves({ success: false, message: "smtp down" });
       const client = await makeClient();
@@ -290,6 +367,34 @@ describe("client util: activation requests, approval and decline (in-memory Mong
       const saved = await reload(client);
       expect(saved.isActive).to.be.false;
       expect(saved.activationRequest.status).to.equal("approved");
+    });
+  });
+
+  describe("createClient", () => {
+    it("creates the client inactive and drops any review state or operators in the body", async () => {
+      const next = sinon.spy();
+
+      const result = await clientUtil.createClient(
+        {
+          query: { tenant: TENANT },
+          body: {
+            user_id: owner._id,
+            name: "Self-approved",
+            isActive: true,
+            activationRequest: { status: "approved", reviewedBy: owner._id },
+            "activationRequest.status": "approved",
+            $set: { isActive: true },
+          },
+        },
+        next
+      );
+
+      expect(next.called).to.be.false;
+      expect(result.success).to.be.true;
+      const saved = await ClientModel(TENANT).findOne({ name: "Self-approved" }).lean();
+      expect(saved.isActive).to.be.false;
+      expect(saved).to.not.have.property("activationRequest");
+      expect(saved.client_secret).to.be.a("string").with.lengthOf(100);
     });
   });
 

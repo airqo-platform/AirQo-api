@@ -191,6 +191,8 @@ const client = {
       // Record the request as pending. While a pending request is younger
       // than the cooldown, a repeat is counted but emails nobody again, so the
       // endpoint can't be used to flood the owner's or support's inbox.
+      let requestNumber;
+      let claimedAt = null;
       if (clientDetails.isActive !== true) {
         const now = new Date();
         const cooldownMs =
@@ -199,6 +201,7 @@ const client = {
           .findOneAndUpdate(
             {
               _id: clientDetails._id,
+              isActive: { $ne: true },
               $nor: [
                 {
                   "activationRequest.status": "pending",
@@ -224,7 +227,26 @@ const client = {
           )
           .lean();
 
-        if (!claimed) {
+        if (claimed) {
+          claimedAt = now;
+          requestNumber = claimed.activationRequest.requestCount;
+        } else {
+          const current = await ClientModel(tenant)
+            .findById(clientDetails._id)
+            .select("isActive")
+            .lean();
+          if (current && current.isActive === true) {
+            // Approved between our read and the claim: nothing is left to
+            // request, so record nothing and email nobody.
+            logger.info(
+              `Activation request for client ${client_id} arrived after it was activated; nothing to do`,
+            );
+            return {
+              success: true,
+              message: "activation request successfully received",
+              status: httpStatus.OK,
+            };
+          }
           await ClientModel(tenant).updateOne(
             { _id: clientDetails._id },
             { $inc: { "activationRequest.requestCount": 1 } },
@@ -240,46 +262,79 @@ const client = {
         }
       }
 
-      // Send confirmation email to the user
-      const responseFromSendEmail = await mailer.clientActivationRequest(
-        {
-          name,
-          email,
-          tenant,
-          client_id,
-          clientName,
-        },
-        next,
-      );
-
-      // Send admin notification email (BCC to REQUEST_ACCESS_EMAILS)
-      // Fire-and-forget; don't block on admin email result
+      // Confirmation to the owner and notification to support (BCC to
+      // REQUEST_ACCESS_EMAILS). requestNumber gives each newly opened request
+      // its own email content, so the mailer's short-window deduplication
+      // doesn't drop the emails of a request reopened soon after a decline.
       const hasAdminRecipients =
         constants.REQUEST_ACCESS_EMAILS || constants.SUPPORT_EMAIL;
-
-      if (hasAdminRecipients) {
-        mailer
-          .clientActivationRequestAdmin(
-            {
-              name,
-              userEmail: email,
-              email: constants.SUPPORT_EMAIL || null,
-              tenant,
-              client_id,
-              clientName,
-            },
-            next,
-          )
-          .catch((err) => {
-            logger.error(
-              `Failed to send admin client activation notification: ${err.message}`,
-            );
-          });
-      } else {
+      if (!hasAdminRecipients) {
         logger.warn(
           `No admin recipients configured for client activation request notification — client_id: ${client_id}`,
         );
       }
+      const [userEmailResult, adminEmailResult] = await Promise.allSettled([
+        mailer.clientActivationRequest(
+          {
+            name,
+            email,
+            tenant,
+            client_id,
+            clientName,
+            requestNumber,
+          },
+          next,
+        ),
+        hasAdminRecipients
+          ? mailer.clientActivationRequestAdmin(
+              {
+                name,
+                userEmail: email,
+                email: constants.SUPPORT_EMAIL || null,
+                tenant,
+                client_id,
+                clientName,
+                requestNumber,
+              },
+              next,
+            )
+          : Promise.resolve(null),
+      ]);
+      const accepted = (result) =>
+        result.status === "fulfilled" &&
+        !!result.value &&
+        result.value.success === true;
+      if (hasAdminRecipients && !accepted(adminEmailResult)) {
+        logger.error(
+          `Failed to send admin client activation notification: ${
+            adminEmailResult.status === "rejected"
+              ? adminEmailResult.reason && adminEmailResult.reason.message
+              : (adminEmailResult.value && adminEmailResult.value.message) ||
+                "not accepted"
+          }`,
+        );
+      }
+
+      // If no notification was accepted, release the cooldown so a retry can
+      // notify again. The request stays pending; only its claim time goes.
+      if (
+        claimedAt &&
+        !accepted(userEmailResult) &&
+        !accepted(adminEmailResult)
+      ) {
+        await ClientModel(tenant).updateOne(
+          {
+            _id: clientDetails._id,
+            "activationRequest.requestedAt": claimedAt,
+          },
+          { $unset: { "activationRequest.requestedAt": "" } },
+        );
+      }
+
+      if (userEmailResult.status === "rejected") {
+        throw userEmailResult.reason;
+      }
+      const responseFromSendEmail = userEmailResult.value;
 
       if (responseFromSendEmail.success === true) {
         return {
@@ -369,20 +424,22 @@ const client = {
         };
       }
 
-      const owner = existing.user_id
-        ? await UserModel(tenant)
-            .findById(existing.user_id)
-            .select("firstName lastName email")
-            .lean()
-        : null;
-      if (owner && owner.email) {
-        const name =
-          owner.firstName && owner.firstName !== "Unknown"
-            ? owner.firstName
-            : owner.lastName && owner.lastName !== "Unknown"
-              ? owner.lastName
-              : "";
-        try {
+      // Notifying the owner is best effort: the decline is already saved, so a
+      // failed owner lookup or email must not turn it into an error.
+      try {
+        const owner = existing.user_id
+          ? await UserModel(tenant)
+              .findById(existing.user_id)
+              .select("firstName lastName email")
+              .lean()
+          : null;
+        if (owner && owner.email) {
+          const name =
+            owner.firstName && owner.firstName !== "Unknown"
+              ? owner.firstName
+              : owner.lastName && owner.lastName !== "Unknown"
+                ? owner.lastName
+                : "";
           const emailResponse = await mailer.clientActivationDeclined({
             name,
             email: owner.email,
@@ -398,13 +455,13 @@ const client = {
               }`,
             );
           }
-        } catch (emailError) {
-          logger.error(
-            `Decline email for client ${client_id} failed: ${emailError.message}`,
-          );
+        } else {
+          logger.warn(`No owner email for declined client ${client_id}`);
         }
-      } else {
-        logger.warn(`No owner email for declined client ${client_id}`);
+      } catch (notifyError) {
+        logger.error(
+          `Decline notification for client ${client_id} failed: ${notifyError.message}`,
+        );
       }
 
       return {
@@ -546,6 +603,15 @@ const client = {
         );
       }
       let modifiedBody = Object.assign({}, body);
+      // New clients start inactive with no review state: only an admin can
+      // activate one, through the activation flow.
+      delete modifiedBody.isActive;
+      delete modifiedBody.activationRequest;
+      for (const key of Object.keys(modifiedBody)) {
+        if (key.startsWith("activationRequest.") || key.startsWith("$")) {
+          delete modifiedBody[key];
+        }
+      }
       modifiedBody.client_secret = client_secret;
 
       const responseFromCreateClient = await ClientModel(

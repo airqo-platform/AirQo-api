@@ -985,6 +985,27 @@ describe("email.msgs", () => {
       expect(html).to.not.include("<img src=x");
     });
 
+    it("request emails show the request number only when one is given", () => {
+      const withNumber = msgs.clientActivationRequest({
+        email: "josh@example.com",
+        client_id: clientId,
+        requestNumber: 2,
+      });
+      const admin = msgs.clientActivationRequestAdmin({
+        client_id: clientId,
+        email: "josh@example.com",
+        requestNumber: 2,
+      });
+      const without = msgs.clientActivationRequest({
+        email: "josh@example.com",
+        client_id: clientId,
+      });
+
+      expect(withNumber).to.include("Request reference: #2");
+      expect(admin).to.include("<strong>Request number:</strong> 2");
+      expect(without).to.not.include("Request reference");
+    });
+
     it("clientActivationRequest and afterClientActivation escape the client name", () => {
       const request = msgs.clientActivationRequest({
         email: "josh@example.com",

@@ -605,6 +605,21 @@ describe("v2 clients route", () => {
       );
     });
 
+    it("counts the reason like the database does (emoji count double)", async () => {
+      declineClientActivationImpl = passThrough;
+
+      const tooLong = await request(app)
+        .post(`/decline-activation/${CLIENT_ID}`)
+        .send({ reason: "😀".repeat(251) });
+      const atLimit = await request(app)
+        .post(`/decline-activation/${CLIENT_ID}`)
+        .send({ reason: "😀".repeat(250) });
+
+      expect(tooLong.status).to.equal(400);
+      expect(tooLong.body.errors[0].msg).to.equal("reason must be at most 500 characters");
+      expect(atLimit.status).to.equal(200);
+    });
+
     it("returns 400 when the reason is not a string", async () => {
       declineClientActivationImpl = passThrough;
 

@@ -197,6 +197,12 @@ const declineClientActivation = [
       .bail()
       .trim()
       .isLength({ max: 500 })
+      .withMessage("reason must be at most 500 characters")
+      .bail()
+      // isLength() counts code points; the schema's maxlength counts String
+      // length (emoji count as 2). Check that too, so nothing that passes
+      // here fails on save with a 500.
+      .custom((value) => value.length <= 500)
       .withMessage("reason must be at most 500 characters"),
   ],
 ];

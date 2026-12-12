@@ -1737,6 +1737,7 @@ const mailer = {
         email: params.email,
         client_id: params.client_id,
         clientName: params.clientName,
+        requestNumber: params.requestNumber,
       }),
   ),
   user: createMailerFunction("user", "USER_MANAGEMENT", (params) => {
@@ -2903,6 +2904,7 @@ const mailer = {
         clientName: params.clientName,
         name: params.name,
         email: params.userEmail,
+        requestNumber: params.requestNumber,
       }),
     // Custom modifier: send TO a support/placeholder address, BCC to admins
     (baseMailOptions, params) => {

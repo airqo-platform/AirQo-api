@@ -237,7 +237,11 @@ module.exports = {
     email,
     client_id = "",
     clientName = "",
+    requestNumber,
   } = {}) => {
+    const referenceRow = Number.isInteger(requestNumber)
+      ? `<p style="font-size: 14px; color: #6c757d;">Request reference: #${requestNumber}</p>`
+      : "";
     const clientLabel = clientName
       ? `<strong>${escapeHtml(clientName)}</strong> (ID: <strong>${escapeHtml(String(client_id))}</strong>)`
       : `<strong>${escapeHtml(String(client_id))}</strong>`;
@@ -247,6 +251,7 @@ module.exports = {
         <p>Before utilising the AirQo API, your client ${clientLabel} has to undergo the process of approval by AirQo administration.</p>
         <p>Once your request is approved, you will receive a confirmation email.</p>
         <p>Please visit our website to learn more about us. <a href="https://airqo.net/">AirQo</a></p>
+        ${referenceRow}
     </td>
   </tr>`;
     return constants.EMAIL_BODY({ email, content, name });
@@ -1910,7 +1915,11 @@ module.exports = {
     clientName = "",
     name = "",
     email: userEmail = "",
+    requestNumber,
   } = {}) => {
+    const requestNumberRow = Number.isInteger(requestNumber)
+      ? `<p><strong>Request number:</strong> ${requestNumber}</p>`
+      : "";
     const clientLabel = clientName
       ? `<strong>${escapeHtml(clientName)}</strong> (ID: <strong>${escapeHtml(String(client_id))}</strong>)`
       : `ID: <strong>${escapeHtml(String(client_id))}</strong>`;
@@ -1919,6 +1928,7 @@ module.exports = {
         <p>A new AirQo API Client Activation Request has been submitted.</p>
         <p>Client: ${clientLabel}</p>
         <p><strong>Requested by:</strong> ${escapeHtml(name)} (${escapeHtml(userEmail)})</p>
+        ${requestNumberRow}
         <p>Please review and take action on this request via the admin clients management page:</p>
         <div style="text-align: center; margin: 24px 0;">
             <a href="${constants.NEXUS_BASE_URL}/system/clients"
