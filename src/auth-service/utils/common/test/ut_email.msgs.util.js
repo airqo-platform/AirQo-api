@@ -32,35 +32,6 @@ describe("email.msgs", () => {
       expect(result).to.equal(expectedMessage);
     });
   });
-  describe("joinRequest", () => {
-    it("should return the correct join request message with valid first name, last name and email", () => {
-      const firstName = "John";
-      const lastName = "Doe";
-      const email = "john.doe@example.com";
-      const name = firstName + " " + lastName;
-      const content = ` <tr>
-                                <td
-                                    style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
-                                    Your request to join AirQo has been received, we shall get back to you as soon as possible.
-                                    <br />
-                                    <br />
-                                    Before utilising the AirQo data, your application record has to undergo the process of approval by AirQo administration.
-                                    <br />
-                                    Once your application is approved, you will receive a confirmation email.
-                                    <br />
-                                    <br />
-                                    Whether you use the AirQo web platform or the mobile app, you will be able to access the data once your request is approved.
-                                    <br />
-                                    <br />
-                                    Please visit our website to learn more about us. <a href="https://airqo.net/">AirQo</a>
-                                    <br />
-                                </td>
-                            </tr>`;
-      const expectedMessage = constants.EMAIL_BODY({ email, content, name });
-      const result = msgs.joinRequest(firstName, lastName, email);
-      expect(result).to.equal(expectedMessage);
-    });
-  });
   describe("inquiry", () => {
     it("should return the correct inquiry message with valid full name depending on the category", () => {
       const name = "John";
@@ -68,7 +39,7 @@ describe("email.msgs", () => {
 
       // Distinguishing fragments per category, rather than duplicating the
       // full HTML content block (which drifts out of sync with the source
-      // on every wording tweak — see recovery_email/joinRequest history).
+      // on every wording tweak — see recovery_email history).
       // Source only branches on "policy", "researchers", "developers"; every
       // other category (including "partners", "general", "champions") falls
       // through to the same default "funder/partner" copy.

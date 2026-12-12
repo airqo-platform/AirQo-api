@@ -358,40 +358,6 @@ const filter = {
       );
     }
   },
-  candidates: (req, next) => {
-    try {
-      let { category, id, email_address, email } = {
-        ...req.body,
-        ...req.query,
-        ...req.params,
-      };
-      let filter = {};
-      if (email) {
-        filter["email"] = email.toLowerCase().trim();
-      }
-      if (email_address) {
-        filter["email"] = email_address.toLowerCase().trim();
-      }
-      if (category) {
-        filter["category"] = category;
-      }
-      if (id) {
-        filter["_id"] = ObjectId(id);
-      }
-      return filter;
-    } catch (error) {
-      logger.error(`🐛🐛 Internal Server Error ${error.message}`);
-      return next(
-        new HttpError(
-          "Internal Server Error",
-          httpStatus.INTERNAL_SERVER_ERROR,
-          {
-            message: error.message,
-          }
-        )
-      );
-    }
-  },
   requests: (req, next) => {
     try {
       const {
@@ -442,68 +408,6 @@ const filter = {
       if (request_id) {
         filter["_id"] = ObjectId(request_id);
       }
-      return filter;
-    } catch (error) {
-      logger.error(`🐛🐛 Internal Server Error ${error.message}`);
-      return next(
-        new HttpError(
-          "Internal Server Error",
-          httpStatus.INTERNAL_SERVER_ERROR,
-          {
-            message: error.message,
-          }
-        )
-      );
-    }
-  },
-  defaults: (req, next) => {
-    try {
-      let {
-        id,
-        user,
-        user_id,
-        site,
-        airqloud,
-        grid,
-        cohort,
-        group_id,
-      } = {
-        ...req.query,
-        ...req.params,
-      };
-      let filter = {};
-      if (user) {
-        filter["user"] = ObjectId(user);
-      }
-
-      if (user_id) {
-        filter["user"] = ObjectId(user_id);
-      }
-
-      if (id) {
-        filter["_id"] = ObjectId(id);
-      }
-
-      if (grid) {
-        filter["grid"] = ObjectId(grid);
-      }
-
-      if (cohort) {
-        filter["cohort"] = ObjectId(cohort);
-      }
-
-      if (group_id) {
-        filter["group_id"] = ObjectId(group_id);
-      }
-
-      if (site) {
-        filter["site"] = ObjectId(site);
-      }
-
-      if (airqloud) {
-        filter["airqloud"] = ObjectId(airqloud);
-      }
-
       return filter;
     } catch (error) {
       logger.error(`🐛🐛 Internal Server Error ${error.message}`);
@@ -978,54 +882,6 @@ const filter = {
         new HttpError("Internal Server Error", httpStatus.INTERNAL_SERVER_ERROR, {
           message: error.message,
         })
-      );
-    }
-  },
-
-  departments: (req, next) => {
-    try {
-      const {
-        dep_id,
-        user_id,
-        dep_email,
-        dep_title,
-        dep_network_id,
-        dep_parent,
-        dep_manager,
-        has_children,
-        dep_acronym,
-        dep_children,
-        dep_status,
-      } = { ...req.query, ...req.params };
-
-      let filter = {};
-
-      if (dep_id) {
-        filter["_id"] = ObjectId(dep_id);
-      }
-
-      if (dep_status) {
-        filter["net_status"] = dep_status;
-      }
-
-      if (dep_network_id) {
-        filter["dep_network_id"] = ObjectId(dep_network_id);
-      }
-
-      if (dep_children) {
-        filter["dep_children"] = dep_children;
-      }
-      return filter;
-    } catch (error) {
-      logger.error(`🐛🐛 Internal Server Error ${error.message}`);
-      return next(
-        new HttpError(
-          "Internal Server Error",
-          httpStatus.INTERNAL_SERVER_ERROR,
-          {
-            message: error.message,
-          }
-        )
       );
     }
   },

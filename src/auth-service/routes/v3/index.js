@@ -208,17 +208,16 @@ function getCategoryForRoute(routeName) {
   const categories = {
     core: ["users", "roles", "permissions", "tokens"],
     oauth: ["clients", "scopes", "tokens"],
-    management: ["departments", "groups", "tenant-settings"],
+    management: ["groups", "tenant-settings"],
     user_data: ["preferences", "favorites", "locationHistory", "searchHistory"],
-    system: ["analytics", "maintenances", "types", "defaults"],
+    system: ["maintenances"],
     requests: [
       "requests",
       "inquiries",
-      "candidates",
       "org-requests",
       "surveys",
     ],
-    notifications: ["notification-preferences", "campaigns"],
+    notifications: ["campaigns"],
     misc: ["checklist", "transactions", "guests"],
   };
 
