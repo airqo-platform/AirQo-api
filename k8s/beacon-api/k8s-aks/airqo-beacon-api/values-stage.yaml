@@ -7,7 +7,7 @@ app:
 replicaCount: 1
 image:
   repository: airqoacr.azurecr.io/airqo-stage-beacon-api
-  tag: stage-03eb90d7-1796984629
+  tag: stage-193729d2-1797063457
 resources:
   limits:
     cpu: 300m
