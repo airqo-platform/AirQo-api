@@ -41,31 +41,31 @@ that send hourly measurements to the events endpoint use it.
 ## The BigQuery destination
 
 `bigquery_destination.py` writes a table of pipeline data to a BigQuery
-table. Most workflows that append, reload or merge a BigQuery table use it.
-These writes go around the destination: the AirQlouds-sites link task and
-the devices summary task write through `BigQueryApi` directly, the update of
-the computed metadata runs its own update statement, the quality checks
-insert their results through the BigQuery client, and the site forecast
-writer in `ml_utils.py` calls `BigQueryApi.load_data()` with an overwrite.
+table. Most workflows that append, reload or overwrite a BigQuery table
+use it, and it writes through the BigQuery adapter of the `storage`
+package. These writes go around the destination: the devices summary task
+writes through `BigQueryApi` directly, the update of the computed metadata
+runs an update statement through the storage adapter, and the quality checks
+insert their results through the BigQuery client.
 
 - `target` is the full name of the BigQuery table.
 - `mode` selects the write. `APPEND` is the default, and it adds the rows.
-  `RELOAD` deletes the rows of a time range and then adds the rows. The time
-  range is the `start_date_time` and `end_date_time` of the caller when both
-  are given, and the first and last time of the data otherwise.
-- `APPEND` loads through `BigQueryApi.load_data()`, which keeps the columns
-  of the table schema, sets their types and removes repeated rows.
-- `RELOAD` writes through `BigQueryApi.reload_data()` and passes its keyword
-  arguments on, such as `start_date_time` and `end_date_time`. A failed
-  delete starts no load.
-- `MERGE` serves the metadata tables. It takes `component`, a `MetaDataType`
-  value that names the kind of metadata. The destination passes the data to
-  the merge function of that kind in `BigQueryApi`, which reads the table,
-  merges the rows and replaces the table.
+  `OVERWRITE` replaces the rows of the table. `RELOAD` deletes the rows of a
+  time range and then adds the rows. The time range is the `start_date_time`
+  and `end_date_time` of the caller when both are given, and the first and
+  last time of the data otherwise.
+- Each load keeps the columns of the table model, sets their types and
+  removes repeated rows. A table without a table model, or a table of data
+  that lacks a column of the table, fails the load.
+- `RELOAD` passes its keyword arguments on, such as `start_date_time` and
+  `end_date_time`. A failed delete starts no load.
+- The metadata tables are merged in `meta_data_utils.py`. Each merge function
+  reads the rows of its table through the storage adapter, merges them with
+  the new rows by its own rule, and writes the result with `OVERWRITE`.
 - A table of data without rows is a success for `APPEND` and for `RELOAD`.
   The destination starts no load for it, and a `RELOAD` starts no delete, so
-  the rows of the table stay. An overwrite through `BigQueryApi.load_data()`
-  without rows raises a `ValueError`.
+  the rows of the table stay. An `OVERWRITE` without rows raises a
+  `ValueError`.
 - A failed write raises, so the task fails. This differs from the AirQo API
   destination.
 

@@ -1,10 +1,19 @@
+from datetime import datetime
 from typing import Optional, Dict, Any, Tuple, List, Union
 import logging
 import pandas as pd
 from google.cloud import bigquery
 from google.api_core import exceptions as google_api_exceptions
 
-from airqo_etl_utils.constants import JobAction, ColumnDataType
+from airqo_etl_utils.config import configuration
+from airqo_etl_utils.constants import (
+    ColumnDataType,
+    DeviceNetwork,
+    JobAction,
+    QueryType,
+)
+from airqo_etl_utils.date import DateUtils
+from .bigquery_queries import compose_query
 from .schema_registry import (
     validate_dataframe as validate_against_schema,
     get_columns_by_type,
@@ -19,10 +28,9 @@ logger = logging.getLogger("airflow.task")
 
 
 class BigQueryAdapter(StorageAdapter):
-    """BigQuery adapter that validates schema and loads dataframes.
+    """BigQuery adapter that loads tables of data with the columns of their table models and runs statements.
 
-    It uses `schema_registry` to validate required columns and will add missing
-    columns as NaN before loading to avoid hard failures.
+    A load fails for a table without a table model and for a table of data that lacks a column of its table.
     """
 
     def __init__(
@@ -44,23 +52,26 @@ class BigQueryAdapter(StorageAdapter):
         job_action: JobAction = JobAction.APPEND,
         job_config: Optional[dict] = None,
     ) -> Dict[str, Any]:
-        """Load a DataFrame into `table` after schema validation.
+        """Load the rows of ``dataframe`` into ``table``, with the columns and the types of its table model.
 
-        If required columns are missing they will be added with NaN values and a
-        warning will be logged.
+        Raises:
+            ValueError: If ``dataframe`` has no rows and ``job_action`` is ``JobAction.OVERWRITE``.
+            Exception: If ``table`` has no table model, or ``dataframe`` lacks a column of the table.
         """
         if not isinstance(dataframe, pd.DataFrame):
             raise ValueError(f"Expected a pandas DataFrame, got {type(dataframe)}")
 
-        dataframe = dataframe.reset_index(drop=True)
+        # An overwrite promises that the table holds the new rows, so an overwrite without rows fails the caller.
+        if dataframe.empty and job_action == JobAction.OVERWRITE:
+            raise ValueError(f"The overwrite of {table} received no rows.")
 
-        _, missing = self.validate_schema(table, dataframe)
-        if missing:
-            logger.warning(
-                f"Table {table}: missing columns {missing}. Filling with NaN before load."
-            )
-            for c in missing:
-                dataframe[c] = pd.NA
+        # A run without data is a success, and an empty table leaves the existing data in place.
+        if dataframe.empty:
+            logger.info(f"No data to load into {table}.")
+            return {"rows_loaded": 0, "total_rows": None, "job_id": None}
+
+        dataframe.reset_index(drop=True, inplace=True)
+        dataframe = self.validate_data(dataframe=dataframe, table=table)
 
         bq_job_config = bigquery.LoadJobConfig(
             write_disposition=job_action.get_name(),
@@ -113,8 +124,13 @@ class BigQueryAdapter(StorageAdapter):
 
         Returns:
             Deduplicated list of column names matching the requested criteria.
-            Returns an empty list when the table has no registered schema.
+
+        Raises:
+            Exception: If ``table`` has no table model and is not ``"all"``.
         """
+        # A table without a table model has no known columns, so a load or a delete of it fails.
+        if table != "all" and configuration.TABLE_MODELS.get(table) is None:
+            raise Exception("Invalid table")
         return get_columns_by_type(table, column_type)
 
     def validate_data(
@@ -222,6 +238,185 @@ class BigQueryAdapter(StorageAdapter):
     def download_query(self, query: str) -> pd.DataFrame:
         result = self.client.query(query).result()
         return result.to_dataframe()
+
+    def run_statement(
+        self,
+        query: str,
+        query_parameters: Optional[List[QueryParameter]] = None,
+    ) -> bigquery.QueryJob:
+        """Run a statement to its end and return its job, which holds the rows and the number of changed rows.
+
+        Raises:
+            google.api_core.exceptions.GoogleAPIError: If the statement fails.
+        """
+        if query_parameters:
+            job_config = bigquery.QueryJobConfig(query_parameters=query_parameters)
+            job = self.client.query(query=query, job_config=job_config)
+        else:
+            job = self.client.query(query=query)
+        job.result()
+        return job
+
+    def reload_data(
+        self,
+        dataframe: pd.DataFrame,
+        table: str,
+        primary_datetime_column: Optional[str] = "timestamp",
+        network: Optional[DeviceNetwork] = None,
+        start_date_time: Optional[str] = None,
+        end_date_time: Optional[str] = None,
+        where_fields: Optional[Dict[str, Any]] = None,
+        null_cols: Optional[List] = None,
+    ) -> None:
+        """Delete the rows of ``table`` in the time range of ``dataframe``, or in the given range, and then append ``dataframe``.
+
+        Raises:
+            ValueError: If no range is given and ``dataframe`` lacks the date-time column.
+            google.api_core.exceptions.GoogleAPIError: If the delete or the load fails.
+        """
+        # A run without rows has nothing to put back, so the rows of the table stay.
+        if dataframe.empty:
+            logger.info(f"No data to reload into {table}.")
+            return
+
+        if start_date_time is None or end_date_time is None:
+            if primary_datetime_column not in dataframe.columns:
+                raise ValueError(
+                    "The DataFrame must contain a 'timestamp' column to derive the date range."
+                )
+
+            dataframe[primary_datetime_column] = pd.to_datetime(
+                dataframe[primary_datetime_column], errors="coerce"
+            )
+            try:
+                start_date_time = DateUtils.date_to_str(
+                    dataframe[primary_datetime_column].min()
+                )
+                end_date_time = DateUtils.date_to_str(
+                    dataframe[primary_datetime_column].max()
+                )
+            except Exception as e:
+                logger.exception(f"Time conversion error {e}")
+
+        query = compose_query(
+            QueryType.DELETE,
+            table=table,
+            valid_cols=self.get_columns(table),
+            start_date_time=start_date_time,
+            end_date_time=end_date_time,
+            primary_datetime_column=primary_datetime_column,
+            network=network,
+            where_fields=where_fields,
+            null_cols=null_cols,
+        )
+        self.run_statement(query)
+
+        self.load_dataframe(dataframe, table)
+
+    def batch_update_records(
+        self,
+        table: str,
+        update_fields: Dict[str, Any],
+        where_conditions: Dict[str, Any],
+    ) -> int:
+        """Set the same values on every row of ``table`` that matches the conditions, and return the number of changed rows.
+
+        Args:
+            update_fields: Columns with their new values, such as ``{"auto_baseline_computed": True}``.
+            where_conditions: Columns with the value to match, a list of values to be among, or a pair of bounds to be between. The conditions are joined with AND.
+
+        Raises:
+            ValueError: If ``update_fields`` or ``where_conditions`` is empty.
+            google.api_core.exceptions.GoogleAPIError: If the statement fails.
+        """
+        if not update_fields:
+            raise ValueError("update_fields cannot be empty")
+        if not where_conditions:
+            raise ValueError("where_conditions cannot be empty")
+
+        set_parts = []
+        query_params = []
+        param_counter = 0
+
+        for column, value in update_fields.items():
+            param_name = f"update_param_{param_counter}"
+            set_parts.append(f"{column} = @{param_name}")
+            param_type = self._get_bigquery_type(value)
+            query_params.append(
+                bigquery.ScalarQueryParameter(param_name, param_type, value)
+            )
+            param_counter += 1
+
+        set_clause = ", ".join(set_parts)
+
+        where_parts = []
+        for column, value in where_conditions.items():
+            if isinstance(value, list):
+                param_name = f"where_param_{param_counter}"
+                where_parts.append(f"{column} IN UNNEST(@{param_name})")
+                element_type = self._get_bigquery_type(value[0]) if value else "STRING"
+                query_params.append(
+                    bigquery.ArrayQueryParameter(param_name, element_type, value)
+                )
+                param_counter += 1
+            elif isinstance(value, tuple) and len(value) == 2:
+                param_name_start = f"where_param_{param_counter}"
+                param_name_end = f"where_param_{param_counter + 1}"
+                where_parts.append(
+                    f"{column} BETWEEN @{param_name_start} AND @{param_name_end}"
+                )
+                param_type = self._get_bigquery_type(value[0])
+                query_params.append(
+                    bigquery.ScalarQueryParameter(
+                        param_name_start, param_type, value[0]
+                    )
+                )
+                query_params.append(
+                    bigquery.ScalarQueryParameter(param_name_end, param_type, value[1])
+                )
+                param_counter += 2
+            else:
+                param_name = f"where_param_{param_counter}"
+                where_parts.append(f"{column} = @{param_name}")
+                param_type = self._get_bigquery_type(value)
+                query_params.append(
+                    bigquery.ScalarQueryParameter(param_name, param_type, value)
+                )
+                param_counter += 1
+
+        where_clause = " AND ".join(where_parts)
+
+        query = f"""
+        UPDATE `{table}`
+        SET {set_clause}
+        WHERE {where_clause}
+        """
+        try:
+            query_job = self.run_statement(query, query_params)
+            rows_updated = query_job.num_dml_affected_rows
+            logger.info(f"Updated {rows_updated} rows in {table}")
+            return rows_updated
+        except Exception as e:
+            logger.exception(f"Error updating records in BigQuery table {table}: {e}")
+            raise
+
+    @staticmethod
+    def _get_bigquery_type(value: Any) -> str:
+        """Give the BigQuery parameter type of a Python value."""
+        if isinstance(value, bool):
+            return "BOOL"
+        elif isinstance(value, int):
+            return "INT64"
+        elif isinstance(value, float):
+            return "FLOAT64"
+        elif isinstance(value, str):
+            return "STRING"
+        elif isinstance(value, datetime):
+            return "TIMESTAMP"
+        elif isinstance(value, bytes):
+            return "BYTES"
+        else:
+            raise ValueError(f"Unsupported type for value {value}: {type(value)}")
 
     def execute_query(
         self,

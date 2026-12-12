@@ -10,6 +10,7 @@ from airqo_etl_utils.config import configuration
 from airqo_etl_utils.constants import DeviceCategory, Frequency
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.http_client import HttpClient
+from airqo_etl_utils.sources.lamata_adapter import LamataAdapter
 from airqo_etl_utils.tests.test_events_posts import _dag_bag
 from airqo_etl_utils.utils import Utils
 from airqo_etl_utils.weather_data_utils import WeatherDataUtils
@@ -121,10 +122,30 @@ AIRGRADIENT_READINGS = [
         "timestamp": "2026-07-01T00:30:00.000Z",
     }
 ]
+LAMATA_READING = {
+    "timestamp": "2026-12-03T05:00:00Z",
+    "pm1_0": None,
+    "pm2_5": 159.3,
+    "pm10": 298,
+    "temperature": None,
+    "humidity": None,
+    "aqi": 210,
+    "battery_percentage": 0,
+    "solar_voltage": 0,
+    "rssi": 0,
+    "co2": 673,
+    "tvoc": 0,
+    "pressure": 999.99,
+    "no2": 7.8,
+    "o3": 238,
+}
+# Lamata gives the time of a reading in the local time of Lagos, which is one hour ahead of UTC.
+LAMATA_HISTORY = [{**LAMATA_READING, "timestamp": "2026-12-03 06:00:00"}]
 PROVIDER_READINGS = {
     "airqo": THINGSPEAK_FEEDS,
     "airgradient": AIRGRADIENT_READINGS,
     "iqair": [IQAIR_INSTANT_AT_0559],
+    "lamata": [LAMATA_READING],
 }
 
 
@@ -366,6 +387,22 @@ def test_failed_device_request_leaves_no_key_in_the_log(caplog, device, secret):
                 "timestamp": "2026-12-03T05:59:20.000Z",
             },
         ),
+        (
+            "lamata",
+            {
+                "battery": 0,
+                "co2": 673,
+                "humidity": None,
+                "no2": 7.8,
+                "pm1": None,
+                "pm10": 298,
+                "pm2_5": 159.3,
+                "pressure": 999.99,
+                "temperature": None,
+                "timestamp": "2026-12-03T05:00:00Z",
+                "tvoc": 0,
+            },
+        ),
     ],
 )
 def test_field_mapping_gives_the_columns_of_the_low_cost_pipeline(network, mapped):
@@ -496,3 +533,156 @@ def test_extraction_keeps_the_data_of_one_device_when_another_device_failed():
     )
 
     pd.testing.assert_frame_equal(data, expected)
+
+
+LAMATA_NUMBERS = (123, 124, 125)
+
+
+def _extract_lamata_devices(lamata, other_devices=()) -> pd.DataFrame:
+    """Run the device extraction for three Lamata devices of the registry, each with one reading in the time frame, and for the other devices."""
+    lamata.now = datetime(2026, 12, 3, 6, 10, tzinfo=timezone.utc)
+    for number in LAMATA_NUMBERS:
+        lamata.history[number] = copy.deepcopy(LAMATA_HISTORY)
+    devices = pd.DataFrame(
+        [
+            *(
+                {
+                    "device_id": f"lamata_{number}",
+                    "device_number": number,
+                    "network": "lamata",
+                }
+                for number in LAMATA_NUMBERS
+            ),
+            *other_devices,
+        ]
+    )
+
+    with patch.object(DataUtils, "get_devices", return_value=devices), patch.object(
+        DataUtils,
+        "_process_and_append_device_data",
+        side_effect=lambda device, data, meta_data, config: data,
+    ):
+        return DataUtils.extract_devices_data(
+            start_date_time=IQAIR_DATES[0][0],
+            end_date_time=IQAIR_DATES[0][1],
+            device_category=DeviceCategory.LOWCOST,
+            resolution=Frequency.RAW_LOW_COST,
+            date_frequency="1H",
+        )
+
+
+def test_raw_data_workflow_takes_the_current_lamata_reading_with_the_reply_time_in_utc(
+    lamata,
+):
+    """Fails when the raw data workflow reads the Lamata history in place of the current reading, or keeps the Lagos time of the reply."""
+    lamata.now = datetime(2026, 12, 11, 7, 49, 51, tzinfo=timezone.utc)
+    lamata.details[123] = {
+        "device_id": 123,
+        "location_name": "Victoria Island",
+        "last_online": "2026-12-11 09:00:00",
+        "online_status": "online",
+        "coordinates": {"latitude": 6.4277, "longitude": 3.4221},
+        "readings": {
+            "pm1_0": None,
+            "pm2_5": 114.6,
+            "pm10": 189.5,
+            "temperature": None,
+            "humidity": None,
+            "pressure": 0,
+            "co": 489,
+            "no2": None,
+            "o3": None,
+            "tvoc": None,
+            "battery_percentage": 0,
+            "solar_voltage": 0,
+            "rssi": 0,
+            "sd_capacity": 0,
+            "sd_remaining": 0,
+        },
+    }
+    devices = pd.DataFrame(
+        [{"device_id": "lamata_123", "device_number": 123, "network": "lamata"}]
+    )
+
+    with patch.object(DataUtils, "get_devices", return_value=devices), patch.object(
+        DataUtils,
+        "_process_and_append_device_data",
+        side_effect=lambda device, data, meta_data, config: data,
+    ):
+        data = DataUtils.extract_devices_data(
+            start_date_time="2026-12-11T07:30:00Z",
+            end_date_time="2026-12-11T07:39:59Z",
+            device_category=DeviceCategory.LOWCOST,
+            date_frequency="1H",
+        )
+
+    assert [url for url, _, _ in lamata.requests] == [
+        f"{lamata.address}/devices/details"
+    ]
+    assert data[["timestamp", "pm2_5", "pm10"]].to_dict("records") == [
+        {"timestamp": "2026-12-11T07:49:51Z", "pm2_5": 114.6, "pm10": 189.5}
+    ]
+
+
+def test_lamata_devices_of_one_run_give_their_mapped_readings_with_one_sign_in(lamata):
+    """Fails when a Lamata device of the registry gives no mapped reading in UTC, or when the devices that one run fetches together each sign in."""
+    expected = DataUtils.map_and_extract_data(
+        LOW_COST["mapping"]["lamata"],
+        [copy.deepcopy(LAMATA_READING) for _ in LAMATA_NUMBERS],
+    )
+
+    data = _extract_lamata_devices(lamata)
+
+    pd.testing.assert_frame_equal(data, expected)
+    assert len(lamata.sign_ins) == 1
+
+
+def test_lamata_devices_of_one_run_share_one_sign_in_after_a_refused_stored_token(
+    lamata,
+):
+    """Fails when the devices that one run fetches together each sign in after Lamata refused the stored token, or when a device loses its reading."""
+    lamata.variable_set(
+        LamataAdapter.TOKEN_VARIABLE,
+        {
+            "access_token": "token-that-lamata-ended",
+            "expires_at": "2026-12-03T07:00:00+00:00",
+        },
+        serialize_json=True,
+    )
+    lamata.refused.add("token-that-lamata-ended")
+
+    data = _extract_lamata_devices(lamata)
+
+    assert len(data) == len(LAMATA_NUMBERS)
+    assert len(lamata.sign_ins) == 1
+
+
+def test_failed_lamata_sign_in_is_tried_once_and_keeps_the_readings_of_another_network(
+    lamata,
+):
+    """Fails when a failed Lamata sign-in is repeated for each device, is followed by a history request, fails the run, or removes the readings of a device of another network."""
+    lamata.sign_in_error = lamata.refusal()
+    lamata.replies_of_other_providers[FIRST_IQAIR_ADDRESS] = IQAIR_REPLY
+    expected = DataUtils.map_and_extract_data(
+        LOW_COST["mapping"]["iqair"], [copy.deepcopy(IQAIR_INSTANT_AT_0559)]
+    )
+
+    data = _extract_lamata_devices(lamata, other_devices=[IQAIR_DEVICE.to_dict()])
+
+    pd.testing.assert_frame_equal(data, expected)
+    assert len(lamata.sign_ins) == 1
+    assert lamata.requests == []
+
+
+def test_lamata_device_without_its_number_causes_no_sign_in_and_no_request(lamata):
+    """Fails when the extraction signs in or sends a request for a Lamata device of the registry that has no Lamata identifier."""
+    device = pd.Series(
+        {"device_id": "lamata_unknown", "device_number": -1, "network": "lamata"}
+    )
+
+    data, _ = DataUtils._extract_device_api_data(
+        device, IQAIR_DATES, LOW_COST, Frequency.RAW_LOW_COST
+    )
+
+    assert data.empty
+    assert lamata.sign_ins == [] and lamata.requests == []

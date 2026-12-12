@@ -24,6 +24,12 @@ class IQAirReading(RecordModel):
     ts: str
 
 
+class LamataReading(RecordModel):
+    """One Lamata measurement, as the Lamata adapter returns it."""
+
+    timestamp: str
+
+
 class WeatherObservation(RecordModel):
     """One reading of one variable at one TAHMO station, as the TAHMO adapter returns it."""
 
@@ -46,5 +52,6 @@ SOURCE_RECORD_MODELS: Dict[str, Type[RecordModel]] = {
     DeviceNetwork.AIRQO.str: ThingSpeakFeed,
     DeviceNetwork.AIRGRADIENT.str: AirGradientReading,
     DeviceNetwork.IQAIR.str: IQAirReading,
+    DeviceNetwork.LAMATA.str: LamataReading,
     DeviceNetwork.TAHMO.str: WeatherObservation,
 }

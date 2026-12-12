@@ -1,20 +1,32 @@
-from datetime import datetime
-from unittest.mock import MagicMock, patch
+import ast
+import copy
+import json
+import re
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import MagicMock, create_autospec, patch
 import numpy as np
 import pandas as pd
 import pytest
+import requests
 
 from airqo_etl_utils.tests._test_dependency_stubs import apply_common_import_stubs
 
 apply_common_import_stubs()
 
 from airqo_etl_utils import bigquery_api
+from airqo_etl_utils import config as config_module
 from airqo_etl_utils.config import configuration
 from airqo_etl_utils.constants import JobAction
 from airqo_etl_utils.data_validator import DataValidationUtils
+from airqo_etl_utils.date import DateUtils
 from airqo_etl_utils.datautils import DataUtils
 from airqo_etl_utils.bigquery_api import BigQueryApi
+from airqo_etl_utils.http_client import HttpClient
+from airqo_etl_utils.meta_data_utils import MetaDataUtils
 from airqo_etl_utils.schemas import tables
+from airqo_etl_utils.sources.lamata_adapter import LamataAdapter
 from airqo_etl_utils.storage import BigQueryAdapter
 from airqo_etl_utils.storage.registry import _STORAGE_REGISTRY, register_storage
 
@@ -715,36 +727,101 @@ def bigquery_client():
         _STORAGE_REGISTRY.clear()
 
 
-def _measurements() -> pd.DataFrame:
+TABLE_MODEL_CLASSES = [
+    model
+    for model in vars(tables).values()
+    if isinstance(model, type)
+    and issubclass(model, tables.TableModel)
+    and model is not tables.TableModel
+]
+
+# The harness sets no table names, so the mapping of the configuration is read from its source by setting name.
+MODELS_BY_SETTING = {
+    key.id: getattr(tables, value.attr)
+    for node in ast.walk(ast.parse(Path(config_module.__file__).read_text()))
+    if isinstance(node, ast.Assign)
+    and getattr(node.targets[0], "id", None) == "TABLE_MODELS"
+    for key, value in zip(node.value.keys, node.value.values)
+    if isinstance(key, ast.Name)
+}
+
+ROWS = {INPUT: 1, PREPARED: 2, FORMATTED: 3}
+
+
+def _table_of_data(rows: int) -> pd.DataFrame:
+    """Give a table of data that holds every plain column of every table model, so that the column check of each table accepts it."""
+    columns = {}
+    for model in TABLE_MODEL_CLASSES:
+        for column in model.columns():
+            if column["type"] == "RECORD":
+                continue
+            is_time = column["type"] == "TIMESTAMP" or columns.get(column["name"]) == "time"
+            columns[column["name"]] = "time" if is_time else "number"
     return pd.DataFrame(
         {
-            "device_id": ["aq_g5_01"],
-            "device_number": [1575539],
-            "timestamp": ["2026-07-01T00:00:00Z"],
-            "last_updated": ["2026-07-02T00:00:00Z"],
-            "pm2_5": [10.5123456],
+            name: [
+                f"2026-07-01T0{row}:00:00Z" if kind == "time" else row + 1
+                for row in range(rows)
+            ]
+            for name, kind in columns.items()
         }
     )
 
 
 class Writes:
-    """Hold the tables of one task and each write that the task asks of the BigQuery helper."""
+    """Hold the tables of one task and each write that reaches the BigQuery client of the storage adapter."""
 
     def __init__(self) -> None:
-        self.tables = {
-            INPUT: _measurements(),
-            PREPARED: _measurements(),
-            FORMATTED: _measurements(),
-        }
+        self.tables = {name: _table_of_data(rows) for name, rows in ROWS.items()}
         self.formatted = []
         self.asked = []
         self.merged = []
+        self.loaded = []
+        self.handed_over = "another table"
+        self.statements = []
+        self.parameters = {}
+        # A test sets these to give the rows that the table holds, the failure of a statement, or the number of rows that an update changes.
+        self.existing = pd.DataFrame()
+        self.query_error = None
+        self.rows_changed = 0
 
     def name_of(self, table: pd.DataFrame) -> str:
         return next(
             (name for name, held in self.tables.items() if held is table),
             "another table",
         )
+
+    def time_range(self, name: str) -> tuple:
+        """Give the first and the last time of a table of the task, as the delete statement of a reload writes them."""
+        times = pd.to_datetime(self.tables[name]["timestamp"])
+        return DateUtils.date_to_str(times.min()), DateUtils.date_to_str(times.max())
+
+    def load_table_from_dataframe(self, dataframe, table, job_config=None):
+        mode = {"WRITE_APPEND": "APPEND", "WRITE_TRUNCATE": "OVERWRITE"}[
+            job_config.write_disposition
+        ]
+        self.asked.append((mode, table, self.handed_over, {}))
+        self.loaded.append(dataframe)
+        return MagicMock()
+
+    def query(self, query, job_config=None):
+        self.statements.append(query)
+        named = re.search(r"(\w+)[^`]*`([^`]+)`", query)
+        kind, table = named.groups() if named else (query.split()[0], None)
+        bounds = re.search(r"between '([^']*)' and '([^']*)'", query)
+        self.asked.append((kind, table, bounds.groups() if bounds else None, {}))
+        if job_config is not None:
+            self.parameters = {
+                parameter.name: getattr(parameter, "value", None)
+                or getattr(parameter, "values", None)
+                for parameter in job_config.query_parameters
+            }
+        if self.query_error is not None:
+            raise self.query_error
+        job = MagicMock()
+        job.result.return_value.to_dataframe.return_value = self.existing.copy()
+        job.num_dml_affected_rows = self.rows_changed
+        return job
 
     def format_data_for_bigquery(
         self,
@@ -758,59 +835,213 @@ class Writes:
         self.formatted.append(self.name_of(data))
         parts = [datatype, device_category, frequency, device_network, extra_type]
         target = "/".join(part.name for part in parts if part is not None)
+        # The stand-in names a table by its lookup values, and that name takes the raw table model.
+        configuration.TABLE_MODELS[target] = tables.RawMeasurementsTable
         return self.tables[FORMATTED], target
 
 
 @pytest.fixture
 def writes():
-    """Give the write functions of the BigQuery helper as stand-ins that keep the real signatures and record each write, with each table setting under its own name."""
+    """Give the BigQuery client of the storage adapter as a stand-in that records each load with the table of the task that the adapter received and each statement, and the merge functions of the metadata utilities as stand-ins that keep the real signatures, with each table setting under its own name."""
+    yield from _record_writes(merge_stand_ins=True)
+
+
+@pytest.fixture
+def client_writes():
+    """Give the BigQuery client of the storage adapter as a stand-in that records each load and each statement, with the real merge functions and each table setting under its own name."""
+    yield from _record_writes(merge_stand_ins=False)
+
+
+def _record_writes(merge_stand_ins: bool):
     recorded = Writes()
+    client = MagicMock()
+    client.load_table_from_dataframe.side_effect = recorded.load_table_from_dataframe
+    client.query.side_effect = recorded.query
 
-    def load_data(self, dataframe, table, job_action=JobAction.APPEND):
-        recorded.asked.append(
-            (job_action.name, table, recorded.name_of(dataframe), {})
-        )
-
-    def reload_data(self, dataframe, table, **kwargs):
-        recorded.asked.append(("RELOAD", table, recorded.name_of(dataframe), kwargs))
-
-    def update_meta_data(self, dataframe, table, component):
+    def update_meta_data(dataframe, target, component):
         recorded.merged.append(
-            ("update_meta_data", table, component.name, recorded.name_of(dataframe))
+            ("update_meta_data", target, component.name, recorded.name_of(dataframe))
         )
 
     def merge(function):
-        def record(self, dataframe, table=None):
+        def record(dataframe, target):
             recorded.merged.append(
-                (function, table, None, recorded.name_of(dataframe))
+                (function, target, None, recorded.name_of(dataframe))
             )
 
         return record
 
     stand_ins = {
-        "load_data": load_data,
-        "reload_data": reload_data,
         "update_meta_data": update_meta_data,
         "update_sites_meta_data": merge("update_sites_meta_data"),
         "update_grids_sites_table": merge("update_grids_sites_table"),
         "update_cohorts_devices_table": merge("update_cohorts_devices_table"),
     }
+    if not merge_stand_ins:
+        stand_ins = {}
+    load_dataframe = BigQueryAdapter.load_dataframe
+
+    def load_and_name_the_table(adapter, dataframe, *arguments, **named_arguments):
+        recorded.handed_over = recorded.name_of(dataframe)
+        return load_dataframe(adapter, dataframe, *arguments, **named_arguments)
+
     settings = [name for name in dir(configuration) if name.endswith("_TABLE")]
     patches = [
         patch.object(configuration, name, f"setting:{name}") for name in settings
     ]
     patches += [
-        patch.object(BigQueryApi, name, autospec=True, side_effect=stand_in)
+        patch.object(
+            MetaDataUtils,
+            name,
+            staticmethod(
+                create_autospec(getattr(MetaDataUtils, name), side_effect=stand_in)
+            ),
+        )
         for name, stand_in in stand_ins.items()
     ]
     patches += [
-        patch.object(bigquery_api.bigquery, "Client", return_value=MagicMock()),
+        patch.object(BigQueryAdapter, "load_dataframe", load_and_name_the_table),
+        patch.dict(
+            configuration.TABLE_MODELS,
+            {f"setting:{name}": model for name, model in MODELS_BY_SETTING.items()},
+        ),
+        patch.object(bigquery_api.bigquery, "Client", return_value=client),
         patch.object(
             DataUtils, "format_data_for_bigquery", recorded.format_data_for_bigquery
         ),
     ]
     for started in patches:
         started.start()
+    register_storage(
+        "bigquery",
+        BigQueryAdapter(client=client, schema_mapping=configuration.TABLE_MODELS),
+    )
     yield recorded
+    _STORAGE_REGISTRY.clear()
     for started in reversed(patches):
         started.stop()
+
+
+class LamataApi:
+    """The Lamata API as a stand-in that records each sign-in and each request, with the Airflow Variable as a dictionary and a clock that a test sets."""
+
+    address = "https://api.example.com/lamata"
+    key = "lamata_test_key"
+
+    def __init__(self):
+        self.now = datetime(2026, 12, 10, 11, 5, 37, tzinfo=timezone.utc)
+        self.history = {}
+        self.details = {}
+        self.devices = []
+        self.stored = {}
+        self.sign_ins = []
+        self.requests = []
+        self.refused = set()
+        self.sign_in_error = None
+        self.request_error = None
+        self.replies_of_other_providers = {}
+
+    def post(self, url, json=None):
+        # The devices of one run start together, so a slow sign-in shows the sign-in of a second device.
+        time.sleep(0.05)
+        self.sign_ins.append((url, json))
+        if self.sign_in_error:
+            raise self.sign_in_error
+        return {
+            "status": "success",
+            "data": {
+                "access_token": f"token-{len(self.sign_ins)}",
+                "token_type": "Bearer",
+                "expires_in": 3600,
+            },
+        }
+
+    def get_json(self, url, params=None, headers=None):
+        if url in self.replies_of_other_providers:
+            return copy.deepcopy(self.replies_of_other_providers[url])
+        token = headers["Authorization"].removeprefix("Bearer ")
+        self.requests.append((url, params, token))
+        if self.request_error:
+            raise self.request_error
+        if token in self.refused:
+            raise self.refusal()
+        if url.endswith("/devices"):
+            return {
+                "status": "success",
+                "data": {
+                    "devices": copy.deepcopy(self.devices),
+                    "total": len(self.devices),
+                },
+            }
+        if url.endswith("/details"):
+            return {
+                "status": "success",
+                "message": "Device details retrieved.",
+                # Lamata stamps its reply with the local time of Lagos, one hour ahead of UTC.
+                "timestamp": (self.now + timedelta(hours=1)).strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                ),
+                "data": {"device": copy.deepcopy(self.details[params["device_id"]])},
+            }
+        history = copy.deepcopy(self.history.get(params["device_id"], []))
+        return {
+            "status": "success",
+            "message": "Historical data retrieved.",
+            "timestamp": "2026-12-10 11:05:37",
+            "data": {
+                "device_id": params["device_id"],
+                "range": params["range"],
+                "record_count": len(history),
+                "history": history,
+            },
+        }
+
+    @staticmethod
+    def refusal() -> requests.exceptions.HTTPError:
+        """Give the error of a request that Lamata answered with the status 401."""
+        answer = requests.Response()
+        answer.status_code = 401
+        return requests.exceptions.HTTPError(response=answer)
+
+    def variable_get(self, key, default_var=None, deserialize_json=False):
+        if key not in self.stored:
+            return default_var
+        text = self.stored[key]
+        return json.loads(text) if deserialize_json else text
+
+    def variable_set(self, key, value, serialize_json=False):
+        # Airflow stores a Variable as text.
+        self.stored[key] = json.dumps(value) if serialize_json else str(value)
+
+    @staticmethod
+    def new_run():
+        """Clear the memory of the adapter, as the new process of a task run starts without it."""
+        LamataAdapter._token = None
+        LamataAdapter._token_end = None
+        LamataAdapter._sign_in_failed = False
+
+
+@pytest.fixture
+def lamata():
+    """Give the Lamata API, the Airflow Variable and the clock of the Lamata adapter as stand-ins, with the memory of the adapter cleared before and after the test."""
+    api = LamataApi()
+    settings = {
+        **configuration.INTEGRATION_DETAILS,
+        "lamata": {
+            **configuration.INTEGRATION_DETAILS["lamata"],
+            "url": api.address,
+            "secret": {"api_key": api.key},
+        },
+    }
+    api.new_run()
+    with patch.object(configuration, "INTEGRATION_DETAILS", settings), patch.object(
+        HttpClient, "post", side_effect=api.post
+    ), patch.object(HttpClient, "get_json", side_effect=api.get_json), patch(
+        "airflow.models.Variable.get", side_effect=api.variable_get
+    ), patch(
+        "airflow.models.Variable.set", side_effect=api.variable_set
+    ), patch.object(
+        LamataAdapter, "_now", staticmethod(lambda: api.now)
+    ):
+        yield api
+    api.new_run()

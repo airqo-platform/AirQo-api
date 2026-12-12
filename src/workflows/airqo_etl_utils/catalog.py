@@ -170,6 +170,7 @@ PIPELINES = {
         destinations=(
             *_bigquery(
                 "BIGQUERY_AIRQLOUDS_TABLE",
+                "BIGQUERY_AIRQLOUDS_SITES_TABLE",
                 "BIGQUERY_GRIDS_TABLE",
                 "BIGQUERY_GRIDS_SITES_TABLE",
                 "BIGQUERY_COHORTS_TABLE",
@@ -179,9 +180,6 @@ PIPELINES = {
                 "BIGQUERY_DEVICES_DEVICES_TABLE",
                 "BIGQUERY_GX_DEVICE_COMPUTED_METADATA",
                 "BIGQUERY_GX_MEASUREMENTS_BASELINE",
-            ),
-            DestinationRef(
-                type=BIGQUERY, target="BIGQUERY_AIRQLOUDS_SITES_TABLE", direct=True
             ),
             DestinationRef(
                 type=CLOUD_STORAGE, target="AIRFLOW_XCOM_BUCKET", direct=True

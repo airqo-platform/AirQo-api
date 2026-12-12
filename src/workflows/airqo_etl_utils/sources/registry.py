@@ -157,6 +157,7 @@ def fetch_from_adapter(
         DeviceNetwork.AIRQO,
         DeviceNetwork.IQAIR,
         DeviceNetwork.AIRGRADIENT,
+        DeviceNetwork.LAMATA,
     ):
         # Device-scoped adapters receive the device dict directly.
         entity = device or {}

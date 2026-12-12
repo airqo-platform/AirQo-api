@@ -4,8 +4,6 @@ from datetime import timedelta
 
 from airqo_etl_utils.meta_data_utils import MetaDataUtils
 from airqo_etl_utils.workflows_custom_utils import AirflowUtils
-from airqo_etl_utils.bigquery_api import BigQueryApi
-from airqo_etl_utils.destinations import BIGQUERY, MERGE, send_to_destination
 from dag_docs import (
     extract_store_devices_data_in_temp_store,
     extract_store_sites_data_in_temp_store,
@@ -37,18 +35,18 @@ def update_big_query_airqlouds_sites_and_devices():
 
     @task()
     def load_airqlouds(data: pd.DataFrame):
-        send_to_destination(
-            BIGQUERY,
+        MetaDataUtils.update_meta_data(
             data,
             target=Config.BIGQUERY_AIRQLOUDS_TABLE,
-            mode=MERGE,
             component=MetaDataType.AIRQLOUDS,
         )
 
     @task()
     def update_airqloud_sites_table(data: pd.DataFrame):
         data = MetaDataUtils.merge_airqlouds_and_sites(data)
-        BigQueryApi().update_airqlouds_sites_table(data)
+        MetaDataUtils.update_airqlouds_sites_table(
+            data, target=Config.BIGQUERY_AIRQLOUDS_SITES_TABLE
+        )
 
     @task()
     def extract_sites() -> pd.DataFrame:
@@ -56,11 +54,9 @@ def update_big_query_airqlouds_sites_and_devices():
 
     @task()
     def load_sites(data: pd.DataFrame):
-        send_to_destination(
-            BIGQUERY,
+        MetaDataUtils.update_meta_data(
             data,
             target=Config.BIGQUERY_SITES_SITES_TABLE,
-            mode=MERGE,
             component=MetaDataType.SITES,
         )
 
@@ -70,12 +66,8 @@ def update_big_query_airqlouds_sites_and_devices():
 
     @task()
     def load_sites_meta_data(data: pd.DataFrame):
-        send_to_destination(
-            BIGQUERY,
-            data,
-            target=Config.BIGQUERY_SITES_META_DATA_TABLE,
-            mode=MERGE,
-            component=MetaDataType.SITES_META_DATA,
+        MetaDataUtils.update_sites_meta_data(
+            data, target=Config.BIGQUERY_SITES_META_DATA_TABLE
         )
 
     @task()
@@ -84,11 +76,9 @@ def update_big_query_airqlouds_sites_and_devices():
 
     @task()
     def load_devices(data: pd.DataFrame):
-        send_to_destination(
-            BIGQUERY,
+        MetaDataUtils.update_meta_data(
             data,
             target=Config.BIGQUERY_DEVICES_DEVICES_TABLE,
-            mode=MERGE,
             component=MetaDataType.DEVICES,
         )
 
@@ -117,11 +107,9 @@ def update_big_query_grids_cohorts_sites_and_devices():
 
     @task()
     def load_grids(data: pd.DataFrame):
-        send_to_destination(
-            BIGQUERY,
+        MetaDataUtils.update_meta_data(
             data,
             target=Config.BIGQUERY_GRIDS_TABLE,
-            mode=MERGE,
             component=MetaDataType.GRIDS,
         )
 
@@ -131,34 +119,24 @@ def update_big_query_grids_cohorts_sites_and_devices():
 
     @task()
     def load_cohorts(data: pd.DataFrame):
-        send_to_destination(
-            BIGQUERY,
+        MetaDataUtils.update_meta_data(
             data,
             target=Config.BIGQUERY_COHORTS_TABLE,
-            mode=MERGE,
             component=MetaDataType.COHORTS,
         )
 
     @task()
     def update_grid_sites_table(data: pd.DataFrame):
         data = MetaDataUtils.merge_grids_and_sites(data)
-        send_to_destination(
-            BIGQUERY,
-            data,
-            target=Config.BIGQUERY_GRIDS_SITES_TABLE,
-            mode=MERGE,
-            component=MetaDataType.GRIDS_SITES,
+        MetaDataUtils.update_grids_sites_table(
+            data, target=Config.BIGQUERY_GRIDS_SITES_TABLE
         )
 
     @task()
     def update_cohort_devices_table(data: pd.DataFrame):
         data = MetaDataUtils.merge_cohorts_and_devices(data)
-        send_to_destination(
-            BIGQUERY,
-            data,
-            target=Config.BIGQUERY_COHORTS_DEVICES_TABLE,
-            mode=MERGE,
-            component=MetaDataType.COHORTS_DEVICES,
+        MetaDataUtils.update_cohorts_devices_table(
+            data, target=Config.BIGQUERY_COHORTS_DEVICES_TABLE
         )
 
     @task()
@@ -167,11 +145,9 @@ def update_big_query_grids_cohorts_sites_and_devices():
 
     @task()
     def load_sites(data: pd.DataFrame):
-        send_to_destination(
-            BIGQUERY,
+        MetaDataUtils.update_meta_data(
             data,
             target=Config.BIGQUERY_SITES_SITES_TABLE,
-            mode=MERGE,
             component=MetaDataType.SITES,
         )
 
@@ -181,12 +157,8 @@ def update_big_query_grids_cohorts_sites_and_devices():
 
     @task()
     def load_sites_meta_data(data: pd.DataFrame):
-        send_to_destination(
-            BIGQUERY,
-            data,
-            target=Config.BIGQUERY_SITES_META_DATA_TABLE,
-            mode=MERGE,
-            component=MetaDataType.SITES_META_DATA,
+        MetaDataUtils.update_sites_meta_data(
+            data, target=Config.BIGQUERY_SITES_META_DATA_TABLE
         )
 
     @task()
@@ -195,11 +167,9 @@ def update_big_query_grids_cohorts_sites_and_devices():
 
     @task()
     def load_devices(data: pd.DataFrame):
-        send_to_destination(
-            BIGQUERY,
+        MetaDataUtils.update_meta_data(
             data,
             target=Config.BIGQUERY_DEVICES_DEVICES_TABLE,
-            mode=MERGE,
             component=MetaDataType.DEVICES,
         )
 
