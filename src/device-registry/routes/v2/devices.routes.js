@@ -524,6 +524,22 @@ router.put(
 // PARAMETERIZED ROUTES - MUST BE LAST
 // =============================================================================
 
+// Retired route groups (removed 2026-12): their root paths would otherwise be
+// read as a device id by GET /:id and answered with 400. Leave this router so
+// they reach the app's 404 handler instead. Plain middleware rather than a
+// router.get() route, so the OpenAPI generator does not list these paths.
+const RETIRED_ROOT_PATHS = new Set([
+  "/collocations",
+  "/photos",
+  "/logs",
+  "/transmit",
+]);
+router.use((req, res, next) =>
+  req.method === "GET" && RETIRED_ROOT_PATHS.has(req.path.replace(/\/+$/, ""))
+    ? next("router")
+    : next()
+);
+
 // GET DEVICE BY ID - This should be the LAST route
 router.get(
   "/:id",
