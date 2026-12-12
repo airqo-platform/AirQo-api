@@ -939,4 +939,67 @@ describe("email.msgs", () => {
       }
     });
   });
+
+  describe("API client activation emails", () => {
+    const { ObjectId } = require("mongoose").Types;
+    const clientId = new ObjectId("60d21b4667d0d8992e610c85");
+    const hostile = `<img src=x onerror="alert(1)">`;
+
+    it("clientActivationDeclined shows an escaped reason and client name", () => {
+      const html = msgs.clientActivationDeclined({
+        name: "Josh",
+        email: "josh@example.com",
+        client_id: clientId,
+        clientName: hostile,
+        reason: `Need details <script>x</script>`,
+      });
+
+      expect(html).to.include("has not been approved at this time");
+      expect(html).to.include("<strong>Reason:</strong> Need details &lt;script&gt;x&lt;/script&gt;");
+      expect(html).to.include("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+      expect(html).to.include(String(clientId));
+      expect(html).to.not.include("<script>");
+      expect(html).to.not.include("<img src=x");
+    });
+
+    it("clientActivationDeclined leaves out the reason line when there is none", () => {
+      const html = msgs.clientActivationDeclined({
+        email: "josh@example.com",
+        client_id: String(clientId),
+      });
+
+      expect(html).to.not.include("Reason:");
+      expect(html).to.include(String(clientId));
+    });
+
+    it("clientActivationRequestAdmin escapes the requester's name, email and client name", () => {
+      const html = msgs.clientActivationRequestAdmin({
+        client_id: clientId,
+        clientName: hostile,
+        name: `<b>Josh</b>`,
+        email: `x"@example.com`,
+      });
+
+      expect(html).to.include("&lt;b&gt;Josh&lt;/b&gt;");
+      expect(html).to.include("x&quot;@example.com");
+      expect(html).to.not.include("<img src=x");
+    });
+
+    it("clientActivationRequest and afterClientActivation escape the client name", () => {
+      const request = msgs.clientActivationRequest({
+        email: "josh@example.com",
+        client_id: clientId,
+        clientName: hostile,
+      });
+      const activated = msgs.afterClientActivation({
+        email: "josh@example.com",
+        client_id: clientId,
+        clientName: hostile,
+      });
+
+      expect(request).to.not.include("<img src=x");
+      expect(activated).to.not.include("<img src=x");
+      expect(activated).to.include(String(clientId));
+    });
+  });
 });

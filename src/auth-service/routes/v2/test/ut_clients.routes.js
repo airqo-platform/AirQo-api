@@ -30,6 +30,7 @@ let updateClientSecretImpl;
 let updateImpl;
 let activateClientImpl;
 let activateClientRequestImpl;
+let declineClientActivationImpl;
 let deleteImpl;
 let getByIdImpl;
 
@@ -41,6 +42,8 @@ const controllerStub = {
   activateClient: (req, res, next) => activateClientImpl(req, res, next),
   activateClientRequest: (req, res, next) =>
     activateClientRequestImpl(req, res, next),
+  declineClientActivation: (req, res, next) =>
+    declineClientActivationImpl(req, res, next),
   delete: (req, res, next) => deleteImpl(req, res, next),
   getById: (req, res, next) => getByIdImpl(req, res, next),
 };
@@ -521,6 +524,108 @@ describe("v2 clients route", () => {
       expect(response.status).to.equal(400);
       expect(response.body.errors[0].msg).to.equal(
         "isActive should be a Boolean value"
+      );
+    });
+  });
+
+  describe("POST /activate/:client_id (admin only)", () => {
+    it("returns 403 for a non-admin owner and never reaches the controller", async () => {
+      isSystemSuperAdminImpl = async () => false;
+      findByIdImpl = async () => ({ _id: CLIENT_ID, user_id: USER_ID });
+      activateClientImpl = sinon.stub().callsFake((req, res) => res.status(200).json({}));
+
+      const response = await request(app)
+        .post(`/activate/${CLIENT_ID}`)
+        .send({ isActive: true });
+
+      expect(response.status).to.equal(403);
+      expect(response.body.message).to.equal("Forbidden");
+      expect(activateClientImpl.called).to.be.false;
+    });
+
+    it("returns 500 when the admin check itself fails", async () => {
+      isSystemSuperAdminImpl = async () => {
+        throw new Error("rbac down");
+      };
+      activateClientImpl = sinon.stub();
+
+      const response = await request(app)
+        .post(`/activate/${CLIENT_ID}`)
+        .send({ isActive: true });
+
+      expect(response.status).to.equal(500);
+      expect(activateClientImpl.called).to.be.false;
+    });
+  });
+
+  describe("POST /decline-activation/:client_id", () => {
+    const passThrough = (req, res) => {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+      return res.status(200).json({ success: true, reason: req.body.reason });
+    };
+
+    it("returns 200 for an admin, with or without a reason", async () => {
+      declineClientActivationImpl = passThrough;
+
+      const withReason = await request(app)
+        .post(`/decline-activation/${CLIENT_ID}`)
+        .send({ reason: "  Not enough detail  " });
+      const withoutReason = await request(app)
+        .post(`/decline-activation/${CLIENT_ID}`)
+        .send({});
+
+      expect(withReason.status).to.equal(200);
+      expect(withReason.body.reason).to.equal("Not enough detail");
+      expect(withoutReason.status).to.equal(200);
+    });
+
+    it("returns 403 for a non-admin, even the client's owner", async () => {
+      isSystemSuperAdminImpl = async () => false;
+      declineClientActivationImpl = sinon.stub();
+
+      const response = await request(app)
+        .post(`/decline-activation/${CLIENT_ID}`)
+        .send({ reason: "x" });
+
+      expect(response.status).to.equal(403);
+      expect(declineClientActivationImpl.called).to.be.false;
+    });
+
+    it("returns 400 when the reason is longer than 500 characters", async () => {
+      declineClientActivationImpl = passThrough;
+
+      const response = await request(app)
+        .post(`/decline-activation/${CLIENT_ID}`)
+        .send({ reason: "a".repeat(501) });
+
+      expect(response.status).to.equal(400);
+      expect(response.body.errors[0].msg).to.equal(
+        "reason must be at most 500 characters"
+      );
+    });
+
+    it("returns 400 when the reason is not a string", async () => {
+      declineClientActivationImpl = passThrough;
+
+      const response = await request(app)
+        .post(`/decline-activation/${CLIENT_ID}`)
+        .send({ reason: { $ne: null } });
+
+      expect(response.status).to.equal(400);
+      expect(response.body.errors[0].msg).to.equal("reason must be a string");
+    });
+
+    it("returns 400 with a nested message for an invalid client_id", async () => {
+      declineClientActivationImpl = passThrough;
+
+      const response = await request(app)
+        .post("/decline-activation/not-a-valid-id")
+        .send({});
+
+      expect(response.status).to.equal(400);
+      expect(response.body.errors[0].nestedErrors[0].msg).to.equal(
+        "client_id must be an object ID"
       );
     });
   });

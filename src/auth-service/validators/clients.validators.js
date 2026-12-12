@@ -186,6 +186,21 @@ const activateClient = [
 
 const activateClientRequest = [validateTenant, validateClientIdParam];
 
+const declineClientActivation = [
+  validateTenant,
+  validateClientIdParam,
+  [
+    body("reason")
+      .optional({ nullable: true })
+      .isString()
+      .withMessage("reason must be a string")
+      .bail()
+      .trim()
+      .isLength({ max: 500 })
+      .withMessage("reason must be at most 500 characters"),
+  ],
+];
+
 const deleteClient = [validateTenant, validateClientIdParam];
 
 const getClientById = [validateTenant, validateClientIdParam];
@@ -199,6 +214,7 @@ module.exports = {
   update,
   activateClient,
   activateClientRequest,
+  declineClientActivation,
   deleteClient,
   getClientById,
 };

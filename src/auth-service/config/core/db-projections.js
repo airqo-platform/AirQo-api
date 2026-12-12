@@ -651,6 +651,7 @@ const dbProjections = {
     description: 1,
     access_token: { $arrayElemAt: ["$access_token", 0] },
     requireClientSecret: { $ifNull: ["$requireClientSecret", false] },
+    activationRequest: 1,
   },
   CLIENTS_EXCLUSION_PROJECTION: function (category) {
     const initialProjection = {
