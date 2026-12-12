@@ -237,19 +237,24 @@ module.exports = {
     email,
     client_id = "",
     clientName = "",
+    requestNumber,
   } = {}) => {
+    const referenceRow = Number.isInteger(requestNumber)
+      ? `<p style="font-size: 14px; color: #6c757d;">Request reference: #${requestNumber}</p>`
+      : "";
     const clientLabel = clientName
-      ? `<strong>${clientName}</strong> (ID: <strong>${client_id}</strong>)`
-      : `<strong>${client_id}</strong>`;
+      ? `<strong>${escapeHtml(clientName)}</strong> (ID: <strong>${escapeHtml(String(client_id))}</strong>)`
+      : `<strong>${escapeHtml(String(client_id))}</strong>`;
     const content = `<tr>
     <td style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
         <p>Your request to activate your API client ${clientLabel} has been received, we shall get back to you as soon as possible.</p>
         <p>Before utilising the AirQo API, your client ${clientLabel} has to undergo the process of approval by AirQo administration.</p>
         <p>Once your request is approved, you will receive a confirmation email.</p>
         <p>Please visit our website to learn more about us. <a href="https://airqo.net/">AirQo</a></p>
+        ${referenceRow}
     </td>
   </tr>`;
-    return constants.EMAIL_BODY({ email, content, name });
+    return constants.EMAIL_BODY({ email, content, name: escapeHtml(name) });
   },
   yearEndSummary: ({
     username = "",
@@ -338,8 +343,8 @@ module.exports = {
     clientName = "",
   } = {}) => {
     const clientLabel = clientName
-      ? `${clientName} (ID: <strong>${client_id}</strong>)`
-      : `<strong>${client_id}</strong>`;
+      ? `${escapeHtml(clientName)} (ID: <strong>${escapeHtml(String(client_id))}</strong>)`
+      : `<strong>${escapeHtml(String(client_id))}</strong>`;
     const content = `<tr>
     <td style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
         <p>Congratulations! Your API client ${clientLabel} has been successfully activated.</p>
@@ -349,13 +354,13 @@ module.exports = {
         <p>The AirQo Data Team</p>
     </td>
   </tr>`;
-    return constants.EMAIL_BODY({ email, content, name });
+    return constants.EMAIL_BODY({ email, content, name: escapeHtml(name) });
   },
   afterClientDeactivation: ({ name = "", email, client_id = "" } = {}) => {
     const content = `
     <tr>
          <td style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
-             <p>We are writing to inform you that your AirQo API client with ID: <strong> ${client_id} </strong> has been successfully deactivated.</p>
+             <p>We are writing to inform you that your AirQo API client with ID: <strong> ${escapeHtml(String(client_id))} </strong> has been successfully deactivated.</p>
              <p>This action means that the client will no longer be able to access the AirQo API services until it is reactivated.</p>
              <p>If you have any questions or need further assistance, please do not hesitate to contact our support team.</p>
              <p>Thank you for your understanding.</p>
@@ -364,7 +369,32 @@ module.exports = {
        </td>
   </tr>`;
 
-    return constants.EMAIL_BODY({ email, content, name });
+    return constants.EMAIL_BODY({ email, content, name: escapeHtml(name) });
+  },
+  clientActivationDeclined: ({
+    name = "",
+    email,
+    client_id = "",
+    clientName = "",
+    reason = null,
+  } = {}) => {
+    const clientLabel = clientName
+      ? `<strong>${escapeHtml(clientName)}</strong> (ID: <strong>${escapeHtml(String(client_id))}</strong>)`
+      : `<strong>${escapeHtml(String(client_id))}</strong>`;
+    const reasonRow = reason
+      ? `<p><strong>Reason:</strong> ${escapeHtml(reason)}</p>`
+      : "";
+    const content = `<tr>
+    <td style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
+        <p>Thank you for your interest in the AirQo API.</p>
+        <p>After review, your request to activate your API client ${clientLabel} has not been approved at this time.</p>
+        ${reasonRow}
+        <p>If you believe this was a mistake, or you can share more about how you plan to use the API, please reply to <a href="mailto:support@airqo.net">support@airqo.net</a>. You can also request activation again from your API client settings.</p>
+        <p>Best regards,</p>
+        <p>The AirQo Data Team</p>
+    </td>
+  </tr>`;
+    return constants.EMAIL_BODY({ email, content, name: escapeHtml(name) });
   },
   welcome_kcca: (firstName, lastName, password, email) => {
     const name = firstName + " " + lastName;
@@ -1885,15 +1915,20 @@ module.exports = {
     clientName = "",
     name = "",
     email: userEmail = "",
+    requestNumber,
   } = {}) => {
+    const requestNumberRow = Number.isInteger(requestNumber)
+      ? `<p><strong>Request number:</strong> ${requestNumber}</p>`
+      : "";
     const clientLabel = clientName
-      ? `<strong>${clientName}</strong> (ID: <strong>${client_id}</strong>)`
-      : `ID: <strong>${client_id}</strong>`;
+      ? `<strong>${escapeHtml(clientName)}</strong> (ID: <strong>${escapeHtml(String(client_id))}</strong>)`
+      : `ID: <strong>${escapeHtml(String(client_id))}</strong>`;
     const content = `<tr>
     <td style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
         <p>A new AirQo API Client Activation Request has been submitted.</p>
         <p>Client: ${clientLabel}</p>
-        <p><strong>Requested by:</strong> ${name} (${userEmail})</p>
+        <p><strong>Requested by:</strong> ${escapeHtml(name)} (${escapeHtml(userEmail)})</p>
+        ${requestNumberRow}
         <p>Please review and take action on this request via the admin clients management page:</p>
         <div style="text-align: center; margin: 24px 0;">
             <a href="${constants.NEXUS_BASE_URL}/system/clients"

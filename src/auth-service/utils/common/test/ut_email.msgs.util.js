@@ -939,4 +939,111 @@ describe("email.msgs", () => {
       }
     });
   });
+
+  describe("API client activation emails", () => {
+    const { ObjectId } = require("mongoose").Types;
+    const clientId = new ObjectId("60d21b4667d0d8992e610c85");
+    const hostile = `<img src=x onerror="alert(1)">`;
+
+    it("clientActivationDeclined shows an escaped reason and client name", () => {
+      const html = msgs.clientActivationDeclined({
+        name: "Josh",
+        email: "josh@example.com",
+        client_id: clientId,
+        clientName: hostile,
+        reason: `Need details <script>x</script>`,
+      });
+
+      expect(html).to.include("has not been approved at this time");
+      expect(html).to.include("<strong>Reason:</strong> Need details &lt;script&gt;x&lt;/script&gt;");
+      expect(html).to.include("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+      expect(html).to.include(String(clientId));
+      expect(html).to.not.include("<script>");
+      expect(html).to.not.include("<img src=x");
+    });
+
+    it("client emails escape the owner's name in the greeting", () => {
+      const args = { email: "josh@example.com", client_id: clientId };
+      const hostileName = `<b onmouseover="x">Josh</b>`;
+      const emails = [
+        msgs.clientActivationDeclined({ ...args, name: hostileName }),
+        msgs.clientActivationRequest({ ...args, name: hostileName }),
+        msgs.afterClientActivation({ ...args, name: hostileName }),
+        msgs.afterClientDeactivation({ ...args, name: hostileName }),
+      ];
+
+      emails.forEach((html) => {
+        expect(html).to.include("Dear &lt;b onmouseover=&quot;x&quot;&gt;Josh&lt;/b&gt;,");
+        expect(html).to.not.include("<b onmouseover");
+      });
+    });
+
+    it("client emails keep ordinary and omitted names as before", () => {
+      const args = { email: "josh@example.com", client_id: clientId };
+
+      expect(msgs.clientActivationDeclined({ ...args, name: "Josh" })).to.include("Dear Josh,");
+      expect(msgs.clientActivationDeclined(args)).to.not.include("Dear ");
+    });
+
+    it("clientActivationDeclined leaves out the reason line when there is none", () => {
+      const html = msgs.clientActivationDeclined({
+        email: "josh@example.com",
+        client_id: String(clientId),
+      });
+
+      expect(html).to.not.include("Reason:");
+      expect(html).to.include(String(clientId));
+    });
+
+    it("clientActivationRequestAdmin escapes the requester's name, email and client name", () => {
+      const html = msgs.clientActivationRequestAdmin({
+        client_id: clientId,
+        clientName: hostile,
+        name: `<b>Josh</b>`,
+        email: `x"@example.com`,
+      });
+
+      expect(html).to.include("&lt;b&gt;Josh&lt;/b&gt;");
+      expect(html).to.include("x&quot;@example.com");
+      expect(html).to.not.include("<img src=x");
+    });
+
+    it("request emails show the request number only when one is given", () => {
+      const withNumber = msgs.clientActivationRequest({
+        email: "josh@example.com",
+        client_id: clientId,
+        requestNumber: 2,
+      });
+      const admin = msgs.clientActivationRequestAdmin({
+        client_id: clientId,
+        email: "josh@example.com",
+        requestNumber: 2,
+      });
+      const without = msgs.clientActivationRequest({
+        email: "josh@example.com",
+        client_id: clientId,
+      });
+
+      expect(withNumber).to.include("Request reference: #2");
+      expect(admin).to.include("<strong>Request number:</strong> 2");
+      expect(without).to.not.include("Request reference");
+    });
+
+    it("clientActivationRequest and afterClientActivation escape the client name", () => {
+      const request = msgs.clientActivationRequest({
+        email: "josh@example.com",
+        client_id: clientId,
+        clientName: hostile,
+      });
+      const activated = msgs.afterClientActivation({
+        email: "josh@example.com",
+        client_id: clientId,
+        clientName: hostile,
+      });
+
+      expect(request).to.not.include("<img src=x");
+      expect(activated).to.not.include("<img src=x");
+      expect(activated).to.include(String(clientId));
+    });
+  });
 });
