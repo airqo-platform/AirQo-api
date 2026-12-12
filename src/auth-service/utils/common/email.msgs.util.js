@@ -254,7 +254,7 @@ module.exports = {
         ${referenceRow}
     </td>
   </tr>`;
-    return constants.EMAIL_BODY({ email, content, name });
+    return constants.EMAIL_BODY({ email, content, name: escapeHtml(name) });
   },
   yearEndSummary: ({
     username = "",
@@ -354,7 +354,7 @@ module.exports = {
         <p>The AirQo Data Team</p>
     </td>
   </tr>`;
-    return constants.EMAIL_BODY({ email, content, name });
+    return constants.EMAIL_BODY({ email, content, name: escapeHtml(name) });
   },
   afterClientDeactivation: ({ name = "", email, client_id = "" } = {}) => {
     const content = `
@@ -369,7 +369,7 @@ module.exports = {
        </td>
   </tr>`;
 
-    return constants.EMAIL_BODY({ email, content, name });
+    return constants.EMAIL_BODY({ email, content, name: escapeHtml(name) });
   },
   clientActivationDeclined: ({
     name = "",
@@ -394,7 +394,7 @@ module.exports = {
         <p>The AirQo Data Team</p>
     </td>
   </tr>`;
-    return constants.EMAIL_BODY({ email, content, name });
+    return constants.EMAIL_BODY({ email, content, name: escapeHtml(name) });
   },
   welcome_kcca: (firstName, lastName, password, email) => {
     const name = firstName + " " + lastName;

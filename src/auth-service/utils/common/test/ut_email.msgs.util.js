@@ -962,6 +962,29 @@ describe("email.msgs", () => {
       expect(html).to.not.include("<img src=x");
     });
 
+    it("client emails escape the owner's name in the greeting", () => {
+      const args = { email: "josh@example.com", client_id: clientId };
+      const hostileName = `<b onmouseover="x">Josh</b>`;
+      const emails = [
+        msgs.clientActivationDeclined({ ...args, name: hostileName }),
+        msgs.clientActivationRequest({ ...args, name: hostileName }),
+        msgs.afterClientActivation({ ...args, name: hostileName }),
+        msgs.afterClientDeactivation({ ...args, name: hostileName }),
+      ];
+
+      emails.forEach((html) => {
+        expect(html).to.include("Dear &lt;b onmouseover=&quot;x&quot;&gt;Josh&lt;/b&gt;,");
+        expect(html).to.not.include("<b onmouseover");
+      });
+    });
+
+    it("client emails keep ordinary and omitted names as before", () => {
+      const args = { email: "josh@example.com", client_id: clientId };
+
+      expect(msgs.clientActivationDeclined({ ...args, name: "Josh" })).to.include("Dear Josh,");
+      expect(msgs.clientActivationDeclined(args)).to.not.include("Dear ");
+    });
+
     it("clientActivationDeclined leaves out the reason line when there is none", () => {
       const html = msgs.clientActivationDeclined({
         email: "josh@example.com",
