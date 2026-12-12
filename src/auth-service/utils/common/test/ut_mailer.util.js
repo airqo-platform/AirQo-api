@@ -29,7 +29,7 @@ const { emailDeduplicator } = require("@utils/common/email-deduplication.util");
  *     background processor drains it later. Only `priority: "high"` sends
  *     synchronously via `directTransporter.sendMail` (falling back to the queue
  *     if that direct send fails).
- *   - before any of that, non-CORE_CRITICAL functions (candidate, user, update,
+ *   - before any of that, non-CORE_CRITICAL functions (request, user, update,
  *     inquiry, newMobileAppUser, feedback) gate on `@models/Subscription`'s
  *     checkNotificationStatus, and every send additionally goes through
  *     `emailDeduplicator` (Mongo-backed) and an admin-CC lookup against
@@ -108,16 +108,16 @@ describe("mailer", () => {
     return caught;
   };
 
-  describe("candidate", () => {
-    const firstName = "John";
-    const lastName = "Doe";
+  describe("request", () => {
     const email = "john.doe@example.com";
+    const entity_title = "air-quality";
+    const expectedSubject =
+      "Your AirQo Account Request to Access AIR QUALITY Team";
 
     it("should queue the email for background sending when no priority is specified (default path)", async () => {
-      const result = await mailer.candidate({
-        firstName,
-        lastName,
+      const result = await mailer.request({
         email,
+        entity_title,
         tenant: "airqo",
       });
 
@@ -133,9 +133,9 @@ describe("mailer", () => {
       expect(queueSaveStub.calledOnce).to.be.true;
       const queuedMailOptions = queueSaveStub.firstCall.args[0].mailOptions;
       expect(queuedMailOptions.to).to.equal(email);
-      expect(queuedMailOptions.subject).to.equal("Your AirQo Account JOIN request");
+      expect(queuedMailOptions.subject).to.equal(expectedSubject);
       expect(queuedMailOptions.html).to.equal(
-        msgs.joinRequest(firstName, lastName, email)
+        msgs.joinEntityRequest(email, entity_title)
       );
     });
 
@@ -146,17 +146,16 @@ describe("mailer", () => {
         messageId: "msg-1",
       });
 
-      const result = await mailer.candidate({
-        firstName,
-        lastName,
+      const result = await mailer.request({
         email,
+        entity_title,
         tenant: "airqo",
         priority: "high",
       });
 
       expect(result.success).to.be.true;
       expect(result.status).to.equal(httpStatus.OK);
-      expect(result.message).to.equal("candidate email sent successfully");
+      expect(result.message).to.equal("request email sent successfully");
       expect(result.data.email).to.equal(email);
       expect(result.data.duplicate).to.be.false;
       expect(result.data.emailResults).to.deep.equal({
@@ -172,9 +171,9 @@ describe("mailer", () => {
         address: constants.EMAIL,
       });
       expect(mailOptions.to).to.equal(email);
-      expect(mailOptions.subject).to.equal("Your AirQo Account JOIN request");
+      expect(mailOptions.subject).to.equal(expectedSubject);
       expect(mailOptions.html).to.equal(
-        msgs.joinRequest(firstName, lastName, email)
+        msgs.joinEntityRequest(email, entity_title)
       );
     });
 
@@ -182,10 +181,9 @@ describe("mailer", () => {
       sendMailStub.resolves({ accepted: [], rejected: [email] });
 
       const error = await expectHttpErrorRejection(
-        mailer.candidate({
-          firstName,
-          lastName,
+        mailer.request({
           email,
+          entity_title,
           tenant: "airqo",
           priority: "high",
         }),
@@ -201,10 +199,9 @@ describe("mailer", () => {
       queueSaveStub.rejects(new Error("Queue is down"));
 
       await expectHttpErrorRejection(
-        mailer.candidate({
-          firstName,
-          lastName,
+        mailer.request({
           email,
+          entity_title,
           tenant: "airqo",
           priority: "high",
         }),
@@ -218,10 +215,9 @@ describe("mailer", () => {
         status: httpStatus.FORBIDDEN,
       });
 
-      const result = await mailer.candidate({
-        firstName,
-        lastName,
+      const result = await mailer.request({
         email,
+        entity_title,
         tenant: "airqo",
         priority: "high",
       });

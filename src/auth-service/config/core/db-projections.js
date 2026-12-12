@@ -202,62 +202,6 @@ const dbProjections = {
 
     return projection;
   },
-  CANDIDATES_INCLUSION_PROJECTION: {
-    _id: 1,
-    firstName: 1,
-    lastName: 1,
-    email: 1,
-    description: 1,
-    category: 1,
-    long_organization: 1,
-    jobTitle: 1,
-    website: 1,
-    status: 1,
-    createdAt: {
-      $dateToString: {
-        format: "%Y-%m-%d %H:%M:%S",
-        date: "$_id",
-      },
-    },
-    updatedAt: 1,
-    country: 1,
-    existing_user: { $arrayElemAt: ["$user", 0] },
-  },
-  CANDIDATES_EXCLUSION_PROJECTION: function (category) {
-    const initialProjection = {
-      "existing_user.locationCount": 0,
-      "existing_user.privilege": 0,
-      "existing_user.website": 0,
-      "existing_user.organization": 0,
-      "existing_user.long_organization": 0,
-      "existing_user.category": 0,
-      "existing_user.jobTitle": 0,
-      "existing_user.profilePicture": 0,
-      "existing_user. phoneNumber": 0,
-      "existing_user.description": 0,
-      "existing_user.createdAt": 0,
-      "existing_user.updatedAt": 0,
-      "existing_user.notifications": 0,
-      "existing_user.emailConfirmed": 0,
-      "existing_user.password": 0,
-      "existing_user.__v": 0,
-      "existing_user.duration": 0,
-      "existing_user.verified": 0,
-      "existing_user.analyticsVersion": 0,
-      "existing_user.networks": 0,
-      "existing_user.groups": 0,
-      "existing_user.role": 0,
-      "existing_user.permissions": 0,
-      "existing_user.userName": 0,
-      "existing_user.country": 0,
-    };
-    let projection = Object.assign({}, initialProjection);
-    if (category === "summary") {
-      projection = Object.assign({}, {});
-    }
-
-    return projection;
-  },
   FAVORITES_INCLUSION_PROJECTION: {
     _id: 1,
     name: 1,

@@ -142,28 +142,6 @@ module.exports = {
     `;
     return constants.EMAIL_BODY({ email, content });
   },
-  joinRequest: (firstName, lastName, email) => {
-    const name = firstName + " " + lastName;
-    const content = ` <tr>
-                                <td
-                                    style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
-                                    Your request to join AirQo has been received, we shall get back to you as soon as possible.
-                                    <br />
-                                    <br />
-                                    Before utilising the AirQo data, your application record has to undergo the process of approval by AirQo administration.
-                                    <br />
-                                    Once your application is approved, you will receive a confirmation email.
-                                    <br />
-                                    <br />
-                                    Whether you use the AirQo web platform or the mobile app, you will be able to access the data once your request is approved.
-                                    <br />
-                                    <br />
-                                    Please visit our website to learn more about us. <a href="https://airqo.net/">AirQo</a>
-                                    <br />
-                                </td>
-                            </tr>`;
-    return constants.EMAIL_BODY({ email, content, name });
-  },
   joinEntityRequest: (email, entity_title) => {
     const name = "";
     const content = ` <tr>

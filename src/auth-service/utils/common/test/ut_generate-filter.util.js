@@ -171,61 +171,6 @@ describe("generate-filter util", function () {
     });
   });
 
-  // NOTE: the old file had a "filter candidates" describe block here that called
-  // generateFilter.createSite(...) - that function does not exist anywhere in
-  // generate-filter.util.js (it looks like leftover copy/paste from an unrelated
-  // site-util test). Replaced with real coverage of generateFilter.candidates.
-  describe("candidates", function () {
-    it("should build a filter from email, category and id", function () {
-      const id = "507f1f77bcf86cd799439011";
-      const req = {
-        body: {},
-        query: { category: "example_category", id },
-        params: {},
-      };
-      req.body.email = "Example@Example.com";
-
-      const result = generateFilter.candidates(req);
-
-      expect(result).to.deep.equal({
-        email: "example@example.com",
-        category: "example_category",
-        _id: ObjectId(id),
-      });
-    });
-
-    it("should let email_address win over email since it is applied later", function () {
-      const req = {
-        body: { email: "first@example.com" },
-        query: { email_address: "second@example.com" },
-        params: {},
-      };
-
-      const result = generateFilter.candidates(req);
-
-      expect(result).to.deep.equal({ email: "second@example.com" });
-    });
-
-    it("should let params win over query win over body (merge order)", function () {
-      const bodyId = "507f1f77bcf86cd799439011";
-      const queryId = "507f191e810c19729de860ea";
-      const paramsId = "5f43a6220b7e2f001f6b8a2b";
-      const req = {
-        body: { id: bodyId },
-        query: { id: queryId },
-        params: { id: paramsId },
-      };
-
-      const result = generateFilter.candidates(req);
-
-      expect(result).to.deep.equal({ _id: ObjectId(paramsId) });
-    });
-
-  });
-
-  // NOTE: the old file had a "filter users" describe block that called
-  // generateFilter.getSite(...), a function that doesn't exist. Replaced with
-  // real coverage of generateFilter.users.
   describe("users", function () {
     it("should build a filter covering all independent fields", function () {
       const id = "507f1f77bcf86cd799439011";
@@ -323,81 +268,6 @@ describe("generate-filter util", function () {
   // NOTE: the old file had a "filter defaults" describe block that called
   // generateFilter.updateSite(...), a function that doesn't exist. Replaced with
   // real coverage of generateFilter.defaults.
-  describe("defaults", function () {
-    it("should wrap every recognised id-like field in an ObjectId", function () {
-      const site = "507f1f77bcf86cd799439011";
-      const airqloud = "507f191e810c19729de860ea";
-      const grid = "5f43a6220b7e2f001f6b8a2b";
-      const cohort = "60c72b2f9b1e8a001c8e4d3a";
-      const group_id = "60c72b2f9b1e8a001c8e4d3b";
-      const id = "60c72b2f9b1e8a001c8e4d3d";
-      const req = {
-        query: { site, airqloud, grid, cohort, group_id, id },
-        params: {},
-      };
-
-      const result = generateFilter.defaults(req);
-
-      expect(result).to.deep.equal({
-        _id: ObjectId(id),
-        grid: ObjectId(grid),
-        cohort: ObjectId(cohort),
-        group_id: ObjectId(group_id),
-        site: ObjectId(site),
-        airqloud: ObjectId(airqloud),
-      });
-    });
-
-    it("ignores network_id entirely — Defaults are always group-scoped now", function () {
-      const req = {
-        query: { network_id: "60c72b2f9b1e8a001c8e4d3c" },
-        params: {},
-      };
-
-      const result = generateFilter.defaults(req);
-
-      expect(result).to.not.have.property("network_id");
-    });
-
-    it("should let user_id win over user for the user field, since it is applied later", function () {
-      const userFromUser = "507f1f77bcf86cd799439011";
-      const userFromUserId = "507f191e810c19729de860ea";
-      const req = {
-        query: { user: userFromUser, user_id: userFromUserId },
-        params: {},
-      };
-
-      const result = generateFilter.defaults(req);
-
-      expect(result).to.deep.equal({ user: ObjectId(userFromUserId) });
-    });
-
-    it("should ignore req.body entirely - only query and params are merged", function () {
-      const req = {
-        body: { site: "507f1f77bcf86cd799439011" },
-        query: {},
-        params: {},
-      };
-
-      const result = generateFilter.defaults(req);
-
-      expect(result).to.deep.equal({});
-    });
-
-    it("should call next with an Internal Server Error when grid is not a valid ObjectId", function () {
-      const next = sinon.stub();
-      const req = { query: { grid: "not-a-valid-id" }, params: {} };
-
-      const result = generateFilter.defaults(req, next);
-
-      expect(result).to.be.undefined;
-      expectNextCalledWithInternalServerError(
-        next,
-        "Argument passed in must be a single String of 12 bytes or a string of 24 hex characters"
-      );
-    });
-  });
-
   describe("inquiry", function () {
     it("should generate a filter for inquiry (id is kept as-is, NOT wrapped in an ObjectId)", function () {
       const req = {
@@ -693,47 +563,6 @@ describe("generate-filter util", function () {
       const req = { query: { id: "not-a-valid-id" }, params: {} };
 
       const result = generateFilter.scopes(req, next);
-
-      expect(result).to.be.undefined;
-      expectNextCalledWithInternalServerError(
-        next,
-        "Argument passed in must be a single String of 12 bytes or a string of 24 hex characters"
-      );
-    });
-  });
-
-  describe("departments", function () {
-    // dep_email, dep_title, dep_parent, dep_manager, has_children, dep_acronym
-    // and user_id are all destructured but never applied to the filter - no-ops.
-    it("should generate a filter, wrapping dep_id and dep_network_id in ObjectIds", function () {
-      const depId = "507f1f77bcf86cd799439011";
-      const depNetworkId = "507f191e810c19729de860ea";
-      const req = {
-        query: {
-          dep_status: "example_status",
-          dep_network_id: depNetworkId,
-          dep_children: "example_children",
-          dep_email: "ignored@example.com",
-          user_id: "ignored",
-        },
-        params: { dep_id: depId },
-      };
-
-      const result = generateFilter.departments(req);
-
-      expect(result).to.deep.equal({
-        _id: ObjectId(depId),
-        net_status: "example_status",
-        dep_network_id: ObjectId(depNetworkId),
-        dep_children: "example_children",
-      });
-    });
-
-    it("should call next with an Internal Server Error when dep_id is not a valid ObjectId", function () {
-      const next = sinon.stub();
-      const req = { query: {}, params: { dep_id: "not-a-valid-id" } };
-
-      const result = generateFilter.departments(req, next);
 
       expect(result).to.be.undefined;
       expectNextCalledWithInternalServerError(

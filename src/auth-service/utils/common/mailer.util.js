@@ -439,7 +439,6 @@ const createMailerFunction = (
       let subscribedBccEmails = "";
 
       const shouldProcessBcc = [
-        "candidate",
         "siteActivity",
         "fieldActivity",
         "existingUserAccessRequest",
@@ -925,7 +924,6 @@ const getEmailSubject = (functionName, params) => {
     )}`,
 
     // ===== USER MANAGEMENT FUNCTIONS =====
-    candidate: "Your AirQo Account JOIN request",
     request: `Your AirQo Account Request to Access ${processString(
       params.entity_title || "",
     )} Team`,
@@ -1061,7 +1059,6 @@ const EMAIL_CATEGORIES = {
   ],
 
   USER_MANAGEMENT: [
-    "candidate",
     "request",
     "requestToJoinGroupByEmail",
     "notifyGroupManagerOfJoinRequest",
@@ -1679,9 +1676,6 @@ const mailer = {
         contact_email: params.contact_email,
         rejection_reason: params.rejection_reason,
       }),
-  ),
-  candidate: createMailerFunction("candidate", "USER_MANAGEMENT", (params) =>
-    msgs.joinRequest(params.firstName, params.lastName, params.email),
   ),
   request: createMailerFunction("request", "USER_MANAGEMENT", (params) =>
     msgs.joinEntityRequest(params.email, params.entity_title),

@@ -125,22 +125,10 @@ const authRoutes = [
     description: "Admin setup utilities (development)",
   },
   {
-    path: "/migrations",
-    route: "@routes/v2/migration.routes",
-    name: "migrations",
-    description: "Migration utilities for deprecated fields",
-  },
-  {
     path: "/inquiries",
     route: "@routes/v2/inquiries.routes",
     name: "inquiries",
     description: "User inquiries and support",
-  },
-  {
-    path: "/analytics",
-    route: "@routes/v2/analytics.routes",
-    name: "analytics",
-    description: "Authentication analytics",
   },
   {
     path: "/usage",
@@ -149,22 +137,10 @@ const authRoutes = [
     description: "Per-user and platform usage statistics",
   },
   {
-    path: "/candidates",
-    route: "@routes/v2/candidates.routes",
-    name: "candidates",
-    description: "User candidate management",
-  },
-  {
     path: "/requests",
     route: "@routes/v2/requests.routes",
     name: "requests",
     description: "Authentication requests",
-  },
-  {
-    path: "/defaults",
-    route: "@routes/v2/defaults.routes",
-    name: "defaults",
-    description: "Default settings management",
   },
   {
     path: "/checklist",
@@ -185,12 +161,6 @@ const authRoutes = [
     description: "Organization request management",
   },
   {
-    path: "/notification-preferences",
-    route: "@routes/v2/notification-preferences.routes",
-    name: "notification-preferences",
-    description: "Notification preferences management",
-  },
-  {
     path: "/notifications",
     route: "@routes/v2/notifications.routes",
     name: "notifications",
@@ -207,12 +177,6 @@ const authRoutes = [
     route: "@routes/v2/surveys.routes",
     name: "surveys",
     description: "User surveys management",
-  },
-  {
-    path: "/types",
-    route: "@routes/v2/types.routes",
-    name: "types",
-    description: "Type definitions and management",
   },
   {
     path: "/tokens",
@@ -237,12 +201,6 @@ const authRoutes = [
     route: "@routes/v2/scope-rules.routes",
     name: "scope-rules",
     description: "URI-to-scope enforcement rules (managed via API)",
-  },
-  {
-    path: "/departments",
-    route: "@routes/v2/departments.routes",
-    name: "departments",
-    description: "Department management",
   },
   {
     path: "/billing",
@@ -419,17 +377,16 @@ function getCategoryForRoute(routeName) {
   const categories = {
     core: ["users", "roles", "permissions", "tokens"],
     oauth: ["clients", "scopes", "tokens"],
-    management: ["departments", "groups", "tenant-settings"],
+    management: ["groups", "tenant-settings"],
     user_data: ["preferences", "favorites", "comparisons", "locationHistory", "searchHistory"],
-    system: ["analytics", "usage", "maintenances", "types", "defaults"],
+    system: ["usage", "maintenances"],
     requests: [
       "requests",
       "inquiries",
-      "candidates",
       "org-requests",
       "surveys",
     ],
-    notifications: ["notifications", "notification-preferences", "campaigns"],
+    notifications: ["notifications", "campaigns"],
     billing: ["billing", "transactions"],
     misc: ["checklist", "guests", "selfies"],
   };

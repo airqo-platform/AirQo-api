@@ -387,7 +387,7 @@ describe("routes/v2/index.js -- auth route aggregator", () => {
   // in this router is always the users "/" catch-all mounted last.
   // -------------------------------------------------------------------------
   describe("one route fails to mount (module isn't valid middleware)", () => {
-    const FAILING_NAME = "departments";
+    const FAILING_NAME = "checklist";
     let app;
     let request;
     let failingEntry;
@@ -431,7 +431,7 @@ describe("routes/v2/index.js -- auth route aggregator", () => {
       expect(res.body.routes.successRate).to.equal(expectedSuccessRate);
       expect(res.body.failedRoutes).to.have.lengthOf(1);
       expect(res.body.failedRoutes[0].name).to.equal(FAILING_NAME);
-      // Only 1 of 36 routes failed -- nowhere near the >50% threshold.
+      // Only 1 route failed -- nowhere near the >50% threshold.
       expect(res.body.criticalAlert).to.equal(null);
     });
 

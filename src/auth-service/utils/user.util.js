@@ -8388,7 +8388,6 @@ const createUserModule = {
     const collections = [
       { model: "User", field: "email" },
       { model: "Network", field: "net_email" },
-      { model: "Candidate", field: "email" },
       { model: "Inquiry", field: "email" },
     ];
 

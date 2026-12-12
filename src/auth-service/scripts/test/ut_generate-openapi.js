@@ -102,8 +102,6 @@ describe("generated OpenAPI spec (auth-service)", () => {
       "PUT v2/maintenances/website",
       "GET v2/maintenances/website",
       "DELETE v2/maintenances/website",
-      "GET v2/migrations/audit-deprecated-fields",
-      "POST v2/migrations/migrate-deprecated-fields",
       "GET v2/preferences/theme/effective/{user_id}",
       "GET v2/preferences/theme/organization/group/{group_id}",
       "PUT v2/preferences/theme/organization/group/{group_id}",
