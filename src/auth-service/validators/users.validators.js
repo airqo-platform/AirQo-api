@@ -599,14 +599,6 @@ const registerUser = [
       .withMessage("long_organization is missing in your request")
       .bail()
       .trim(),
-    body("privilege")
-      .optional()
-      .notEmpty()
-      .withMessage("privilege should not be empty if provided")
-      .bail()
-      .isIn(["admin", "netmanager", "user", "super"])
-      .withMessage("the privilege value is not among the expected ones")
-      .trim(),
     ...createInterestValidation(),
   ],
 ];
@@ -664,14 +656,6 @@ const createUser = [
       .notEmpty()
       .withMessage("long_organization should not be empty if provided")
       .bail()
-      .trim(),
-    body("privilege")
-      .optional()
-      .notEmpty()
-      .withMessage("privilege should not be empty if provided")
-      .bail()
-      .isIn(["admin", "netmanager", "user", "super"])
-      .withMessage("the privilege value is not among the expected ones")
       .trim(),
     body("password")
       .exists()

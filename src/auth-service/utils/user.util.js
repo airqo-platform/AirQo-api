@@ -1,4 +1,5 @@
 const UserModel = require("@models/User");
+const { pickSignupProfileFields } = require("@utils/common/signup-fields.util");
 const OAuthCodeModel = require("@models/OAuthCode");
 const SubscriptionModel = require("@models/Subscription");
 const DashboardAnalyticsModel = require("@models/DashboardAnalytics");
@@ -3242,7 +3243,7 @@ const createUserModule = {
 
       // ── STEP 4: Prepare user data ──────────────────────────────────────────────
       const userData = {
-        ...request.body,
+        ...pickSignupProfileFields(request.body),
         email: normalizedEmail,
         userName: normalizedEmail,
         analyticsVersion: 4,
@@ -4697,7 +4698,9 @@ const createUserModule = {
       }
 
       // ── STEP 4: Proceed with user creation ────────────────────────────────────
-      const userBody = request.body;
+      // Only profile fields come from the caller; verification, roles,
+      // permissions and the like are server-set (see signup-fields.util).
+      const userBody = pickSignupProfileFields(request.body);
       const newRequest = Object.assign(
         {
           userName: normalizedEmail,
@@ -4897,7 +4900,6 @@ const createUserModule = {
         email,
         organization,
         long_organization,
-        privilege,
         network_id,
         tenant,
       } = {
@@ -5025,7 +5027,6 @@ const createUserModule = {
         email: normalizedEmail,
         organization,
         long_organization,
-        privilege,
         userName: normalizedEmail,
         password,
         network_id,
@@ -6541,9 +6542,12 @@ const createUserModule = {
 
       // Create user with organization pre-populated
       const userBody = {
-        ...body,
+        ...pickSignupProfileFields(body),
         organization: group.grp_title,
         long_organization: group.grp_title,
+        // Server-owned: legacy (v2) email-verification policy, unchanged
+        // from the schema default this path has always used.
+        analyticsVersion: 2,
       };
 
       // Register the user
