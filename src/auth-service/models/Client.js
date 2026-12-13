@@ -15,6 +15,20 @@ const {
   createEmptySuccessResponse,
 } = require("@utils/shared");
 
+// Admin review state of the owner's activation request. Optional and absent on
+// clients created before it existed, which callers treat as "no request yet".
+const ActivationRequestSchema = new Schema(
+  {
+    status: { type: String, enum: ["pending", "approved", "declined"] },
+    requestedAt: { type: Date },
+    requestCount: { type: Number, min: 0 },
+    reviewedAt: { type: Date },
+    reviewedBy: { type: ObjectId, ref: "user" },
+    declineReason: { type: String, trim: true, maxlength: 500 },
+  },
+  { _id: false }
+);
+
 const ClientSchema = new Schema(
   {
     user_id: {
@@ -36,6 +50,7 @@ const ClientSchema = new Schema(
     // Opt-in so existing clients are not affected (backwards-compatible).
     enforce_origin: { type: Boolean, default: false },
     allowed_origins: [{ type: String }],
+    activationRequest: { type: ActivationRequestSchema, default: undefined },
   },
   { timestamps: true }
 );
@@ -271,6 +286,7 @@ ClientSchema.methods = {
       requireClientSecret: this.requireClientSecret,
       enforce_origin: this.enforce_origin,
       allowed_origins: this.allowed_origins,
+      activationRequest: this.activationRequest,
     };
   },
 };

@@ -955,6 +955,7 @@ const getEmailSubject = (functionName, params) => {
         : "AirQo API Client Deactivated!",
     clientActivationRequestAdmin:
       "Action Required: Review AirQo API Client Activation Request",
+    clientActivationDeclined: "Update on your AirQo API Client Activation Request",
 
     // ===== OPTIONAL FUNCTIONS =====
     yearEndEmail: "Your AirQo Account 2024 Year in Review 🌍",
@@ -1075,6 +1076,7 @@ const EMAIL_CATEGORIES = {
     "clientActivationRequest",
     "afterClientActivation",
     "clientActivationRequestAdmin",
+    "clientActivationDeclined",
   ],
 
   OPTIONAL: [
@@ -1735,6 +1737,7 @@ const mailer = {
         email: params.email,
         client_id: params.client_id,
         clientName: params.clientName,
+        requestNumber: params.requestNumber,
       }),
   ),
   user: createMailerFunction("user", "USER_MANAGEMENT", (params) => {
@@ -1850,6 +1853,18 @@ const mailer = {
             clientName: params.clientName,
           });
     },
+  ),
+  clientActivationDeclined: createMailerFunction(
+    "clientActivationDeclined",
+    "CLIENT_MANAGEMENT",
+    (params) =>
+      msgs.clientActivationDeclined({
+        name: params.name,
+        email: params.email,
+        client_id: params.client_id,
+        clientName: params.clientName,
+        reason: params.reason,
+      }),
   ),
   afterAcceptingInvitation: createMailerFunction(
     "afterAcceptingInvitation", //
@@ -2889,6 +2904,7 @@ const mailer = {
         clientName: params.clientName,
         name: params.name,
         email: params.userEmail,
+        requestNumber: params.requestNumber,
       }),
     // Custom modifier: send TO a support/placeholder address, BCC to admins
     (baseMailOptions, params) => {

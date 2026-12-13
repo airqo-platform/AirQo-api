@@ -244,4 +244,99 @@ describe("createClient", () => {
       expect(next.firstCall.args[0].statusCode).to.equal(httpStatus.INTERNAL_SERVER_ERROR);
     });
   });
+  describe("declineClientActivation()", () => {
+    it("returns the declined client on success", async () => {
+      sinon.stub(clientUtil, "declineClientActivation").resolves({
+        success: true,
+        status: httpStatus.OK,
+        message: "AirQo API client activation request declined",
+        data: { _id: "client123", isActive: false },
+      });
+
+      await createClient.declineClientActivation(req, res, next);
+
+      expect(res.status.calledWith(httpStatus.OK)).to.be.true;
+      expect(
+        res.json.calledWithMatch({
+          success: true,
+          message: "AirQo API client activation request declined",
+          declined_client: { _id: "client123", isActive: false },
+        })
+      ).to.be.true;
+    });
+
+    it("defaults the tenant when none is given", async () => {
+      req.query = {};
+      const stub = sinon
+        .stub(clientUtil, "declineClientActivation")
+        .resolves({ success: true, data: {} });
+
+      await createClient.declineClientActivation(req, res, next);
+
+      expect(stub.firstCall.args[0].query.tenant).to.be.a("string").and.not.empty;
+      expect(res.status.calledWith(httpStatus.OK)).to.be.true;
+    });
+
+    it("passes a util failure through with its status", async () => {
+      sinon.stub(clientUtil, "declineClientActivation").resolves({
+        success: false,
+        status: httpStatus.CONFLICT,
+        message: "Client is already active",
+        errors: { message: "Deactivate it instead" },
+      });
+
+      await createClient.declineClientActivation(req, res, next);
+
+      expect(res.status.calledWith(httpStatus.CONFLICT)).to.be.true;
+      expect(
+        res.json.calledWithMatch({
+          success: false,
+          errors: { message: "Deactivate it instead" },
+        })
+      ).to.be.true;
+    });
+
+    it("defaults a failure without status or errors to 500", async () => {
+      sinon
+        .stub(clientUtil, "declineClientActivation")
+        .resolves({ success: false });
+
+      await createClient.declineClientActivation(req, res, next);
+
+      expect(res.status.calledWith(httpStatus.INTERNAL_SERVER_ERROR)).to.be.true;
+      expect(
+        res.json.calledWithMatch({ errors: { message: "Internal Server Error" } })
+      ).to.be.true;
+    });
+
+    it("does nothing more when the util already responded", async () => {
+      sinon.stub(clientUtil, "declineClientActivation").resolves(undefined);
+
+      await createClient.declineClientActivation(req, res, next);
+
+      expect(res.status.called).to.be.false;
+    });
+
+    it("handles bad request errors", async () => {
+      createClient.__set__("extractErrorsFromRequest", mockBadRequest);
+
+      await createClient.declineClientActivation(req, res, next);
+
+      expect(next.calledOnce).to.be.true;
+      expect(next.firstCall.args[0].statusCode).to.equal(httpStatus.BAD_REQUEST);
+    });
+
+    it("handles unexpected errors", async () => {
+      sinon
+        .stub(clientUtil, "declineClientActivation")
+        .rejects(new Error("Unexpected error"));
+
+      await createClient.declineClientActivation(req, res, next);
+
+      expect(next.calledOnce).to.be.true;
+      expect(next.firstCall.args[0].statusCode).to.equal(
+        httpStatus.INTERNAL_SERVER_ERROR
+      );
+    });
+  });
 });
