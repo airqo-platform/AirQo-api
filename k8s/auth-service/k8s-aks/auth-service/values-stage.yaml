@@ -6,7 +6,7 @@ app:
 replicaCount: 1
 image:
   repository: airqoacr.azurecr.io/airqo-stage-auth-api
-  tag: stage-4845643e-1797140920
+  tag: stage-fc248e9f-1797152674
   pullPolicy: IfNotPresent
 resources:
   limits:
