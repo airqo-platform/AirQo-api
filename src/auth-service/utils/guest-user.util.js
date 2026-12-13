@@ -61,6 +61,9 @@ const guestUser = {
       // guest data only fills in what's missing.
       // Only profile fields come from the caller (see signup-fields.util).
       const registrationBody = pickSignupProfileFields(body);
+      // Server-owned: legacy (v2) email-verification policy, unchanged
+      // from the schema default this path has always used.
+      registrationBody.analyticsVersion = 2;
       if (!registrationBody.firstName && guestUser.firstName) {
         registrationBody.firstName = guestUser.firstName;
       }

@@ -45,7 +45,7 @@ describe("sign-up keeps privileged fields server-set (in-memory MongoDB)", funct
   // What an attacker would add to an otherwise normal sign-up body.
   const privileged = () => ({
     verified: true,
-    analyticsVersion: 2,
+    analyticsVersion: 99,
     privilege: "super",
     isActive: true,
     group_roles: [
@@ -157,6 +157,7 @@ describe("sign-up keeps privileged fields server-set (in-memory MongoDB)", funct
     expect(user, "user created").to.exist;
     expectNoPrivilegedFields(user);
     expect(user.firstName).to.equal("Olive");
+    expect(user.analyticsVersion).to.equal(2);
   });
 
   it("register (/registerUser) ignores privilege from the body", async () => {
@@ -199,5 +200,6 @@ describe("sign-up keeps privileged fields server-set (in-memory MongoDB)", funct
     expect(user, "user created").to.exist;
     expectNoPrivilegedFields(user);
     expect(user.firstName).to.equal("Gina");
+    expect(user.analyticsVersion).to.equal(2);
   });
 });

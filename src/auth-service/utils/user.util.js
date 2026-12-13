@@ -6545,6 +6545,9 @@ const createUserModule = {
         ...pickSignupProfileFields(body),
         organization: group.grp_title,
         long_organization: group.grp_title,
+        // Server-owned: legacy (v2) email-verification policy, unchanged
+        // from the schema default this path has always used.
+        analyticsVersion: 2,
       };
 
       // Register the user
