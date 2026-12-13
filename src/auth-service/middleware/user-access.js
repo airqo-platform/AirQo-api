@@ -30,6 +30,33 @@ const idOf = (value) => {
   return String(value);
 };
 
+// The users filter also reads these selectors from the query/body, and a
+// later one overrides the path id. Drop them so the path id alone picks the
+// record that was authorised.
+const TARGET_SELECTORS = ["id", "user", "user_id"];
+const pinTargetToPath = (req) => {
+  for (const source of [req.query, req.body]) {
+    if (!source || typeof source !== "object") continue;
+    for (const key of TARGET_SELECTORS) delete source[key];
+  }
+};
+
+// The default AirQo group's ids: the configured DEFAULT_GROUP plus the group
+// titled "airqo", so a missing env value can't make it look like an ordinary
+// organisation.
+const resolveDefaultGroupIds = async (rbacService) => {
+  const ids = new Set();
+  const configured = idOf(constants.DEFAULT_GROUP || constants.AIRQO_GROUP_ID);
+  if (configured) ids.add(configured);
+  const airqoGroup = await rbacService
+    .getGroupModel()
+    .findOne({ grp_title: { $regex: /^airqo$/i } })
+    .select("_id")
+    .lean();
+  if (airqoGroup && airqoGroup._id) ids.add(idOf(airqoGroup._id));
+  return ids;
+};
+
 const requireUserRecordAccess = (paramName = "user_id") => {
   return async (req, res, next) => {
     try {
@@ -42,6 +69,7 @@ const requireUserRecordAccess = (paramName = "user_id") => {
         );
       }
 
+      pinTargetToPath(req);
       const targetId = idOf(req.params[paramName]);
       // A malformed id is left to the route's validators (400, as today).
       if (!mongoose.Types.ObjectId.isValid(targetId)) return next();
@@ -65,20 +93,21 @@ const requireUserRecordAccess = (paramName = "user_id") => {
           .filter(Boolean)
       );
 
-      if (targetGroups.size > 0) {
+      // Without a resolved default group id we can't tell the AirQo group
+      // apart, so group-based access is skipped (fails closed).
+      const defaultGroupIds =
+        targetGroups.size > 0 ? await resolveDefaultGroupIds(rbacService) : null;
+
+      if (targetGroups.size > 0 && defaultGroupIds.size > 0) {
         const { groupPermissions = {} } =
           await rbacService.getUserPermissionsByContext(caller._id);
-        const defaultGroupId = idOf(
-          constants.DEFAULT_GROUP || constants.AIRQO_GROUP_ID
-        );
 
         const allowed = Object.entries(groupPermissions).some(
           ([groupId, permissions]) => {
             if (!targetGroups.has(groupId)) return false;
-            const needed =
-              groupId === defaultGroupId
-                ? DEFAULT_GROUP_MEMBER_PERMISSIONS
-                : MEMBER_VIEW_PERMISSIONS;
+            const needed = defaultGroupIds.has(groupId)
+              ? DEFAULT_GROUP_MEMBER_PERMISSIONS
+              : MEMBER_VIEW_PERMISSIONS;
             const held = new Set(
               (permissions || []).map((p) => String(p).toUpperCase())
             );

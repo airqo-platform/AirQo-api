@@ -11,14 +11,17 @@ const DEFAULT_GROUP = "60d21b4667d0d8992e610c93";
 
 describe("Middleware: requireUserRecordAccess", () => {
   let rbac, target, groupPermissions, requireUserRecordAccess, savedDefault;
+  let airqoGroup, lastReq;
 
-  const run = async (params = { user_id: TARGET }, user = { _id: CALLER }) => {
+  const run = async (
+    params = { user_id: TARGET },
+    user = { _id: CALLER },
+    query = {},
+    body = {}
+  ) => {
     const next = sinon.spy();
-    await requireUserRecordAccess("user_id")(
-      { user, params, query: {} },
-      {},
-      next
-    );
+    lastReq = { user, params, query, body };
+    await requireUserRecordAccess("user_id")(lastReq, {}, next);
     expect(next.calledOnce).to.equal(true);
     return next.firstCall.args[0];
   };
@@ -28,7 +31,11 @@ describe("Middleware: requireUserRecordAccess", () => {
     constants.DEFAULT_GROUP = DEFAULT_GROUP;
     target = { _id: TARGET, group_roles: [] };
     groupPermissions = {};
+    airqoGroup = null;
     rbac = {
+      getGroupModel: () => ({
+        findOne: () => ({ select: () => ({ lean: async () => airqoGroup }) }),
+      }),
       isSystemSuperAdmin: sinon.stub().resolves(false),
       getUserModel: () => ({
         findById: () => ({ select: () => ({ lean: async () => target }) }),
@@ -106,6 +113,48 @@ describe("Middleware: requireUserRecordAccess", () => {
     target = null;
     const err = await run();
     expect(err.statusCode || err.status).to.equal(403);
+  });
+
+  it("drops query/body selectors so the path id picks the record", async () => {
+    const other = "60d21b4667d0d8992e610c99";
+    const err = await run(
+      { user_id: CALLER },
+      { _id: CALLER },
+      { user: other, id: other, tenant: "airqo" },
+      { user: other }
+    );
+    expect(err).to.equal(undefined);
+    expect(lastReq.query).to.deep.equal({ tenant: "airqo" });
+    expect(lastReq.body).to.deep.equal({});
+  });
+
+  it("finds the AirQo group by title when DEFAULT_GROUP is not set", async () => {
+    constants.DEFAULT_GROUP = undefined;
+    const savedAlias = constants.AIRQO_GROUP_ID;
+    constants.AIRQO_GROUP_ID = undefined;
+    try {
+      airqoGroup = { _id: DEFAULT_GROUP };
+      target.group_roles = [{ group: DEFAULT_GROUP }];
+      groupPermissions = { [DEFAULT_GROUP]: ["MEMBER_VIEW"] };
+      const err = await run();
+      expect(err.statusCode || err.status).to.equal(403);
+    } finally {
+      constants.AIRQO_GROUP_ID = savedAlias;
+    }
+  });
+
+  it("fails closed on group access when the AirQo group can't be resolved", async () => {
+    constants.DEFAULT_GROUP = undefined;
+    const savedAlias = constants.AIRQO_GROUP_ID;
+    constants.AIRQO_GROUP_ID = undefined;
+    try {
+      target.group_roles = [{ group: ORG }];
+      groupPermissions = { [ORG]: ["MEMBER_VIEW"] };
+      const err = await run();
+      expect(err.statusCode || err.status).to.equal(403);
+    } finally {
+      constants.AIRQO_GROUP_ID = savedAlias;
+    }
   });
 
   it("returns 500 when the access check itself fails", async () => {
