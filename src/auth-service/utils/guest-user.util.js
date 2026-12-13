@@ -1,4 +1,5 @@
 const GuestUserModel = require("@models/GuestUser");
+const { pickSignupProfileFields } = require("@utils/common/signup-fields.util");
 const UserModel = require("@models/User");
 const httpStatus = require("http-status");
 const { logObject, logText, HttpError } = require("@utils/shared");
@@ -58,7 +59,8 @@ const guestUser = {
       // Layer the guest's stored identity fields under whatever the
       // client explicitly supplied — client-provided values always win,
       // guest data only fills in what's missing.
-      const registrationBody = { ...body };
+      // Only profile fields come from the caller (see signup-fields.util).
+      const registrationBody = pickSignupProfileFields(body);
       if (!registrationBody.firstName && guestUser.firstName) {
         registrationBody.firstName = guestUser.firstName;
       }

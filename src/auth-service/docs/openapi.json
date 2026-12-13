@@ -2748,16 +2748,6 @@
                   "long_organization": {
                     "type": "string"
                   },
-                  "privilege": {
-                    "enum": [
-                      "admin",
-                      "netmanager",
-                      "user",
-                      "super"
-                    ],
-                    "type": "string",
-                    "description": "the privilege value is not among the expected ones"
-                  },
                   "password": {
                     "minLength": 6,
                     "maxLength": 30,
@@ -25778,16 +25768,6 @@
                   "long_organization": {
                     "type": "string"
                   },
-                  "privilege": {
-                    "enum": [
-                      "admin",
-                      "netmanager",
-                      "user",
-                      "super"
-                    ],
-                    "type": "string",
-                    "description": "the privilege value is not among the expected ones"
-                  },
                   "password": {
                     "minLength": 6,
                     "maxLength": 30,
@@ -26013,16 +25993,6 @@
                   },
                   "long_organization": {
                     "type": "string"
-                  },
-                  "privilege": {
-                    "enum": [
-                      "admin",
-                      "netmanager",
-                      "user",
-                      "super"
-                    ],
-                    "type": "string",
-                    "description": "the privilege value is not among the expected ones"
                   },
                   "interests": {
                     "type": "array",
@@ -38409,16 +38379,6 @@
                   "long_organization": {
                     "type": "string"
                   },
-                  "privilege": {
-                    "enum": [
-                      "admin",
-                      "netmanager",
-                      "user",
-                      "super"
-                    ],
-                    "type": "string",
-                    "description": "the privilege value is not among the expected ones"
-                  },
                   "password": {
                     "minLength": 6,
                     "maxLength": 30,
@@ -45145,16 +45105,6 @@
                   "long_organization": {
                     "type": "string"
                   },
-                  "privilege": {
-                    "enum": [
-                      "admin",
-                      "netmanager",
-                      "user",
-                      "super"
-                    ],
-                    "type": "string",
-                    "description": "the privilege value is not among the expected ones"
-                  },
                   "password": {
                     "minLength": 6,
                     "maxLength": 30,
@@ -45380,16 +45330,6 @@
                   },
                   "long_organization": {
                     "type": "string"
-                  },
-                  "privilege": {
-                    "enum": [
-                      "admin",
-                      "netmanager",
-                      "user",
-                      "super"
-                    ],
-                    "type": "string",
-                    "description": "the privilege value is not among the expected ones"
                   },
                   "interests": {
                     "type": "array",
