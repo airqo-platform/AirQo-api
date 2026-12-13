@@ -80,6 +80,12 @@ function envConfig(env) {
       const v = parseInt(process.env.BYPASS_EXPIRY_REMINDER_LEAD_DAYS, 10);
       return Number.isFinite(v) && v > 0 ? v : 3;
     })(),
+    // While a client's activation request is pending, repeat requests within
+    // this many hours are recorded but don't email the owner or support again.
+    CLIENT_ACTIVATION_REQUEST_COOLDOWN_HOURS: (() => {
+      const v = parseInt(process.env.CLIENT_ACTIVATION_REQUEST_COOLDOWN_HOURS, 10);
+      return Number.isFinite(v) && v > 0 ? v : 24;
+    })(),
     // Group activity/audit log retention in days; 0 or unset = keep forever
     // (this is a compliance-relevant trail, so it doesn't auto-expire by default)
     ACTIVITY_LOG_RETENTION_DAYS: (() => {

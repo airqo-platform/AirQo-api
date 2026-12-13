@@ -71,6 +71,19 @@ const requireClientOwnership = async (req, res, next) => {
   }
 };
 
+// Only system admins may change a client's activation state (activate,
+// deactivate, decline). Owners request activation; they can't grant it.
+const requireSystemAdmin = async (req, res, next) => {
+  try {
+    const tenant = req.query.tenant || constants.DEFAULT_TENANT || "airqo";
+    const isAdmin = await RBACService.getInstance(tenant).isSystemSuperAdmin(req.user._id);
+    if (isAdmin) return next();
+    return next(new HttpError("Forbidden", httpStatus.FORBIDDEN, { message: "Only system administrators can change a client's activation status" }));
+  } catch (error) {
+    next(new HttpError("Internal Server Error", httpStatus.INTERNAL_SERVER_ERROR, { message: error.message }));
+  }
+};
+
 router.get(
   "/",
   clientValidations.list,
@@ -108,8 +121,16 @@ router.post(
   "/activate/:client_id",
   clientValidations.activateClient,
   enhancedJWTAuth,
-  requireClientOwnership,
+  requireSystemAdmin,
   createClientController.activateClient
+);
+
+router.post(
+  "/decline-activation/:client_id",
+  clientValidations.declineClientActivation,
+  enhancedJWTAuth,
+  requireSystemAdmin,
+  createClientController.declineClientActivation
 );
 
 router.get(

@@ -277,6 +277,37 @@
             "type": "string",
             "pattern": "^[0-9a-fA-F]{24}$"
           },
+          "activationRequest": {
+            "type": "object",
+            "properties": {
+              "declineReason": {
+                "type": "string"
+              },
+              "requestCount": {
+                "type": "number"
+              },
+              "requestedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "reviewedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "reviewedBy": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{24}$"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "approved",
+                  "declined"
+                ]
+              }
+            }
+          },
           "allowed_origins": {
             "type": "array",
             "items": {
@@ -9370,6 +9401,72 @@
                 "required": [
                   "isActive"
                 ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v2/users/clients/decline-activation/{client_id}": {
+      "post": {
+        "tags": [
+          "clients"
+        ],
+        "summary": "Clients: decline client activation",
+        "operationId": "clientsDeclineClientActivation",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "description": "client_id must be an object ID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "declined_client": {},
+                    "message": {
+                      "type": "string"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "nullable": true,
+                    "description": "reason must be a string"
+                  }
+                }
               }
             }
           }
