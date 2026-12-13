@@ -31,6 +31,8 @@ const {
   requireGroupMembership,
   debugPermissions,
 } = require("@middleware/permissionAuth");
+const { requireSystemAdmin } = require("@middleware/adminAccess");
+const { requireUserRecordAccess } = require("@middleware/user-access");
 
 router.use(headers);
 
@@ -626,7 +628,14 @@ router.get(
   userController.verifyEmail,
 );
 
-router.get("/", userValidations.tenant, enhancedJWTAuth, userController.list);
+// Listing every account is for system admins only (Nexus System -> Users).
+router.get(
+  "/",
+  userValidations.tenant,
+  enhancedJWTAuth,
+  requireSystemAdmin(),
+  userController.list,
+);
 
 router.post(
   "/registerUser",
@@ -849,6 +858,7 @@ router.get(
   userValidations.getUser,
   pagination(),
   enhancedJWTAuth,
+  requireUserRecordAccess("user_id"),
   userController.list,
 );
 
