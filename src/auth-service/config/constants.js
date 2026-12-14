@@ -86,6 +86,34 @@ function envConfig(env) {
       const v = parseInt(process.env.CLIENT_ACTIVATION_REQUEST_COOLDOWN_HOURS, 10);
       return Number.isFinite(v) && v > 0 ? v : 24;
     })(),
+    // Sign-up bot protection on POST /, /register and /registerUser (v2+v3).
+    // "monitor" (default) only logs what would be limited or flagged, so
+    // limits can be sized from real traffic before "enforce" is switched on;
+    // "off" disables it.
+    SIGNUP_PROTECTION_MODE: (() => {
+      const v = String(process.env.SIGNUP_PROTECTION_MODE || "")
+        .trim()
+        .toLowerCase();
+      return ["off", "monitor", "enforce"].includes(v) ? v : "monitor";
+    })(),
+    SIGNUP_RATE_LIMIT_MAX: (() => {
+      const v = parseInt(process.env.SIGNUP_RATE_LIMIT_MAX, 10);
+      return Number.isFinite(v) && v > 0 ? v : 10;
+    })(),
+    SIGNUP_RATE_LIMIT_WINDOW_MINUTES: (() => {
+      const v = parseInt(process.env.SIGNUP_RATE_LIMIT_WINDOW_MINUTES, 10);
+      return Number.isFinite(v) && v > 0 ? v : 60;
+    })(),
+    // In enforce mode, also reject sign-ups that send no captchaToken. Leave
+    // false until every sign-up frontend sends one.
+    SIGNUP_CAPTCHA_REQUIRED: parseBool(
+      process.env.SIGNUP_CAPTCHA_REQUIRED,
+      false,
+    ),
+    // Extra email domains to flag (never block) at sign-up, comma-separated.
+    SIGNUP_RISKY_EMAIL_DOMAINS: parseCSV(
+      process.env.SIGNUP_RISKY_EMAIL_DOMAINS,
+    ).map((d) => d.toLowerCase()),
     // Group activity/audit log retention in days; 0 or unset = keep forever
     // (this is a compliance-relevant trail, so it doesn't auto-expire by default)
     ACTIVITY_LOG_RETENTION_DAYS: (() => {

@@ -107,7 +107,20 @@ const createLimiterConfig = (options, useRedis = false) => {
     },
 
     // Custom handler for when limit is exceeded
-    handler: (req, res) => {
+    handler: (req, res, next) => {
+      // Monitor-only limiters log what they would have blocked and let the
+      // request through (used to size a limit from real traffic first).
+      if (typeof options.monitorOnly === "function" && options.monitorOnly()) {
+        logger.info(
+          `[${options.prefix}] monitor: limit of ${options.max} per ${Math.round(
+            options.windowMs / 60000,
+          )} min exceeded`,
+          { path: req.path, method: req.method },
+        );
+        if (typeof options.onMonitor === "function") options.onMonitor(req);
+        return next();
+      }
+
       const retryAfter = Math.ceil(options.windowMs / 1000);
 
       logger.warn(`Rate limit exceeded for ${req.ip} on ${options.prefix}`, {
@@ -271,6 +284,27 @@ const registrationLimiter = createDynamicLimiter({
     "Too many registration attempts from this IP. Please try again in 1 hour.",
 });
 
+// Sign-up limiter for the main registration routes. Sized by env and
+// monitor-only unless SIGNUP_PROTECTION_MODE is "enforce" (see
+// middleware/signup-protection.js).
+const signupLimiter = createDynamicLimiter({
+  windowMs: constants.SIGNUP_RATE_LIMIT_WINDOW_MINUTES * 60 * 1000,
+  max: constants.SIGNUP_RATE_LIMIT_MAX,
+  prefix: "signup",
+  message: "Too many sign-up attempts. Please try again later.",
+  monitorOnly: () => constants.SIGNUP_PROTECTION_MODE !== "enforce",
+  // stdout, so `kubectl logs` shows it (the app log goes to a file).
+  onMonitor: (req) =>
+    console.log(
+      JSON.stringify({
+        tag: "signup-protection",
+        event: "rate_limit_exceeded",
+        mode: "monitor",
+        path: String(req.originalUrl || req.path || "").split("?")[0],
+      }),
+    ),
+});
+
 const loginLimiter = createDynamicLimiter({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 10, // 10 requests per window
@@ -411,6 +445,7 @@ module.exports = {
   login: conditionalRateLimiter(loginLimiter),
   brandedLogin: conditionalRateLimiter(brandedLoginLimiter),
   registration: conditionalRateLimiter(registrationLimiter),
+  signup: conditionalRateLimiter(signupLimiter),
   passwordReset: conditionalRateLimiter(passwordResetLimiter),
   apiGeneral: conditionalRateLimiter(apiLimiter),
   emailVerification: conditionalRateLimiter(emailVerificationLimiter),

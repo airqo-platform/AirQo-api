@@ -562,6 +562,10 @@ const verifyMobileEmail = [
 const registerUser = [
   validateTenant,
   [
+    body("captchaToken")
+      .optional()
+      .isString()
+      .withMessage("captchaToken must be a string if provided"),
     body("firstName")
       .exists()
       .withMessage("firstName is missing in your request")
@@ -606,6 +610,10 @@ const registerUser = [
 const createUser = [
   validateTenant,
   [
+    body("captchaToken")
+      .optional()
+      .isString()
+      .withMessage("captchaToken must be a string if provided"),
     body("firstName")
       .exists()
       .withMessage("firstName is missing in your request")
