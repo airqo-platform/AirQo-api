@@ -8,7 +8,39 @@ const log4js = require("log4js");
 const logger = log4js.getLogger(`${constants.ENVIRONMENT} -- rate-limiter`);
 
 // Cache for limiters to avoid recreating them constantly
+const rangeCheck = require("ip-range-check");
+
 const limiterCache = new Map();
+
+// RATE_LIMIT_WHITELIST is a comma-separated env string of IPs and CIDR
+// ranges. Match whole entries (exact IP or inside a range); a plain string
+// .includes() would let any IP that is a substring of an entry through and
+// never match a range.
+const whitelistEntries = () => {
+  const raw = constants.RATE_LIMIT_WHITELIST;
+  const list = Array.isArray(raw)
+    ? raw
+    : typeof raw === "string"
+      ? raw.split(",")
+      : [];
+  return list.map((entry) => String(entry).trim()).filter(Boolean);
+};
+
+const isWhitelistedIp = (ip) => {
+  if (!ip) return false;
+  const candidates = [...new Set([String(ip), String(ip).replace(/^::ffff:/, "")])];
+  return whitelistEntries().some((entry) =>
+    candidates.some((candidate) => {
+      if (candidate === entry) return true;
+      if (!entry.includes("/")) return false;
+      try {
+        return rangeCheck(candidate, entry);
+      } catch (error) {
+        return false;
+      }
+    }),
+  );
+};
 
 // Enhanced Redis availability check
 // `redis` here is the wrapper exported by @config/redis, not the raw client —
@@ -148,12 +180,11 @@ const createLimiterConfig = (options, useRedis = false) => {
 
       // Skip for whitelisted IPs (if configured). Use the same trusted header
       // extraction as keyGenerator so whitelist checks can't be bypassed via XFF.
-      const whitelistedIPs = constants.RATE_LIMIT_WHITELIST || [];
       const clientIp =
         req.headers["x-client-ip"] ||
         req.headers["x-client-original-ip"] ||
         req.ip;
-      if (whitelistedIPs.includes(clientIp)) {
+      if (isWhitelistedIp(clientIp)) {
         return true;
       }
 
@@ -446,6 +477,7 @@ module.exports = {
   brandedLogin: conditionalRateLimiter(brandedLoginLimiter),
   registration: conditionalRateLimiter(registrationLimiter),
   signup: conditionalRateLimiter(signupLimiter),
+  isWhitelistedIp,
   passwordReset: conditionalRateLimiter(passwordResetLimiter),
   apiGeneral: conditionalRateLimiter(apiLimiter),
   emailVerification: conditionalRateLimiter(emailVerificationLimiter),

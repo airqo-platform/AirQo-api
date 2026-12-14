@@ -224,3 +224,37 @@ describe("Rate limiter: sign-up limiter monitor mode", () => {
     expect(statuses[statuses.length - 1]).to.equal(429);
   });
 });
+
+describe("Rate limiter: IP whitelist matching", () => {
+  let saved;
+  const { isWhitelistedIp } = require("@middleware/rate-limiter");
+
+  beforeEach(() => {
+    saved = constants.RATE_LIMIT_WHITELIST;
+    constants.RATE_LIMIT_WHITELIST = "34.78.78.202, 10.240.0.0/24,127.0.0.1";
+  });
+
+  afterEach(() => {
+    constants.RATE_LIMIT_WHITELIST = saved;
+  });
+
+  it("matches exact IPs and IPs inside CIDR ranges", () => {
+    expect(isWhitelistedIp("34.78.78.202")).to.equal(true);
+    expect(isWhitelistedIp("10.240.0.17")).to.equal(true);
+    expect(isWhitelistedIp("::ffff:127.0.0.1")).to.equal(true);
+  });
+
+  it("does not match IPs that are only substrings of an entry", () => {
+    expect(isWhitelistedIp("4.78.78.20")).to.equal(false);
+    expect(isWhitelistedIp("7.0.0.1")).to.equal(false);
+    expect(isWhitelistedIp("10.240.1.1")).to.equal(false);
+  });
+
+  it("handles a missing whitelist, an array form and empty IPs", () => {
+    constants.RATE_LIMIT_WHITELIST = undefined;
+    expect(isWhitelistedIp("127.0.0.1")).to.equal(false);
+    constants.RATE_LIMIT_WHITELIST = ["203.0.113.0/28"];
+    expect(isWhitelistedIp("203.0.113.5")).to.equal(true);
+    expect(isWhitelistedIp(undefined)).to.equal(false);
+  });
+});
