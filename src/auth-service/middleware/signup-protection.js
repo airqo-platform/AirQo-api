@@ -132,8 +132,18 @@ const signupCaptcha = (req, res, next) => {
     report("captcha_missing", path);
     return next();
   }
+  // verify() always settles (its hCaptcha call has a deadline); continue
+  // exactly once whatever it reports. A 400 is a rejected token; anything
+  // else (timeout, network, config) is an error reaching hCaptcha.
+  let continued = false;
   return captchaMiddleware.verify(req, res, (error) => {
-    report(error ? "captcha_failed" : "captcha_passed", path);
+    if (continued) return;
+    continued = true;
+    const status = error && (error.statusCode || error.status);
+    report(
+      !error ? "captcha_passed" : status === 400 ? "captcha_failed" : "captcha_error",
+      path
+    );
     next();
   });
 };

@@ -42,6 +42,11 @@ const isWhitelistedIp = (ip) => {
   );
 };
 
+// The client IP as set by HAProxy (never x-forwarded-for, which clients can
+// inject), falling back to req.ip.
+const trustedClientIp = (req) =>
+  req.headers["x-client-ip"] || req.headers["x-client-original-ip"] || req.ip;
+
 // Enhanced Redis availability check
 // `redis` here is the wrapper exported by @config/redis, not the raw client —
 // it has no isOpen/isReady of its own (those previously always evaluated
@@ -128,15 +133,16 @@ const createLimiterConfig = (options, useRedis = false) => {
     validate: { trustProxy: false, keyGeneratorIpFallback: false },
 
     // Key by the HAProxy-set header. x-forwarded-for is intentionally avoided
-    // because clients can inject arbitrary values into it.
-    keyGenerator: (req) => {
-      const ip =
-        req.headers["x-client-ip"] ||
-        req.headers["x-client-original-ip"] ||
-        req.ip;
-      const userAgent = req.headers["user-agent"] || "unknown";
-      return `${ip}:${userAgent.slice(0, 50)}`;
-    },
+    // because clients can inject arbitrary values into it. A limiter can pass
+    // its own keyGenerator; the default (IP + User-Agent) is unchanged.
+    keyGenerator:
+      typeof options.keyGenerator === "function"
+        ? options.keyGenerator
+        : (req) => {
+            const ip = trustedClientIp(req);
+            const userAgent = req.headers["user-agent"] || "unknown";
+            return `${ip}:${userAgent.slice(0, 50)}`;
+          },
 
     // Custom handler for when limit is exceeded
     handler: (req, res, next) => {
@@ -324,6 +330,8 @@ const signupLimiter = createDynamicLimiter({
   prefix: "signup",
   message: "Too many sign-up attempts. Please try again later.",
   monitorOnly: () => constants.SIGNUP_PROTECTION_MODE !== "enforce",
+  // Count by client IP only: a bot can rotate its User-Agent freely.
+  keyGenerator: (req) => `signup:${trustedClientIp(req)}`,
   // stdout, so `kubectl logs` shows it (the app log goes to a file).
   onMonitor: (req) =>
     console.log(

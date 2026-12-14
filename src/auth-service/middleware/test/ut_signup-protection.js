@@ -79,11 +79,25 @@ describe("Middleware: signup-protection", () => {
     });
 
     it("does not block a failed token, only records it", () => {
-      captcha.verify.callsFake((q, s, n) => n(new Error("bad captcha")));
+      captcha.verify.callsFake((q, s, n) =>
+        n(Object.assign(new Error("bad captcha"), { statusCode: 400 }))
+      );
       const next = sinon.spy();
       mod.signupCaptcha(req({ captchaToken: "bad" }), {}, next);
       expect(next.calledOnceWithExactly()).to.equal(true);
       expect(events()[0].event).to.equal("captcha_failed");
+    });
+
+    it("records a timeout as captcha_error and continues exactly once", () => {
+      captcha.verify.callsFake((q, s, n) => {
+        const err = Object.assign(new Error("timeout"), { statusCode: 500 });
+        n(err);
+        n(err);
+      });
+      const next = sinon.spy();
+      mod.signupCaptcha(req({ captchaToken: "slow" }), {}, next);
+      expect(next.calledOnceWithExactly()).to.equal(true);
+      expect(events().map((e) => e.event)).to.deep.equal(["captcha_error"]);
     });
 
     it("records a passing token", () => {
@@ -190,14 +204,14 @@ describe("Rate limiter: sign-up limiter monitor mode", () => {
     return a;
   };
 
-  const burst = async (a, agent, count) => {
+  const burst = async (a, agent, count, ip) => {
     const statuses = [];
     for (let i = 0; i < count; i++) {
       // A documentation-range client IP, so a local whitelist can't skip it.
       const res = await request(a)
         .post("/signup")
         .set("User-Agent", agent)
-        .set("x-client-ip", "203.0.113.7");
+        .set("x-client-ip", ip);
       statuses.push(res.status);
     }
     return statuses;
@@ -208,9 +222,25 @@ describe("Rate limiter: sign-up limiter monitor mode", () => {
     const statuses = await burst(
       app(),
       `monitor-${Date.now()}`,
-      constants.SIGNUP_RATE_LIMIT_MAX + 2
+      constants.SIGNUP_RATE_LIMIT_MAX + 2,
+      "203.0.113.7"
     );
     expect(statuses.every((s) => s === 201)).to.equal(true);
+  });
+
+  it("counts by client IP, so rotating the User-Agent doesn't reset it", async () => {
+    constants.SIGNUP_PROTECTION_MODE = "enforce";
+    const a = app();
+    const ip = "203.0.113.42";
+    const statuses = [];
+    for (let i = 0; i <= constants.SIGNUP_RATE_LIMIT_MAX; i++) {
+      const res = await request(a)
+        .post("/signup")
+        .set("User-Agent", `rotating-${Date.now()}-${i}`)
+        .set("x-client-ip", ip);
+      statuses.push(res.status);
+    }
+    expect(statuses[statuses.length - 1]).to.equal(429);
   });
 
   it("returns 429 past the limit in enforce mode", async () => {
@@ -218,7 +248,8 @@ describe("Rate limiter: sign-up limiter monitor mode", () => {
     const statuses = await burst(
       app(),
       `enforce-${Date.now()}`,
-      constants.SIGNUP_RATE_LIMIT_MAX + 1
+      constants.SIGNUP_RATE_LIMIT_MAX + 1,
+      "203.0.113.8"
     );
     expect(statuses.slice(0, -1).every((s) => s === 201)).to.equal(true);
     expect(statuses[statuses.length - 1]).to.equal(429);
