@@ -471,6 +471,7 @@ All three are different metrics measuring different things.
 
 ### For Team Members
 
+**Reading the Vertex Device Health cards**: See [DEVICE_HEALTH_CARDS_GUIDE.md](./DEVICE_HEALTH_CARDS_GUIDE.md)
 **Technical Details**: See `DEVICE_STATUS_AND_ACCURACY_TRACKING.md`
 **API Documentation**: Platform API docs
 **Job Implementation**:
@@ -498,4 +499,4 @@ All three are different metrics measuring different things.
 ---
 
 _Document Version: 1.0_  
-_Last Updated: November 16, 2025_
+_Last Updated: December 15, 2026_
