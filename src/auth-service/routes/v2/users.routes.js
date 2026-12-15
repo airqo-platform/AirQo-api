@@ -21,6 +21,7 @@ const {
 } = require("@middleware/passport");
 const rateLimiter = require("@middleware/rate-limiter");
 const captchaMiddleware = require("@middleware/captcha");
+const { signupProtection } = require("@middleware/signup-protection");
 const analyticsMiddleware = require("@middleware/analytics");
 const { trackApiUsage } = require("@middleware/usage-tracker.middleware");
 
@@ -639,11 +640,17 @@ router.get(
 
 router.post(
   "/registerUser",
+  ...signupProtection,
   userValidations.registerUser,
   userController.register,
 );
 
-router.post("/", userValidations.createUser, userController.create);
+router.post(
+  "/",
+  ...signupProtection,
+  userValidations.createUser,
+  userController.create,
+);
 
 router.put(
   "/updatePasswordViaEmail",
@@ -693,6 +700,7 @@ router.post(
 
 router.post(
   "/register",
+  ...signupProtection,
   userValidations.createUser,
   userController.registerMobileUser,
 );

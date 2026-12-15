@@ -8,7 +8,44 @@ const log4js = require("log4js");
 const logger = log4js.getLogger(`${constants.ENVIRONMENT} -- rate-limiter`);
 
 // Cache for limiters to avoid recreating them constantly
+const rangeCheck = require("ip-range-check");
+
 const limiterCache = new Map();
+
+// RATE_LIMIT_WHITELIST is a comma-separated env string of IPs and CIDR
+// ranges. Match whole entries (exact IP or inside a range); a plain string
+// .includes() would let any IP that is a substring of an entry through and
+// never match a range.
+const whitelistEntries = () => {
+  const raw = constants.RATE_LIMIT_WHITELIST;
+  const list = Array.isArray(raw)
+    ? raw
+    : typeof raw === "string"
+      ? raw.split(",")
+      : [];
+  return list.map((entry) => String(entry).trim()).filter(Boolean);
+};
+
+const isWhitelistedIp = (ip) => {
+  if (!ip) return false;
+  const candidates = [...new Set([String(ip), String(ip).replace(/^::ffff:/, "")])];
+  return whitelistEntries().some((entry) =>
+    candidates.some((candidate) => {
+      if (candidate === entry) return true;
+      if (!entry.includes("/")) return false;
+      try {
+        return rangeCheck(candidate, entry);
+      } catch (error) {
+        return false;
+      }
+    }),
+  );
+};
+
+// The client IP as set by HAProxy (never x-forwarded-for, which clients can
+// inject), falling back to req.ip.
+const trustedClientIp = (req) =>
+  req.headers["x-client-ip"] || req.headers["x-client-original-ip"] || req.ip;
 
 // Enhanced Redis availability check
 // `redis` here is the wrapper exported by @config/redis, not the raw client —
@@ -96,18 +133,32 @@ const createLimiterConfig = (options, useRedis = false) => {
     validate: { trustProxy: false, keyGeneratorIpFallback: false },
 
     // Key by the HAProxy-set header. x-forwarded-for is intentionally avoided
-    // because clients can inject arbitrary values into it.
-    keyGenerator: (req) => {
-      const ip =
-        req.headers["x-client-ip"] ||
-        req.headers["x-client-original-ip"] ||
-        req.ip;
-      const userAgent = req.headers["user-agent"] || "unknown";
-      return `${ip}:${userAgent.slice(0, 50)}`;
-    },
+    // because clients can inject arbitrary values into it. A limiter can pass
+    // its own keyGenerator; the default (IP + User-Agent) is unchanged.
+    keyGenerator:
+      typeof options.keyGenerator === "function"
+        ? options.keyGenerator
+        : (req) => {
+            const ip = trustedClientIp(req);
+            const userAgent = req.headers["user-agent"] || "unknown";
+            return `${ip}:${userAgent.slice(0, 50)}`;
+          },
 
     // Custom handler for when limit is exceeded
-    handler: (req, res) => {
+    handler: (req, res, next) => {
+      // Monitor-only limiters log what they would have blocked and let the
+      // request through (used to size a limit from real traffic first).
+      if (typeof options.monitorOnly === "function" && options.monitorOnly()) {
+        logger.info(
+          `[${options.prefix}] monitor: limit of ${options.max} per ${Math.round(
+            options.windowMs / 60000,
+          )} min exceeded`,
+          { path: req.path, method: req.method },
+        );
+        if (typeof options.onMonitor === "function") options.onMonitor(req);
+        return next();
+      }
+
       const retryAfter = Math.ceil(options.windowMs / 1000);
 
       logger.warn(`Rate limit exceeded for ${req.ip} on ${options.prefix}`, {
@@ -135,12 +186,11 @@ const createLimiterConfig = (options, useRedis = false) => {
 
       // Skip for whitelisted IPs (if configured). Use the same trusted header
       // extraction as keyGenerator so whitelist checks can't be bypassed via XFF.
-      const whitelistedIPs = constants.RATE_LIMIT_WHITELIST || [];
       const clientIp =
         req.headers["x-client-ip"] ||
         req.headers["x-client-original-ip"] ||
         req.ip;
-      if (whitelistedIPs.includes(clientIp)) {
+      if (isWhitelistedIp(clientIp)) {
         return true;
       }
 
@@ -269,6 +319,29 @@ const registrationLimiter = createDynamicLimiter({
   prefix: "registration",
   message:
     "Too many registration attempts from this IP. Please try again in 1 hour.",
+});
+
+// Sign-up limiter for the main registration routes. Sized by env and
+// monitor-only unless SIGNUP_PROTECTION_MODE is "enforce" (see
+// middleware/signup-protection.js).
+const signupLimiter = createDynamicLimiter({
+  windowMs: constants.SIGNUP_RATE_LIMIT_WINDOW_MINUTES * 60 * 1000,
+  max: constants.SIGNUP_RATE_LIMIT_MAX,
+  prefix: "signup",
+  message: "Too many sign-up attempts. Please try again later.",
+  monitorOnly: () => constants.SIGNUP_PROTECTION_MODE !== "enforce",
+  // Count by client IP only: a bot can rotate its User-Agent freely.
+  keyGenerator: (req) => `signup:${trustedClientIp(req)}`,
+  // stdout, so `kubectl logs` shows it (the app log goes to a file).
+  onMonitor: (req) =>
+    console.log(
+      JSON.stringify({
+        tag: "signup-protection",
+        event: "rate_limit_exceeded",
+        mode: "monitor",
+        path: String(req.originalUrl || req.path || "").split("?")[0],
+      }),
+    ),
 });
 
 const loginLimiter = createDynamicLimiter({
@@ -411,6 +484,8 @@ module.exports = {
   login: conditionalRateLimiter(loginLimiter),
   brandedLogin: conditionalRateLimiter(brandedLoginLimiter),
   registration: conditionalRateLimiter(registrationLimiter),
+  signup: conditionalRateLimiter(signupLimiter),
+  isWhitelistedIp,
   passwordReset: conditionalRateLimiter(passwordResetLimiter),
   apiGeneral: conditionalRateLimiter(apiLimiter),
   emailVerification: conditionalRateLimiter(emailVerificationLimiter),
