@@ -13,7 +13,7 @@ The Home page shows a **Total Devices** card and four status cards. Each device 
 Each status depends on two questions:
 
 1. **Is the device still sending readings?**
-2. **Do we have recent calibrated (quality-checked) data for it?**
+2. **Do we have recent calibrated (quality-checked) data for it?** This applies to deployed, fixed-location devices. See [Mobile and not-yet-deployed devices](#mobile-and-not-yet-deployed-devices) below.
 
 | Card                    | Is the device sending readings? | Do we have recent calibrated data? | In plain words                                                                    |
 | ----------------------- | ------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------- |
@@ -21,6 +21,15 @@ Each status depends on two questions:
 | 🔵 **Transmitting**     | Yes                             | Not yet                            | Sending readings, but our quality checks haven't finished on the latest data yet. |
 | 🟡 **Data Available**   | No                              | Yes                                | Has gone quiet very recently. Its latest calibrated data can still be used.       |
 | ⚪ **Not Transmitting** | No                              | No                                 | Offline. No recent data.                                                          |
+
+### Mobile and not-yet-deployed devices
+
+Mobile devices (for example, vehicle-mounted ones) and devices not yet deployed at a site are not checked for calibrated data. Their status is based only on whether they are sending readings:
+
+- Sending readings → **Operational**
+- Not sending → **Not Transmitting**
+
+So for these devices, **Operational** means "sending readings". It does **not** mean calibrated data is available.
 
 ---
 
@@ -47,7 +56,7 @@ Each status depends on two questions:
 Read this as:
 
 - All **60** devices are sending readings (32 + 28).
-- **32** already have calibrated data ready to use.
+- **32** are Operational: calibrated data is ready for the deployed ones, and the mobile or not-yet-deployed ones are sending readings.
 - **0** are offline.
 
 ---
@@ -57,7 +66,7 @@ Read this as:
 | If you want to say…                     | Use                               |
 | --------------------------------------- | --------------------------------- |
 | How many devices are online             | **Operational + Transmitting**    |
-| How many devices have usable data       | **Operational + Data Available**  |
+| How many devices have recent data       | **Operational + Data Available** (for mobile and not-yet-deployed devices this is raw readings, not calibrated data) |
 | How many devices need attention         | **Not Transmitting**              |
 | How many devices are fully working      | **Operational**                   |
 
