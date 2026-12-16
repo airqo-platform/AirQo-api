@@ -175,7 +175,7 @@ Readings for those devices are keyed by registry device id rather than a ThingSp
 | `DELETE` | `/api/v1/firmware/{id}` | Delete firmware version |
 
 #### Device access (`/api/v1/device-access`)
-Called by devices themselves. The gateway lets this path through without a sign-in or API token, so Beacon checks every request: the device sends its number (ThingSpeak channel ID) in `X-Device-Number` and its read key in `X-Device-Key`, and only gets answers about itself. A wrong key and an unknown device both get 401; repeated failures get 429 with `Retry-After`. Add new device routes to this router so they get the same check.
+Called by devices themselves. On staging, the gateway lets this path through without a sign-in or API token. Production's gateway does not yet, so requests there also need an AirQo API token. On both, Beacon checks every request: the device sends its number (ThingSpeak channel ID) in `X-Device-Number` and its read key in `X-Device-Key`, and only gets answers about itself. A wrong key and an unknown device both get 401; repeated failures get 429 with `Retry-After`. Add new device routes to this router so they get the same check.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|

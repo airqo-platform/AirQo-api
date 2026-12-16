@@ -1,8 +1,9 @@
 """
 Routes that devices call themselves, with their own key instead of a person's sign-in.
 
-The platform gateway lets /api/v1/beacon/device-access/ through without an AirQo
-sign-in or API token, so these routes are the only check. Every route here sits
+The staging gateway lets /api/v1/beacon/device-access/ through without an AirQo
+sign-in or API token, so there these routes are the only check. Production's does
+not yet: requests there need an API token as well. Every route here sits
 behind authenticated_device (set on the router, so a new route cannot skip it):
 the device sends its number (ThingSpeak channel ID) and its read key in the
 X-Device-Number and X-Device-Key headers, and gets answers about itself only.
@@ -67,15 +68,24 @@ def _recent_failures(bucket: str, now: float) -> Deque[float]:
     return times
 
 
-def _buckets(address: str, device_number: Optional[str]):
-    number = (device_number or "").strip()[:20]
+def _parse_device_number(value: Optional[str]) -> Optional[int]:
+    """The number in the header, or None if no device can have it."""
+    try:
+        number = int((value or "").strip())
+    except ValueError:
+        return None
+    return number if 0 < number <= MAX_DEVICE_NUMBER else None
+
+
+def _buckets(address: str, number: Optional[int]):
+    # The parsed number, so that "1001" and "01001" count as the same device
     return ((f"{address}|{number}", MAX_FAILURES), (address, MAX_ADDRESS_FAILURES))
 
 
-def _check_not_blocked(address: str, device_number: Optional[str]) -> None:
+def _check_not_blocked(address: str, number: Optional[int]) -> None:
     now = time.monotonic()
     with _failures_lock:
-        for bucket, limit in _buckets(address, device_number):
+        for bucket, limit in _buckets(address, number):
             times = _recent_failures(bucket, now)
             if len(times) >= limit:
                 retry_after = int(FAILURE_WINDOW_S - (now - times[0])) + 1
@@ -86,13 +96,13 @@ def _check_not_blocked(address: str, device_number: Optional[str]) -> None:
                 )
 
 
-def _count_failure(address: str, device_number: Optional[str]) -> None:
+def _count_failure(address: str, number: Optional[int]) -> None:
     now = time.monotonic()
     with _failures_lock:
         if len(_failures) > MAX_TRACKED:
             for bucket in [b for b, t in _failures.items() if not t or now - t[-1] > FAILURE_WINDOW_S]:
                 del _failures[bucket]
-        for bucket, _ in _buckets(address, device_number):
+        for bucket, _ in _buckets(address, number):
             _recent_failures(bucket, now)
             _failures[bucket].append(now)
 
@@ -115,15 +125,8 @@ def authenticated_device(
     reveal which devices exist.
     """
     address = _client_address(request)
-    _check_not_blocked(address, device_number)
-
-    number: Optional[int] = None
-    try:
-        number = int((device_number or "").strip())
-    except ValueError:
-        number = None
-    if number is not None and not 0 < number <= MAX_DEVICE_NUMBER:
-        number = None
+    number = _parse_device_number(device_number)
+    _check_not_blocked(address, number)
     key = (device_key or "").strip()
 
     device = None
@@ -135,7 +138,7 @@ def authenticated_device(
                 break
 
     if device is None:
-        _count_failure(address, device_number)
+        _count_failure(address, number)
         logger.warning("device-access: rejected device number %r from %s", device_number, address)
         raise HTTPException(
             status_code=401,
