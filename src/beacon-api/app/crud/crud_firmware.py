@@ -182,19 +182,17 @@ class CRUDFirmware(CRUDBase[Firmware, FirmwareCreate, FirmwareUpdate]):
         
         return self.create(db=db, obj_in=firmware_create)
     
-    def download_firmware_file(
+    def _firmware_blob(
         self,
         db: Session,
         *,
         firmware_id: uuid_pkg.UUID,
         file_type: str,
         bucket_name: Optional[str] = None,
-        credentials=None,
-        range_start: Optional[int] = None,
-        range_end: Optional[int] = None
-    ) -> Tuple[bytes, int, str, Optional[int], Optional[int]]:
+        credentials=None
+    ):
         """
-        Download firmware file from GCS.
+        The stored file with its metadata (size) loaded, but not its contents.
         """
         firmware = self.get(db, id=firmware_id)
         if not firmware:
@@ -226,7 +224,44 @@ class CRUDFirmware(CRUDBase[Firmware, FirmwareCreate, FirmwareUpdate]):
         bucket = storage_client.bucket(bucket_name or settings.GCS_BUCKET_NAME)
         blob = bucket.blob(blob_path)
         blob.reload()
-        
+        return blob
+    
+    def get_firmware_file_size(
+        self,
+        db: Session,
+        *,
+        firmware_id: uuid_pkg.UUID,
+        file_type: str,
+        bucket_name: Optional[str] = None,
+        credentials=None
+    ) -> int:
+        """
+        Size of a firmware file in bytes, read without downloading it.
+        """
+        return self._firmware_blob(
+            db, firmware_id=firmware_id, file_type=file_type,
+            bucket_name=bucket_name, credentials=credentials
+        ).size
+    
+    def download_firmware_file(
+        self,
+        db: Session,
+        *,
+        firmware_id: uuid_pkg.UUID,
+        file_type: str,
+        bucket_name: Optional[str] = None,
+        credentials=None,
+        range_start: Optional[int] = None,
+        range_end: Optional[int] = None
+    ) -> Tuple[bytes, int, str, Optional[int], Optional[int]]:
+        """
+        Download firmware file from GCS. range_start and range_end are the
+        first and last byte to include, as in an HTTP Range header.
+        """
+        blob = self._firmware_blob(
+            db, firmware_id=firmware_id, file_type=file_type,
+            bucket_name=bucket_name, credentials=credentials
+        )
         file_size = blob.size
         
         # Handle range requests
@@ -244,43 +279,12 @@ class CRUDFirmware(CRUDBase[Firmware, FirmwareCreate, FirmwareUpdate]):
                     detail=f"Range not satisfiable. File size: {file_size}"
                 )
             
-            # Download the specified range
-            file_data = blob.download_as_bytes(start=range_start, end=range_end + 1)
-            return file_data, file_size, blob_path, range_start, range_end
+            # Download the specified range (GCS includes the end byte too)
+            file_data = blob.download_as_bytes(start=range_start, end=range_end)
+            return file_data, file_size, blob.name, range_start, range_end
         else:
             # Download entire file
             file_data = blob.download_as_bytes()
-            return file_data, file_size, blob_path, None, None
-    
-    def download_firmware_file_by_version(
-        self,
-        db: Session,
-        *,
-        firmware_version: str,
-        file_type: str,
-        bucket_name: Optional[str] = None,
-        credentials=None,
-        range_start: Optional[int] = None,
-        range_end: Optional[int] = None
-    ) -> Tuple[bytes, int, str, Optional[int], Optional[int]]:
-        """
-        Download firmware file by version string.
-        """
-        firmware = self.get_by_version(db, firmware_version=firmware_version)
-        if not firmware:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Firmware version {firmware_version} not found."
-            )
-        
-        return self.download_firmware_file(
-            db=db,
-            firmware_id=firmware.id,
-            file_type=file_type,
-            bucket_name=bucket_name,
-            credentials=credentials,
-            range_start=range_start,
-            range_end=range_end
-        )
+            return file_data, file_size, blob.name, None, None
 
 crud_firmware = CRUDFirmware(Firmware)
