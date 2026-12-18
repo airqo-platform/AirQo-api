@@ -11,10 +11,10 @@ image:
 resources:
   limits:
     cpu: 300m
-    memory: 768Mi
+    memory: 1Gi
   requests:
     cpu: 10m
-    memory: 400Mi
+    memory: 768Mi
 volumeMounts:
   - name: config-volume
     mountPath: /etc/config
