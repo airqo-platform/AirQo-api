@@ -31,6 +31,22 @@ describe("Middleware: captcha.verify", () => {
     sinon.assert.calledWithExactly(next);
   });
 
+  it("gives the hCaptcha call a finite timeout and returns 500 when it expires", async () => {
+    const timeout = Object.assign(new Error("timeout of 5000ms exceeded"), {
+      code: "ECONNABORTED",
+    });
+    const axiosPost = sandbox.stub(axios, "post").rejects(timeout);
+
+    await captchaMiddleware.verify(req, {}, next);
+
+    const config = axiosPost.firstCall.args[2];
+    expect(config.timeout).to.be.a("number").and.to.be.greaterThan(0);
+    sinon.assert.calledOnce(next);
+    expect(next.firstCall.args[0].statusCode).to.equal(
+      httpStatus.INTERNAL_SERVER_ERROR
+    );
+  });
+
   it("returns 400 when captchaToken is missing", async () => {
     req.body = {};
     await captchaMiddleware.verify(req, {}, next);

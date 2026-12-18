@@ -8,6 +8,8 @@ const logger = log4js.getLogger(
 );
 const { HttpError } = require("@utils/shared");
 
+const HCAPTCHA_TIMEOUT_MS = 5000;
+
 module.exports = {
   verify: async (req, res, next) => {
     try {
@@ -54,6 +56,9 @@ module.exports = {
         params,
         {
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          // Don't let a slow hCaptcha hold the request open; axios aborts
+          // the call at the deadline and it's handled as an error below.
+          timeout: HCAPTCHA_TIMEOUT_MS,
         }
       );
 

@@ -6,15 +6,15 @@ app:
 replicaCount: 1
 image:
   repository: airqoacr.azurecr.io/airqo-stage-auth-api
-  tag: stage-8abb7568-1797174115
+  tag: stage-7b30d952-1797590878
   pullPolicy: IfNotPresent
 resources:
   limits:
     cpu: 300m
-    memory: 768Mi
+    memory: 1Gi
   requests:
     cpu: 10m
-    memory: 400Mi
+    memory: 768Mi
 volumeMounts:
   - name: config-volume
     mountPath: /etc/config

@@ -2719,6 +2719,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "captchaToken": {
+                    "type": "string",
+                    "description": "captchaToken must be a string if provided"
+                  },
                   "firstName": {
                     "maxLength": 100,
                     "type": "string",
@@ -25739,6 +25743,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "captchaToken": {
+                    "type": "string",
+                    "description": "captchaToken must be a string if provided"
+                  },
                   "firstName": {
                     "maxLength": 100,
                     "type": "string",
@@ -25973,6 +25981,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "captchaToken": {
+                    "type": "string",
+                    "description": "captchaToken must be a string if provided"
+                  },
                   "firstName": {
                     "maxLength": 100,
                     "type": "string",
@@ -38350,6 +38362,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "captchaToken": {
+                    "type": "string",
+                    "description": "captchaToken must be a string if provided"
+                  },
                   "firstName": {
                     "maxLength": 100,
                     "type": "string",
@@ -45076,6 +45092,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "captchaToken": {
+                    "type": "string",
+                    "description": "captchaToken must be a string if provided"
+                  },
                   "firstName": {
                     "maxLength": 100,
                     "type": "string",
@@ -45310,6 +45330,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "captchaToken": {
+                    "type": "string",
+                    "description": "captchaToken must be a string if provided"
+                  },
                   "firstName": {
                     "maxLength": 100,
                     "type": "string",
