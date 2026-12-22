@@ -4145,3 +4145,155 @@ token.listBypassedTokens = async (request, next) => {
     );
   }
 };
+
+// Escapes user input before it is used inside a RegExp, so search text such
+// as "a.b" or "(x" is matched literally and cannot inject regex operators.
+const _escapeRegex = (value) =>
+  String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Admin-only token search backing GET /tokens/search. Kept separate from
+ * listAccessToken (and from generateFilter.tokens, which delete/regenerate
+ * also use) so none of the existing endpoints change behaviour.
+ *
+ * Optional filters, combined with AND (validator requires at least one):
+ *   search       — case-insensitive partial match on the token name
+ *   name         — exact token name
+ *   token_suffix — case-insensitive match on the token's last characters
+ *   owner_email  — case-insensitive exact match on the owning user's email
+ *   client_id    — exact client id
+ */
+token.searchTokens = async (request, next) => {
+  try {
+    const { tenant, search, name, token_suffix, owner_email, client_id } = {
+      ...request.query,
+    };
+    const limit = Number(request.query.limit) || 50;
+    const skip = Number(request.query.skip) || 0;
+    const dbTenant = tenant || "airqo";
+
+    const conditions = [];
+    if (!isEmpty(name)) {
+      conditions.push({ name });
+    }
+    if (!isEmpty(search)) {
+      conditions.push({ name: { $regex: _escapeRegex(search), $options: "i" } });
+    }
+    if (!isEmpty(token_suffix)) {
+      conditions.push({
+        token: { $regex: `${_escapeRegex(token_suffix)}$`, $options: "i" },
+      });
+    }
+    if (!isEmpty(client_id)) {
+      conditions.push({ client_id: mongoose.Types.ObjectId(String(client_id)) });
+    }
+
+    const emptyResult = {
+      success: true,
+      message: "No tokens matched the search criteria.",
+      data: [],
+      meta: { total: 0, limit, skip },
+      status: httpStatus.OK,
+    };
+
+    if (!isEmpty(owner_email)) {
+      const owners = await UserModel(dbTenant)
+        .find({
+          email: {
+            $regex: `^${_escapeRegex(String(owner_email).trim())}$`,
+            $options: "i",
+          },
+        })
+        .select("_id")
+        .lean();
+      if (isEmpty(owners)) return emptyResult;
+      const ownerClients = await ClientModel(dbTenant)
+        .find({ user_id: { $in: owners.map((u) => u._id) } })
+        .select("_id")
+        .lean();
+      if (isEmpty(ownerClients)) return emptyResult;
+      conditions.push({ client_id: { $in: ownerClients.map((c) => c._id) } });
+    }
+
+    const filter = conditions.length === 1 ? conditions[0] : { $and: conditions };
+
+    const [docs, total] = await Promise.all([
+      AccessTokenModel(dbTenant)
+        .find(filter)
+        .select(
+          `name token client_id createdAt last_used_at expires request_pattern ${BYPASS_ADMIN_ONLY_FIELDS.join(" ")}`
+        )
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+      AccessTokenModel(dbTenant).countDocuments(filter),
+    ]);
+
+    if (isEmpty(docs)) return { ...emptyResult, meta: { total, limit, skip } };
+
+    const clientIds = [
+      ...new Set(docs.filter((d) => d.client_id).map((d) => d.client_id.toString())),
+    ];
+    const clients = await ClientModel(dbTenant)
+      .find({ _id: { $in: clientIds } })
+      .select("name user_id")
+      .lean();
+    const clientMap = new Map(clients.map((c) => [c._id.toString(), c]));
+
+    const userIds = [
+      ...new Set(clients.filter((c) => c.user_id).map((c) => c.user_id.toString())),
+    ];
+    const users = await UserModel(dbTenant)
+      .find({ _id: { $in: userIds } })
+      .select("email firstName lastName")
+      .lean();
+    const userMap = new Map(users.map((u) => [u._id.toString(), u]));
+
+    const data = docs.map((doc) => {
+      const client = doc.client_id ? clientMap.get(doc.client_id.toString()) : null;
+      const owner =
+        client && client.user_id ? userMap.get(client.user_id.toString()) : null;
+      const rp = doc.request_pattern || {};
+      return {
+        _id: doc._id,
+        name: doc.name || "",
+        token: doc.token,
+        token_suffix: doc.token ? doc.token.slice(-4) : "",
+        client_id: doc.client_id || null,
+        client_name: (client && client.name) || null,
+        owner_email: (owner && owner.email) || null,
+        owner_name: owner
+          ? `${owner.firstName || ""} ${owner.lastName || ""}`.trim()
+          : null,
+        createdAt: doc.createdAt || null,
+        last_used_at: doc.last_used_at || null,
+        expires: doc.expires || null,
+        suspension: {
+          auto_suspended: rp.auto_suspended === true,
+          reason: rp.suspension_reason || null,
+          suspended_at: rp.suspended_at || null,
+          suspension_count: rp.suspension_count || 0,
+        },
+        bypasses: BYPASS_BOOLEAN_FIELDS.filter((f) =>
+          _isBypassActive(doc[f], doc[`${f}_expires_at`])
+        ).map((f) => ({ type: f, expires_at: doc[`${f}_expires_at`] || null })),
+      };
+    });
+
+    return {
+      success: true,
+      message: "Successfully retrieved matching tokens.",
+      data,
+      meta: { total, limit, skip },
+      status: httpStatus.OK,
+    };
+  } catch (error) {
+    logger.error(`🐛🐛 Internal Server Error ${error.message}`);
+    next(
+      new HttpError("Internal Server Error", httpStatus.INTERNAL_SERVER_ERROR, {
+        message: error.message,
+      })
+    );
+  }
+};

@@ -1925,6 +1925,36 @@ const createAccessToken = {
     }
   },
 
+  searchTokens: async (req, res, next) => {
+    try {
+      const errors = extractErrorsFromRequest(req);
+      if (errors) {
+        next(new HttpError("bad request errors", httpStatus.BAD_REQUEST, errors));
+        return;
+      }
+      const request = req;
+      // Admin-only, airqo-only route: hardcode "airqo" rather than relying on
+      // DEFAULT_TENANT (see listBypassedTokens above for the rationale).
+      request.query.tenant = isEmpty(req.query.tenant) ? "airqo" : req.query.tenant;
+      const result = await tokenUtil.searchTokens(request, next);
+      if (isEmpty(result) || res.headersSent) return;
+      if (result.success === true) {
+        return res.status(result.status || httpStatus.OK).json({
+          message: result.message || "",
+          tokens: result.data || [],
+          meta: result.meta || {},
+        });
+      }
+      return res.status(result.status || httpStatus.INTERNAL_SERVER_ERROR).json({
+        message: result.message || "",
+        errors: result.errors || { message: "Internal Server Error" },
+      });
+    } catch (error) {
+      logger.error(`🐛🐛 Internal Server Error ${error.message}`);
+      next(new HttpError("Internal Server Error", httpStatus.INTERNAL_SERVER_ERROR, { message: error.message }));
+    }
+  },
+
   resolveFlaggedToken: async (req, res, next) => {
     try {
       const errors = extractErrorsFromRequest(req);

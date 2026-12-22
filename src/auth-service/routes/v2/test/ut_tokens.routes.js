@@ -106,6 +106,8 @@ const tokenControllerStub = {
   listFlaggedTokens: notImplemented,
   resolveFlaggedToken: notImplemented,
   listBypassedTokens: notImplemented,
+  searchTokens: (req, res) =>
+    res.status(200).json({ route: "search", query: req.query }),
   honeypotFlag: notImplemented,
 };
 
@@ -353,6 +355,69 @@ describe("Tokens Router API Tests", () => {
       expect(response.body.errors[0].message).to.equal(
         "the tenant value is not among the expected ones"
       );
+    });
+  });
+
+  describe("GET /search", () => {
+    it("routes to the search handler, not the GET /:token catch-all", async () => {
+      listImpl = (req, res) => res.status(200).json({ route: "list" });
+
+      const response = await request
+        .get("/search?search=openaq")
+        .set("Authorization", AUTH_HEADER)
+        .expect(200);
+
+      expect(response.body.route).to.equal("search");
+    });
+
+    it("decodes and trims a name containing spaces", async () => {
+      const response = await request
+        .get("/search?name=%20OpenAQ%20EPIC%20")
+        .set("Authorization", AUTH_HEADER)
+        .expect(200);
+
+      expect(response.body.query.name).to.equal("OpenAQ EPIC");
+    });
+
+    it("applies the search page-size cap", async () => {
+      const response = await request
+        .get("/search?search=openaq&limit=500")
+        .set("Authorization", AUTH_HEADER)
+        .expect(200);
+
+      expect(response.body.query.limit).to.equal(100);
+    });
+
+    it("returns 400 when no search filter is given", async () => {
+      const response = await request
+        .get("/search")
+        .set("Authorization", AUTH_HEADER)
+        .expect(400);
+
+      expect(JSON.stringify(response.body.errors)).to.contain(
+        "provide at least one of"
+      );
+    });
+
+    it("pins the tenant to airqo when it is omitted or differently cased", async () => {
+      const omitted = await request
+        .get("/search?search=openaq")
+        .set("Authorization", AUTH_HEADER)
+        .expect(200);
+      expect(omitted.body.query.tenant).to.equal("airqo");
+
+      const upper = await request
+        .get("/search?search=openaq&tenant=AIRQO")
+        .set("Authorization", AUTH_HEADER)
+        .expect(200);
+      expect(upper.body.query.tenant).to.equal("airqo");
+    });
+
+    it("returns 400 for a non-airqo tenant", async () => {
+      await request
+        .get("/search?search=openaq&tenant=kcca")
+        .set("Authorization", AUTH_HEADER)
+        .expect(400);
     });
   });
 
