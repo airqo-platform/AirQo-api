@@ -399,6 +399,20 @@ describe("Tokens Router API Tests", () => {
       );
     });
 
+    it("pins the tenant to airqo when it is omitted or differently cased", async () => {
+      const omitted = await request
+        .get("/search?search=openaq")
+        .set("Authorization", AUTH_HEADER)
+        .expect(200);
+      expect(omitted.body.query.tenant).to.equal("airqo");
+
+      const upper = await request
+        .get("/search?search=openaq&tenant=AIRQO")
+        .set("Authorization", AUTH_HEADER)
+        .expect(200);
+      expect(upper.body.query.tenant).to.equal("airqo");
+    });
+
     it("returns 400 for a non-airqo tenant", async () => {
       await request
         .get("/search?search=openaq&tenant=kcca")

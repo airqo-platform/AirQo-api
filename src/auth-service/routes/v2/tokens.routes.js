@@ -402,9 +402,18 @@ router.get(
  * stays disabled without a full token) so existing behaviour is unchanged.
  * Must stay above the catch-all GET /:token route below.
  *************************************************************************/
+// Pins the canonical "airqo" tenant after validateAirqoTenantOnly so the JWT
+// check, the system-admin RBAC check and the database read all use the same
+// tenant, even when the caller omits it and DEFAULT_TENANT is not "airqo".
+const pinAirqoTenant = (req, res, next) => {
+  req.query.tenant = "airqo";
+  next();
+};
+
 router.get(
   "/search",
   validateAirqoTenantOnly,
+  pinAirqoTenant,
   enhancedJWTAuth,
   requireAirQoSuperAdmin,
   searchTokens,
