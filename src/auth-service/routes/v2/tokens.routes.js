@@ -26,6 +26,7 @@ const {
   deleteBlockedASN,
   listFlaggedTokens,
   resolveFlaggedToken,
+  searchTokens,
 } = require("@validators/token.validators");
 
 const { validate, headers, pagination } = require("@validators/common");
@@ -393,6 +394,22 @@ router.get(
   enhancedJWTAuth,
   requireAirQoSuperAdmin,
   createTokenController.listBypassedTokens,
+);
+
+/******************** Admin token search *********************************
+ * Admin-only lookup of tokens by partial name (case-insensitive), exact
+ * name, token suffix, owner email or client id. Separate from GET / (which
+ * stays disabled without a full token) so existing behaviour is unchanged.
+ * Must stay above the catch-all GET /:token route below.
+ *************************************************************************/
+router.get(
+  "/search",
+  validateAirqoTenantOnly,
+  enhancedJWTAuth,
+  requireAirQoSuperAdmin,
+  searchTokens,
+  pagination(50, 100),
+  createTokenController.searchTokens,
 );
 
 /******************** Cross-service honeypot flag endpoint **************
