@@ -624,7 +624,72 @@ const resolveFlaggedToken = [
   validate,
 ];
 
+const SEARCH_TOKEN_FILTERS = [
+  "search",
+  "name",
+  "token_suffix",
+  "owner_email",
+  "client_id",
+];
+
+const searchTokens = [
+  query("search")
+    .optional()
+    .isString()
+    .withMessage("search must be a string")
+    .bail()
+    .trim()
+    .isLength({ min: 2, max: 100 })
+    .withMessage("search must be between 2 and 100 characters"),
+  query("name")
+    .optional()
+    .isString()
+    .withMessage("name must be a string")
+    .bail()
+    .trim()
+    .isLength({ min: 1, max: 100 })
+    .withMessage("name must be between 1 and 100 characters"),
+  query("token_suffix")
+    .optional()
+    .isString()
+    .withMessage("token_suffix must be a string")
+    .bail()
+    .trim()
+    .matches(/^[A-Za-z0-9]{4,16}$/)
+    .withMessage("token_suffix must be 4 to 16 letters or digits"),
+  query("owner_email")
+    .optional()
+    .isString()
+    .withMessage("owner_email must be a string")
+    .bail()
+    .trim()
+    .isEmail()
+    .withMessage("owner_email must be a valid email address"),
+  query("client_id")
+    .optional()
+    .isString()
+    .withMessage("client_id must be a string")
+    .bail()
+    .trim()
+    .isMongoId()
+    .withMessage("client_id must be a valid MongoDB ObjectId"),
+  query("search").custom((_, { req }) => {
+    const hasFilter = SEARCH_TOKEN_FILTERS.some((f) => {
+      const v = (req.query || {})[f];
+      return typeof v === "string" && v.trim() !== "";
+    });
+    if (!hasFilter) {
+      throw new Error(
+        `provide at least one of: ${SEARCH_TOKEN_FILTERS.join(", ")}`
+      );
+    }
+    return true;
+  }),
+  validate,
+];
+
 module.exports = {
+  searchTokens,
   validateTenant,
   validateAirqoTenantOnly,
   validateTokenParam,
