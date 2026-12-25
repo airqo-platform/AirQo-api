@@ -15,6 +15,8 @@ data:
     auth_request_set $auth_user_id $upstream_http_x_auth_user_id;
     auth_request_set $auth_user_groups $upstream_http_x_auth_user_groups;
     auth_request_set $auth_error_code $upstream_http_x_auth_error_code;
+    auth_request_set $auth_status $upstream_status;
+    auth_request_set $auth_retry_after $upstream_http_retry_after;
     proxy_set_header X-Auth-User-Id $auth_user_id;
     proxy_set_header X-Auth-User-Groups $auth_user_groups;
     error_page 500 = @custom_internal_server_error;
@@ -27,7 +29,15 @@ data:
     location @access_denied { return 403 '{\"success\":false, \"message\":\"Access denied :|\", \"error\":\"Insufficient Permissions\"}'; }
     location @unauthorized { return 401 '{\"success\":false, \"message\":\"Invalid authentication\", \"error\":\"Unauthorized.\"}'; }
 
+    location = /__airqo_api_auth_error_429 {
+      internal;
+      default_type application/json;
+      add_header Retry-After $auth_retry_after always;
+      return 429 '{\"success\":false,\"message\":\"Too many requests\",\"errors\":{\"message\":\"Rate limit exceeded. Please wait before making more requests.\"}}';
+    }
+
     location @custom_internal_server_error {
+      if ($auth_status = 429) { rewrite ^ /__airqo_api_auth_error_429 last; }
       return 500 '
       <!DOCTYPE html>
       <html>
