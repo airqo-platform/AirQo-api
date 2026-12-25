@@ -298,27 +298,10 @@ const transactionLimiter = rateLimit({
 });
 app.use("/api/v2/users/transactions", transactionLimiter);
 
-// Rate limit query-token-only endpoints at 10 req/min per IP.
-// Uses the same URI set and matching logic as the JWT-blocking check in
-// passport.js (specificRoutes / matchesRoute) so the two are always in sync.
-const {
-  queryTokenRateLimiter,
-} = require("@middleware/rate-limit.middleware");
-const {
-  specificRouteUris,
-  matchesRoute,
-} = require("@middleware/passport");
-app.use((req, res, next) => {
-  const forwardedUri = req.headers["x-original-uri"] || null;
-  const localUri = req.originalUrl || req.url;
-  if (
-    (forwardedUri && matchesRoute(forwardedUri, specificRouteUris)) ||
-    matchesRoute(localUri, specificRouteUris)
-  ) {
-    return queryTokenRateLimiter(req, res, next);
-  }
-  next();
-});
+// Rate limit query-token-only endpoints at 10 req/min per IP. Requests that carry
+// a token are limited on the token verify route instead.
+const { queryTokenLimit } = require("@middleware/query-token-limit");
+app.use(queryTokenLimit);
 
 app.use("/api/v2/users", require("@routes/v2"));
 app.use("/api/v3/users", require("@routes/v3"));

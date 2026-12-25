@@ -473,6 +473,7 @@ const tokenVerifyRateLimiter = createSafeRateLimiter({
 /**
  * Rate limiter for query-token-only endpoints (10 req/min per IP).
  * These endpoints intentionally block JWT — see specificRoutes in passport.js.
+ * Mounted by query-token-limit.js, which exempts the token verify route.
  */
 const queryTokenRateLimiter = createSafeRateLimiter({
   name: "query_token",
