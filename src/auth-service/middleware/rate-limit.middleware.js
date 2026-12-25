@@ -415,16 +415,35 @@ const readRateLimiter = createSafeRateLimiter({
   legacyHeaders: false,
 });
 
-/**
- * Coarse IP-based guard for the /:token/verify endpoint.
- *
- * Applied before the per-token limiter to prevent high-cardinality bypass
- * attacks where an abuser rotates many unique (invalid) tokens from the same
- * IP, each getting its own fresh per-token bucket. 5000 req/hr per IP allows
- * a legitimate internal service running ~2-3 tokens at up to 2000 req/hr
- * each, while blocking any single IP that hammers the endpoint indiscriminately.
- */
-const tokenVerifyIpRateLimiter = createSafeRateLimiter({
+// A 16-char hex prefix of SHA-256 gives 64 bits of collision resistance, which
+// is enough for a rate-limit key, and keeps raw credentials out of stored keys.
+const hashToken = (token) =>
+  crypto.createHash("sha256").update(token).digest("hex").slice(0, 16);
+
+// Hashes of tokens this process has verified successfully -> expiry (ms).
+// Only decides which rate limit applies; it never grants access.
+const VERIFIED_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_VERIFIED_TOKENS = 10000;
+const _verifiedTokens = new Map();
+
+const rememberVerifiedToken = (hash) => {
+  // Re-insert so the Map stays ordered by last success, oldest first.
+  _verifiedTokens.delete(hash);
+  _verifiedTokens.set(hash, Date.now() + VERIFIED_TOKEN_TTL_MS);
+  if (_verifiedTokens.size > MAX_VERIFIED_TOKENS) {
+    _verifiedTokens.delete(_verifiedTokens.keys().next().value);
+  }
+};
+
+const isVerifiedToken = (hash) => {
+  const expiry = _verifiedTokens.get(hash);
+  if (expiry === undefined) return false;
+  if (expiry > Date.now()) return true;
+  _verifiedTokens.delete(hash);
+  return false;
+};
+
+const unverifiedTokenIpRateLimiter = createSafeRateLimiter({
   name: "token_verify_ip",
   windowMs: 60 * 60 * 1000,
   max: 5000,
@@ -432,6 +451,28 @@ const tokenVerifyIpRateLimiter = createSafeRateLimiter({
   legacyHeaders: false,
   message: "Too many verification requests from this IP. Please try again later.",
 });
+
+/**
+ * Coarse IP-based guard for the /:token/verify endpoint.
+ *
+ * Applied before the per-token limiter to stop an abuser rotating many unique
+ * (invalid) tokens from one IP, each getting its own fresh per-token bucket.
+ *
+ * Unrelated callers can share an IP at the gateway, so tokens that recently
+ * verified successfully skip this bucket and do not count towards it: invalid
+ * attempts cannot lock them out. tokenVerifyRateLimiter still applies to them.
+ */
+const tokenVerifyIpRateLimiter = (req, res, next) => {
+  const token = req.params.token;
+  if (!token) return unverifiedTokenIpRateLimiter(req, res, next);
+
+  const hash = hashToken(token);
+  res.on("finish", () => {
+    if (res.statusCode === httpStatus.OK) rememberVerifiedToken(hash);
+  });
+  if (isVerifiedToken(hash)) return next();
+  return unverifiedTokenIpRateLimiter(req, res, next);
+};
 
 /**
  * Token-keyed rate limiter for the /:token/verify endpoint.
@@ -455,16 +496,7 @@ const tokenVerifyRateLimiter = createSafeRateLimiter({
   keyGenerator: (req) => {
     const token = req.params.token;
     if (token) {
-      // Hash the token so raw credentials are never stored in Redis keys or
-      // visible in datastore inspection/metrics. A 16-char hex prefix of
-      // SHA-256 gives 64 bits of collision resistance — sufficient for a
-      // rate-limit key while keeping key size small.
-      const hashed = crypto
-        .createHash("sha256")
-        .update(token)
-        .digest("hex")
-        .slice(0, 16);
-      return `token_verify_rl:${hashed}`;
+      return `token_verify_rl:${hashToken(token)}`;
     }
     return `token_verify_rl:ip:${extractIp(req)}`;
   },

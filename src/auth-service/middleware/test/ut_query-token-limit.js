@@ -2,6 +2,7 @@ require("module-alias/register");
 const { expect } = require("chai");
 const express = require("express");
 const request = require("supertest");
+const sinon = require("sinon");
 const { queryTokenLimit } = require("@middleware/query-token-limit");
 const {
   tokenVerifyIpRateLimiter,
@@ -91,5 +92,61 @@ describe("Middleware: query-token-limit", () => {
       ip: "203.0.113.6",
     });
     expect(blocked(responses)).to.equal(0);
+  });
+
+  describe("shared IP bucket on the verify route", () => {
+    // Calls the limiter directly: filling a 5,000 bucket over HTTP is slow.
+    const verify = async (token, ip, status) => {
+      const res = new (require("events").EventEmitter)();
+      Object.assign(res, {
+        statusCode: 200,
+        headersSent: false,
+        setHeader: () => {},
+        status(code) {
+          this.statusCode = code;
+          return this;
+        },
+        json() {
+          this.emit("finish");
+          return this;
+        },
+      });
+      const req = { params: { token }, headers: { "x-client-ip": ip }, path: "/" };
+      await new Promise((resolve) => {
+        res.once("finish", resolve);
+        tokenVerifyIpRateLimiter(req, res, () => res.status(status).json());
+      });
+      return res.statusCode;
+    };
+    const exhaust = async (ip) => {
+      for (let i = 0; i < 5000; i++) await verify(`BAD${ip}${i}`, ip, 401);
+    };
+
+    afterEach(() => sinon.restore());
+
+    it("keeps serving a verified token after invalid tokens fill the bucket", async () => {
+      const ip = "203.0.113.20";
+      expect(await verify("GOODTOKEN1", ip, 200)).to.equal(200);
+      await exhaust(ip);
+      expect(await verify("BADTOKEN", ip, 401)).to.equal(429);
+      expect(await verify("GOODTOKEN1", ip, 200)).to.equal(200);
+    });
+
+    it("does not count verified tokens towards the bucket", async () => {
+      const ip = "203.0.113.21";
+      for (let i = 0; i < 5100; i++) await verify("GOODTOKEN2", ip, 200);
+      expect(await verify("BADTOKEN", ip, 401)).to.equal(401);
+    });
+
+    it("stops exempting a token 24 hours after its last success", async () => {
+      const ip = "203.0.113.22";
+      await verify("GOODTOKEN3", ip, 200);
+      await exhaust(ip);
+      const now = Date.now();
+      sinon.stub(Date, "now").returns(now + 24 * 60 * 60 * 1000 + 1000);
+      // The bucket's own window uses Date too, so refill it at the new time.
+      await exhaust(ip);
+      expect(await verify("GOODTOKEN3", ip, 200)).to.equal(429);
+    });
   });
 });
