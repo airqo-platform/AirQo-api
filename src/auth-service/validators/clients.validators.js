@@ -4,7 +4,6 @@ const mongoose = require("mongoose");
 const ObjectId = mongoose.Types.ObjectId;
 const constants = require("@config/constants");
 const ClientModel = require("@models/Client");
-const { validateTokenUpdate } = require("@validators/token.validators");
 const {
   BYPASS_BOOLEAN_FIELDS,
   BYPASS_ADMIN_ONLY_FIELDS,
@@ -222,16 +221,31 @@ const updateExemptions = [
       .bail()
       .custom((value) => value.trim() !== "" && value.trim().length <= 500)
       .withMessage("reason must be between 1 and 500 characters"),
+    // One chain per field, so the generated API spec lists each of them.
+    ...BYPASS_BOOLEAN_FIELDS.map((field) =>
+      body(field)
+        .optional()
+        .isBoolean()
+        .withMessage(`${field} must be a boolean`)
+        .bail()
+        .custom((value) => typeof value === "boolean")
+        .withMessage(`${field} must be a boolean`),
+    ),
+    ...BYPASS_BOOLEAN_FIELDS.map((field) =>
+      body(`${field}_expires_at`)
+        .optional({ nullable: true })
+        .isISO8601({ strict: true })
+        .withMessage("must be a valid datetime, or null for no end date")
+        .bail()
+        .custom((value) => new Date(value) > new Date())
+        .withMessage(`${field}_expires_at must be in the future`),
+    ),
     body().custom((value) => {
-      const fields = BYPASS_ADMIN_ONLY_FIELDS.filter((f) => f in (value || {}));
-      if (fields.length === 0) {
+      if (!BYPASS_ADMIN_ONLY_FIELDS.some((f) => f in (value || {}))) {
         throw new Error(
           `provide at least one of: ${BYPASS_BOOLEAN_FIELDS.join(", ")}`,
         );
       }
-      // Same type and date rules as the token-level flags.
-      const invalid = validateTokenUpdate(fields.map((f) => ({ [f]: value[f] })));
-      if (invalid) throw new Error(invalid.msg);
       if (BYPASS_BOOLEAN_FIELDS.some((f) => value[f] === true) && !value.reason) {
         throw new Error("a reason is required when granting an exemption");
       }

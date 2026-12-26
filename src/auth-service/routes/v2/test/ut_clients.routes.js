@@ -807,12 +807,20 @@ describe("v2 clients route", () => {
       ["no exemption field", { reason: "x" }],
       ["a grant without a reason", { bypass_ip_blacklist: true }],
       ["a non-boolean flag", { ...grant, bypass_ip_blacklist: "yes" }],
+      ["a flag sent as text", { ...grant, bypass_ip_blacklist: "true" }],
+      ["an expiry that is not a date", { ...grant, bypass_ip_blacklist_expires_at: "soon" }],
       ["an expiry in the past", { ...grant, bypass_ip_blacklist_expires_at: "2020-01-01" }],
       ["a reason that is not text", { ...grant, reason: { a: 1 } }],
     ].forEach(([label, body]) => {
       it(`rejects ${label}`, async () => {
         expect((await send(body)).status).to.equal(400);
       });
+    });
+
+    it("accepts an end date, and null to remove one", async () => {
+      const ends = new Date(Date.now() + 86400000).toISOString();
+      expect((await send({ ...grant, bypass_ip_blacklist_expires_at: ends })).status).to.equal(200);
+      expect((await send({ bypass_ip_blacklist_expires_at: null })).status).to.equal(200);
     });
 
     it("needs no reason to revoke", async () => {
