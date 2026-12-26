@@ -17,6 +17,7 @@ const JOB_NAME = "weekly-slack-summary-job";
 const JOB_SCHEDULE = "24 8 * * 1"; // 8:24 AM EAT every Monday
 const MAX_ALERTS = 15;
 const MAX_CLIENTS = 10;
+// Longer than config/slack-alert-gate.js retries a batch (BATCH_RETRY_MS).
 const BATCH_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 
 let currentJobPromise = null;
@@ -114,23 +115,23 @@ const claimWeek = async (tenant, week) => {
 };
 
 // Subtracts what was reported, so occurrences counted meanwhile are kept, and
-// drops the batch IDs of pods that no longer exist.
-const subtractReported = ({ _id, suppressed, batches }) => {
-  const old = Object.entries(batches || {}).filter(
-    ([, batch]) => Date.now() - batch.at > BATCH_KEPT_MS,
-  );
-  return {
+// drops the batch IDs of pods long gone, unless replaced since they were read.
+const subtractReported = ({ _id, suppressed, batches }) => [
+  {
     updateOne: {
       filter: { _id, suppressed: { $gte: suppressed } },
-      update: {
-        $inc: { suppressed: -suppressed },
-        ...(old.length > 0 && {
-          $unset: Object.fromEntries(old.map(([id]) => [`batches.${id}`, 1])),
-        }),
-      },
+      update: { $inc: { suppressed: -suppressed } },
     },
-  };
-};
+  },
+  ...Object.entries(batches || {})
+    .filter(([, batch]) => Date.now() - batch.at > BATCH_KEPT_MS)
+    .map(([gateId, { id }]) => ({
+      updateOne: {
+        filter: { _id, [`batches.${gateId}.id`]: id },
+        update: { $unset: { [`batches.${gateId}`]: 1 } },
+      },
+    })),
+];
 
 /**
  * Posts one Slack message a week: network status and rate-limit statistics for
@@ -185,7 +186,7 @@ const sendWeeklySlackSummary = async (tenant = "airqo") => {
   );
 
   if (alerts.length > 0) {
-    await SlackAlertTallyModel(tenant).bulkWrite(alerts.map(subtractReported));
+    await SlackAlertTallyModel(tenant).bulkWrite(alerts.flatMap(subtractReported));
   }
 };
 

@@ -31,6 +31,11 @@ const KNOWN_FOR_MS = 7 * 24 * HOUR_MS;
 // An alert quiet for this long is posted again if it returns.
 const FORGET_AFTER_MS = 10 * 24 * HOUR_MS;
 const SHUTDOWN_FLUSH_MS = 3000;
+// Leaves time within SHUTDOWN_FLUSH_MS to save the last counts.
+const SHUTDOWN_SEND_MS = 2000;
+// The weekly summary removes batch IDs after seven days, so a batch must not be
+// retried for that long.
+const BATCH_RETRY_MS = 6 * 24 * HOUR_MS;
 const SLACK_TIMEOUT_MS = 10 * 1000;
 // How long a pod may take to post an alert before another pod may try, in case
 // it stopped halfway. Longer than SLACK_TIMEOUT_MS.
@@ -82,7 +87,7 @@ const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
   const gateId = `g${crypto.randomBytes(6).toString("hex")}`;
   const known = new Map(); // key -> last seen, for alerts already handled here
   let pending = new Map(); // key -> { alert, count } not yet saved
-  let batch = null; // { id, entries } being saved, kept until that succeeds
+  let batch = null; // { id, at, entries } being saved, kept until that succeeds
   let saving = null;
   const active = new Set(); // alerts still being handled
   let recentPosts = []; // times of the posts in the last hour
@@ -231,10 +236,12 @@ const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
   // the parts that did get through are not added again. A gate saves one batch
   // at a time, so its latest ID is enough however long the retries take.
   const save = async () => {
+    if (batch && now() - batch.at > BATCH_RETRY_MS) batch = null;
     if (!batch) {
       if (pending.size === 0) return;
       batch = {
         id: crypto.randomBytes(8).toString("hex"),
+        at: now(),
         entries: [...pending],
       };
       pending = new Map();
@@ -286,13 +293,22 @@ const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
     return saving;
   };
 
-  // Before shutdown: finish the alerts being handled, then save every count.
   // Three rounds cover a save already running, a retry, and what is left.
-  const drain = async () => {
-    await Promise.all([...active].map((handling) => handling.catch(() => {})));
+  const saveAll = async () => {
     for (let i = 0; i < 3 && (saving || batch || pending.size > 0); i++) {
       await flush();
     }
+  };
+
+  // Before shutdown: save the counts, let the alerts being handled finish, and
+  // save what they added. Slow answers from Slack are not waited for.
+  const drain = async () => {
+    await saveAll();
+    await Promise.race([
+      Promise.all([...active].map((handling) => handling.catch(() => {}))),
+      new Promise((resolve) => setTimeout(resolve, SHUTDOWN_SEND_MS).unref()),
+    ]);
+    await saveAll();
   };
 
   return { handle, flush, drain };

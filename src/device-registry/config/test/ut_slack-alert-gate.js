@@ -179,6 +179,45 @@ describe("slack-alert-gate", () => {
     expect(tallies()[0].suppressed).to.equal(3);
   });
 
+  it("saves counts on shutdown even if Slack doesn't answer", async () => {
+    let posting = false;
+    const gate = pod({ post: () => { posting = true; return new Promise(() => {}); } });
+    gate.handle(event("slow"));
+    while (!posting) await new Promise(setImmediate);
+    gate.handle(event("slow"));
+    const drained = gate.drain();
+    await new Promise((r) => setTimeout(r, 100)); // well before the send is given up
+    expect(tallies()[0].suppressed).to.equal(1);
+    gate.handle(event("slow"));
+    const keepAlive = setTimeout(() => {}, 3000);
+    await drained;
+    clearTimeout(keepAlive);
+    expect(tallies()[0].suppressed).to.equal(2);
+  }).timeout(5000);
+
+  it("gives up on a batch before its ID may be removed", async () => {
+    let failing = true;
+    const gate = pod({
+      getModel: () => ({
+        ...model,
+        bulkWrite: async (ops) => {
+          await model.bulkWrite(ops);
+          if (failing) throw new Error("connection lost after the write");
+        },
+      }),
+    });
+    for (let i = 0; i < 3; i++) await gate.handle(event("busy"));
+    await gate.flush(); // creates the record
+    await gate.flush();
+    const saved = () => tallies()[0].suppressed;
+    const before = saved();
+    failing = false;
+    now += 7 * 24 * HOUR;
+    delete tallies()[0].batches;
+    await gate.flush();
+    expect(saved()).to.equal(before);
+  });
+
   it("lets another pod post when the first stopped halfway", async () => {
     let posting;
     const started = new Promise((resolve) => (posting = resolve));
@@ -303,10 +342,14 @@ describe("weekly Slack summary", () => {
     expect(rateLimits.called).to.equal(false);
   });
 
-  it("drops batch IDs of pods long gone", async () => {
+  it("drops batch IDs of pods long gone, unless replaced meanwhile", async () => {
     alerts[0].batches = { gone: { id: "1", at: new Date(Date.now() - 8 * 24 * HOUR) }, live: { id: "2", at: new Date() } };
     await job.sendWeeklySlackSummary();
-    expect(bulkWrite.firstCall.args[0][0].updateOne.update.$unset).to.deep.equal({ "batches.gone": 1 });
+    const [subtract, ...rest] = bulkWrite.firstCall.args[0].map((op) => op.updateOne);
+    expect(subtract.update).to.deep.equal({ $inc: { suppressed: -5 } });
+    expect(rest).to.deep.equal([
+      { filter: { _id: "1", "batches.gone.id": "1" }, update: { $unset: { "batches.gone": 1 } } },
+    ]);
   });
 
   it("sends nothing when there is nothing to report", async () => {
