@@ -7,14 +7,16 @@
  *  - at most MAX_POSTS_PER_HOUR different alerts are posted per pod and hour,
  *    so an outage that breaks many things at once can't flood the channel.
  *    The rest are counted too, and can be posted later if they happen again.
- *    Payment and token-audit alerts each have an allowance of their own.
+ *    Payment and token-audit alerts each have an allowance of their own;
+ *  - an alert only counts as posted once Slack has accepted it. Until then, the
+ *    next occurrence tries again.
  *
  * Log files are unaffected: they still get every line. API tokens and JWTs are
  * masked. Never uses a logger itself, which would feed back into this appender.
  */
 const crypto = require("crypto");
 const { format } = require("util");
-const slackAppender = require("@log4js-node/slack");
+const slack = require("slack");
 
 const FLUSH_INTERVAL_MS = 60 * 1000;
 const MAX_POSTS_PER_HOUR = 10;
@@ -28,6 +30,12 @@ const KNOWN_FOR_MS = 7 * 24 * HOUR_MS;
 // identical messages count as repeats.
 const EXACT_CATEGORIES = new Set(["ops-alerts", "token-security-audit"]);
 const SHUTDOWN_FLUSH_MS = 3000;
+// An alert quiet for this long is posted again if it returns.
+const FORGET_AFTER_MS = 10 * 24 * HOUR_MS;
+const SLACK_TIMEOUT_MS = 10 * 1000;
+// How long a pod may take to post an alert before another pod may try, in case
+// it stopped halfway. Longer than SLACK_TIMEOUT_MS.
+const CLAIM_MS = 2 * 60 * 1000;
 
 const maskSecrets = (text) =>
   text
@@ -62,7 +70,9 @@ const onlyDuplicates = (error) => {
 // Loaded on first use: the database module loads after the log configuration.
 const defaultModel = () => require("@models/SlackAlertTally")("airqo");
 
+// `post` returns a promise that rejects if Slack didn't accept the alert.
 const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
+  const gateId = `g${crypto.randomBytes(6).toString("hex")}`;
   const known = new Map(); // key -> last seen, for alerts already handled here
   let pending = new Map(); // key -> { alert, count } not yet saved
   let batch = null; // { id, entries } being saved, kept until that succeeds
@@ -84,25 +94,61 @@ const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
     category: alert.category,
     sample: alert.text.slice(0, 300),
     first_at: new Date(alert.at),
+    suppressed: 0,
   });
 
-  // True for the first pod to report this alert. If the database can't say,
-  // the alert is posted: a repeat per pod is better than losing it.
+  // "mine" for the one pod that may post this alert now, "posted" if that has
+  // been done, "busy" if another pod is at it. If the database can't say, the
+  // alert is posted: a repeat per pod is better than losing it.
   const claim = async (key, alert) => {
+    const { at } = alert;
     try {
-      // Once posted, the filter no longer matches and the insert is refused.
-      await getModel().updateOne(
-        { key, posted_at: { $exists: false } },
+      const model = getModel();
+      // Kept this long only because its count hasn't been reported yet.
+      await model.updateOne(
+        { key, last_at: { $lt: new Date(at - FORGET_AFTER_MS) } },
         {
-          $set: { posted_at: new Date(alert.at) },
+          $set: { last_at: new Date(at) },
+          $unset: { posted_at: 1, claimed_at: 1 },
+        },
+      );
+      // Once claimed, the filter doesn't match and the insert is refused.
+      await model.updateOne(
+        {
+          key,
+          posted_at: { $exists: false },
+          claimed_at: { $not: { $gte: new Date(at - CLAIM_MS) } },
+        },
+        {
+          $set: { claimed_at: new Date(at) },
           $setOnInsert: fields(alert),
-          $max: { last_at: new Date(alert.at) },
+          $max: { last_at: new Date(at) },
         },
         { upsert: true },
       );
-      return true;
+      return "mine";
     } catch (error) {
-      return error.code !== 11000;
+      if (error.code !== 11000) return "mine";
+    }
+    try {
+      const doc = await getModel().findOne({ key }).lean();
+      return doc && doc.posted_at ? "posted" : "busy";
+    } catch (error) {
+      return "busy";
+    }
+  };
+
+  // Best effort: if this fails, the claim simply runs out.
+  const settle = async (key, at, posted) => {
+    try {
+      await getModel().updateOne(
+        { key, claimed_at: new Date(at) },
+        posted
+          ? { $set: { posted_at: new Date(at) } }
+          : { $unset: { claimed_at: 1 } },
+      );
+    } catch (error) {
+      // See above.
     }
   };
 
@@ -135,17 +181,30 @@ const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
       return count(key, alert);
     }
     posts.push(at);
-    if (!(await claim(key, alert))) {
+    const claimed = await claim(key, alert);
+    if (claimed !== "mine") {
       const current = recentPosts[group];
       const index = current.indexOf(at);
       if (index !== -1) current.splice(index, 1);
+      // The other pod may yet fail to post it.
+      if (claimed === "busy") known.delete(key);
       return count(key, alert);
     }
-    post(
-      Object.assign(Object.create(Object.getPrototypeOf(event)), event, {
-        data: [alert.text],
-      }),
-    );
+    try {
+      await post(
+        Object.assign(Object.create(Object.getPrototypeOf(event)), event, {
+          data: [alert.text],
+        }),
+      );
+    } catch (error) {
+      // Still uses up the hourly allowance, which limits the retries.
+      console.error(`Slack did not accept an alert: ${error.message || error}`);
+      count(key, alert);
+      await settle(key, at, false);
+      known.delete(key);
+      return;
+    }
+    await settle(key, at, true);
   };
 
   const handle = (event) => {
@@ -155,7 +214,8 @@ const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
   };
 
   // A batch that fails is retried whole. Its ID is stored with the counts, so
-  // the parts that did get through are not added again.
+  // the parts that did get through are not added again. A gate saves one batch
+  // at a time, so its latest ID is enough however long the retries take.
   const save = async () => {
     if (!batch) {
       if (pending.size === 0) return;
@@ -188,10 +248,10 @@ const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
       await model.bulkWrite(
         entries.map(([key, entry]) => ({
           updateOne: {
-            filter: { key, recent_batches: { $ne: id } },
+            filter: { key, [`batches.${gateId}.id`]: { $ne: id } },
             update: {
               $inc: { suppressed: entry.count },
-              $push: { recent_batches: { $each: [id], $slice: -20 } },
+              $set: { [`batches.${gateId}`]: { id, at: new Date(now()) } },
             },
           },
         })),
@@ -224,8 +284,37 @@ const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
   return { handle, flush, drain };
 };
 
+// Like @log4js-node/slack, but says whether Slack accepted the message.
+const createSender = (config, layouts) => {
+  const layout = config.layout
+    ? layouts.layout(config.layout.type, config.layout)
+    : layouts.basicLayout;
+  return (event) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("no answer from Slack")),
+        SLACK_TIMEOUT_MS,
+      );
+      timer.unref();
+      slack.chat.postMessage(
+        {
+          token: config.token,
+          channel: config.channel_id,
+          text: layout(event, config.timezoneOffset),
+          icon_url: config.icon_url,
+          username: config.username,
+        },
+        (error) => {
+          clearTimeout(timer);
+          if (error) reject(error);
+          else resolve();
+        },
+      );
+    });
+};
+
 const configure = (config, layouts) => {
-  const gate = createGate({ post: slackAppender.configure(config, layouts) });
+  const gate = createGate({ post: createSender(config, layouts) });
   const timer = setInterval(gate.flush, FLUSH_INTERVAL_MS);
   timer.unref();
 

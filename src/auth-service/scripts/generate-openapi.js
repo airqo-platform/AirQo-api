@@ -79,6 +79,7 @@ const OUTPUT = path.join(SERVICE_ROOT, "docs", "openapi.json");
 const OVERRIDES = path.join(SERVICE_ROOT, "docs", "openapi.overrides.json");
 // Mount tables, in the order the service mounts them. v3 operation IDs get a
 // "v3" prefix so they never collide with their v2 namesakes.
+const SERVICE_NAME = "auth-service";
 const MOUNTS = [
   { index: "routes/v2/index.js", base: "/api/v2/users", idPrefix: "" },
   { index: "routes/v3/index.js", base: "/api/v3/users", idPrefix: "v3" },
@@ -841,6 +842,9 @@ function buildSpec(analyzer) {
 
           const operation = {
             tags: [entry.name],
+            // Apidog's folder for the endpoint on import. Led by the service
+            // name, because services share tag names within one project.
+            "x-apidog-folder": `${SERVICE_NAME}/${entry.name}`,
             summary: controllerName
               ? `${humanize(entry.name)}: ${humanize(controllerName).toLowerCase()}`
               : `${method.toUpperCase()} ${fullPath}`,

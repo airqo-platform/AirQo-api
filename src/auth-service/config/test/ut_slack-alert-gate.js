@@ -150,13 +150,77 @@ describe("Alerts are sent once, then summarised weekly", function () {
     expect((await tallies())[0].suppressed).to.equal(3);
   });
 
+  it("adds a retried batch once, however many other pods save meanwhile", async () => {
+    const real = SlackAlertTallyModel("airqo");
+    let failing = true;
+    const slow = pod({
+      getModel: () => ({
+        updateOne: (...args) => real.updateOne(...args),
+        bulkWrite: async (ops, options) => {
+          await real.bulkWrite(ops, options);
+          if (failing && ops[0].updateOne.update.$inc) throw new Error("connection lost after the write");
+        },
+      }),
+    });
+    for (let i = 0; i < 3; i++) await slow.handle(event("busy"));
+    await slow.flush();
+    const other = pod();
+    for (let i = 0; i < 25; i++) {
+      await other.handle(event("busy"));
+      await other.flush();
+    }
+    failing = false;
+    await slow.flush();
+    expect((await tallies())[0].suppressed).to.equal(27);
+  });
+
+  it("tries again, from any pod, when Slack doesn't accept the alert", async () => {
+    sinon.stub(console, "error");
+    let reject;
+    const a = pod({ post: () => new Promise((_, no) => (reject = no)) });
+    const b = pod();
+    const first = a.handle(event("down"));
+    while (!reject) await new Promise((r) => setTimeout(r, 5));
+    await b.handle(event("down")); // counted: the other pod is still posting
+    expect(posts).to.have.length(0);
+    reject(new Error("ratelimited"));
+    await first;
+    await b.handle(event("down"));
+    await a.handle(event("down"));
+    expect(posts).to.have.length(1);
+    await a.drain();
+    await b.drain();
+    expect((await tallies())[0].suppressed).to.equal(3);
+  });
+
+  it("lets another pod post when the first stopped halfway", async () => {
+    let posting;
+    const started = new Promise((resolve) => (posting = resolve));
+    pod({ post: () => { posting(); return new Promise(() => {}); } }).handle(event("down"));
+    await started;
+    now += 3 * 60 * 1000;
+    await pod().handle(event("down"));
+    expect(posts).to.have.length(1);
+  });
+
+  it("posts an alert again after ten quiet days, even with unreported counts", async () => {
+    const gate = pod();
+    await gate.handle(event("down"));
+    await gate.handle(event("down"));
+    await gate.flush();
+    now += 11 * 24 * HOUR;
+    await Promise.all([pod().handle(event("down")), pod().handle(event("down"))]);
+    expect(posts).to.have.length(2);
+    expect((await tallies())[0].suppressed).to.equal(1);
+  });
+
   it("masks API tokens and JWTs", async () => {
     await pod().handle(event(`token ${TOKEN} jwt eyJhbGci.eyJzdWIi.c2ln-x PADDLE_REQUEST_FORBIDDEN`));
     expect(posts[0]).to.equal("token ...5FNR jwt [JWT] PADDLE_REQUEST_FORBIDDEN");
   });
 
   it("works as the log4js Slack appender and saves counts on shutdown", async () => {
-    const send = sinon.stub(slack.chat, "postMessage");
+    const send = sinon.stub(slack.chat, "postMessage").callsFake((_, done) => done(null, {}));
     // Start-up jobs in this process may log errors of their own meanwhile.
     const ownPosts = () =>
       send.args.map(([p]) => p.text).filter((text) => text.includes("PROD -- pipeline"));
@@ -214,6 +278,30 @@ describe("Alerts are sent once, then summarised weekly", function () {
         .and.include("5x [ERROR] Mongo timeout");
       await run();
       expect(send.callCount).to.equal(1);
+    });
+
+    it("moves records from the first version to the current expiry rule", async () => {
+      const { collection } = SlackAlertTallyModel("airqo");
+      await collection.createIndex({ last_at: 1 }, { expireAfterSeconds: 10 * 24 * 60 * 60 });
+      await collection.insertOne({ key: "old", posted_at: new Date(), last_at: new Date() });
+      await run();
+      const ttl = (await collection.indexes()).filter((i) => i.expireAfterSeconds);
+      expect(ttl.map((i) => [i.key, i.partialFilterExpression])).to.deep.equal([[{ last_at: -1 }, { suppressed: 0 }]]);
+      expect((await tallies())[0].suppressed).to.equal(0);
+      await run(); // nothing left to move
+      expect(send.called).to.equal(false);
+    });
+
+    it("drops batch IDs of pods long gone", async () => {
+      const at = (days) => new Date(Date.now() - days * 24 * HOUR);
+      await SlackAlertTallyModel("airqo").create({
+        key: "k", level: "ERROR", sample: "x", suppressed: 2, last_at: at(0),
+        batches: { gone: { id: "1", at: at(8) }, live: { id: "2", at: at(0) } },
+      });
+      await run();
+      const [saved] = await tallies();
+      expect(saved.suppressed).to.equal(0);
+      expect(Object.keys(saved.batches)).to.deep.equal(["live"]);
     });
 
     it("keeps the counts when Slack doesn't accept the message", async () => {
