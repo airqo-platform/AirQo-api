@@ -404,6 +404,17 @@ describe("email.msgs", () => {
       expect(result).to.include("&quot;alert(1)&quot;");
     });
 
+    it("should list at most 20 token-IP combinations", () => {
+      const result = msgs.compromiseSummary({
+        ...baseArgs,
+        compromiseDetails: Array.from({ length: 25 }, (_, i) => ({
+          tokenSuffix: "abcd", ip: `10.0.0.${i}`, timestamp: "",
+        })),
+      });
+      expect(result.match(/accessed from IP/g)).to.have.length(20);
+      expect(result).to.include("and 5 more");
+    });
+
     it("should handle empty compromiseDetails without throwing", () => {
       const result = msgs.compromiseSummary({ email: "user@example.com", count: 0, compromiseDetails: [] });
       expect(result).to.be.a("string");
@@ -508,6 +519,49 @@ describe("email.msgs", () => {
       const result = msgs.bypassExpired(baseArgs);
       expect(result).to.include("ABCDEFGH");
       expect(result).to.include("High-compromise-activity auto-suspension bypass");
+    });
+  });
+
+  describe("bypassReportDigest with exempt clients", () => {
+    const exemptClients = [
+      {
+        client_id: "c1",
+        client_name: "<b>Partner</b>",
+        owner_email: "owner@example.com",
+        reason: "Rotating IPs",
+        bypasses: [{ type: "bypass_ip_blacklist", expires_at: null }],
+      },
+    ];
+
+    it("lists them, escaped", () => {
+      const result = msgs.bypassReportDigest({ exemptClients });
+      expect(result).to.include("&lt;b&gt;Partner");
+      expect(result).to.include("Reason: Rotating IPs");
+    });
+
+    it("shows event totals and lists only the busiest clients", () => {
+      const events = Array.from({ length: 12 }, (_, i) => ({
+        label: "Token replaced", name: `<c${i}>`, count: 2, last_at: new Date(), last_detail: "<x>",
+      }));
+      const result = msgs.bypassReportDigest({ events });
+      expect(result).to.include("<strong>24</strong> time(s) across 12 client(s)");
+      expect(result).to.include("and 2 more client(s)").and.include("&lt;c9&gt;").and.not.include("c10");
+      expect(result).to.not.include("<x>");
+    });
+
+    it("says so when they couldn't be loaded", () => {
+      expect(msgs.bypassReportDigest({ exemptClients: null })).to.include("report is incomplete");
+    });
+
+    it("names the client in expiry emails, without vouching for its tokens", () => {
+      const ended = msgs.bypassExpired({ clientName: "<i>P</i>", bypassLabel: "x" });
+      expect(ended).to.include("&lt;i&gt;P").and.not.include("Token:");
+      expect(ended).to.not.include("detection now applies");
+      expect(msgs.bypassExpiryReminder({ clientName: "P", bypassLabel: "x" })).to.include("AirQo API clients is expiring");
+    });
+
+    it("adds nothing when there are none", () => {
+      expect(msgs.bypassReportDigest({ bypasses: [] })).to.not.include("API client(s)");
     });
   });
 

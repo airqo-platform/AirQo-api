@@ -9,6 +9,8 @@ const { HttpError } = require("@utils/shared");
 const ClientModel = require("@models/Client");
 const RBACService = require("@services/rbac.service");
 const constants = require("@config/constants");
+const { validateAirqoTenantOnly } = require("@validators/token.validators");
+const { isAllowlistedAdmin } = require("@utils/client-exemption.util");
 const httpStatus = require("http-status");
 const mongoose = require("mongoose");
 
@@ -131,6 +133,29 @@ router.post(
   enhancedJWTAuth,
   requireSystemAdmin,
   createClientController.declineClientActivation
+);
+
+// Tokens are only verified against the "airqo" tenant, so exemptions live there.
+const pinAirqoTenant = (req, res, next) => {
+  req.query.tenant = "airqo";
+  next();
+};
+
+// Same people who may set exemptions on a single token (PATCH /tokens/:token).
+const requireExemptionAdmin = (req, res, next) => {
+  if (isAllowlistedAdmin(req.user)) return next();
+  return next(new HttpError("Forbidden", httpStatus.FORBIDDEN, { message: "Client exemptions can only be set by administrators" }));
+};
+
+// Security exemptions that apply to every token this client has or creates.
+router.patch(
+  "/:client_id/exemptions",
+  validateAirqoTenantOnly,
+  pinAirqoTenant,
+  clientValidations.updateExemptions,
+  enhancedJWTAuth,
+  requireExemptionAdmin,
+  createClientController.updateExemptions
 );
 
 router.get(

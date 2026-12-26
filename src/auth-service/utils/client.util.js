@@ -1,5 +1,6 @@
 const ClientModel = require("@models/Client");
 const UserModel = require("@models/User");
+const { endFormerOwnerExemptions } = require("@utils/client-exemption.util");
 const httpStatus = require("http-status");
 const mongoose = require("mongoose");
 const { logObject, logText, HttpError } = require("@utils/shared");
@@ -59,6 +60,23 @@ const client = {
       const responseFromUpdateClient = await ClientModel(
         tenant.toLowerCase(),
       ).modify({ filter, update }, next);
+      // Exemptions only apply to the owner they were granted for, so a new
+      // owner has none from this point. This only tidies the record; if it
+      // fails, the daily job does it.
+      if (
+        update.user_id &&
+        responseFromUpdateClient &&
+        responseFromUpdateClient.success === true
+      ) {
+        await endFormerOwnerExemptions(
+          responseFromUpdateClient.data,
+          tenant.toLowerCase(),
+        ).catch((error) =>
+          logger.warn(
+            `Non-critical: could not tidy a former owner's exemptions: ${error.message}`,
+          ),
+        );
+      }
       // Client IP addresses are an allowlist scoped to this client's own
       // tokens (checked at verify time against the stored client record),
       // so they are deliberately NOT copied into the global WhitelistedIP

@@ -873,7 +873,7 @@ const transactions = {
         next,
       );
     } catch (error) {
-      opsLogger.warn("webhook-debug", {
+      logger.warn("webhook-debug", {
         environment: constants.ENVIRONMENT,
         bodyType: Buffer.isBuffer(request.body) ? "Buffer" : typeof request.body,
         bodyLength: Buffer.isBuffer(request.body)
@@ -886,7 +886,13 @@ const transactions = {
         secretConfigured: Boolean(constants.PADDLE_WEBHOOK_SECRET),
         errorMessage: error.message,
       });
-      logger.error("Webhook processing failed", error);
+      logger.warn("Webhook processing failed", error);
+      // The one Slack alert for this failure. It holds nothing that varies per
+      // request, so repeats are counted instead of posted.
+      opsLogger.error("PADDLE_WEBHOOK_FAILED", {
+        environment: constants.ENVIRONMENT,
+        message: error.message,
+      });
       return {
         success: false,
         message: "Invalid webhook",

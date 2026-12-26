@@ -1191,5 +1191,19 @@ describe("token util", () => {
       });
       expect(registerStub.calledOnce).to.equal(true);
     });
+
+    it("counts a newly blocked bot for the weekly report instead of emailing admins", async () => {
+      stubAnalysisDeps({ clientIps: [] });
+      registerStub.resolves({ success: true, inserted: true });
+      const record = sinon.stub().resolves();
+      const restore = rewireToken.__set__("recordSecurityEvent", record);
+      await rewireToken.analyzeIPRequestPatterns({
+        ip: "99.80.25.45",
+        endpoint: "/api/v2/devices/readings",
+        token: "raw-token-123",
+      });
+      restore();
+      expect(record.calledOnceWith("bot_ip_blocked", "99.80")).to.equal(true);
+    });
   });
 });

@@ -4,6 +4,10 @@ const mongoose = require("mongoose");
 const ObjectId = mongoose.Types.ObjectId;
 const constants = require("@config/constants");
 const ClientModel = require("@models/Client");
+const {
+  BYPASS_BOOLEAN_FIELDS,
+  BYPASS_ADMIN_ONLY_FIELDS,
+} = require("@utils/client-exemption.util");
 
 const validateTenant = oneOf([
   query("tenant")
@@ -207,6 +211,49 @@ const declineClientActivation = [
   ],
 ];
 
+const updateExemptions = [
+  validateClientIdParam,
+  [
+    body("reason")
+      .optional()
+      .isString()
+      .withMessage("reason must be a string")
+      .bail()
+      .custom((value) => value.trim() !== "" && value.trim().length <= 500)
+      .withMessage("reason must be between 1 and 500 characters"),
+    // One chain per field, so the generated API spec lists each of them.
+    ...BYPASS_BOOLEAN_FIELDS.map((field) =>
+      body(field)
+        .optional()
+        .isBoolean()
+        .withMessage(`${field} must be a boolean`)
+        .bail()
+        .custom((value) => typeof value === "boolean")
+        .withMessage(`${field} must be a boolean`),
+    ),
+    ...BYPASS_BOOLEAN_FIELDS.map((field) =>
+      body(`${field}_expires_at`)
+        .optional({ nullable: true })
+        .isISO8601({ strict: true })
+        .withMessage("must be a valid datetime, or null for no end date")
+        .bail()
+        .custom((value) => new Date(value) > new Date())
+        .withMessage(`${field}_expires_at must be in the future`),
+    ),
+    body().custom((value) => {
+      if (!BYPASS_ADMIN_ONLY_FIELDS.some((f) => f in (value || {}))) {
+        throw new Error(
+          `provide at least one of: ${BYPASS_BOOLEAN_FIELDS.join(", ")}`,
+        );
+      }
+      if (BYPASS_BOOLEAN_FIELDS.some((f) => value[f] === true) && !value.reason) {
+        throw new Error("a reason is required when granting an exemption");
+      }
+      return true;
+    }),
+  ],
+];
+
 const deleteClient = [validateTenant, validateClientIdParam];
 
 const getClientById = [validateTenant, validateClientIdParam];
@@ -221,6 +268,7 @@ module.exports = {
   activateClient,
   activateClientRequest,
   declineClientActivation,
+  updateExemptions,
   deleteClient,
   getClientById,
 };
