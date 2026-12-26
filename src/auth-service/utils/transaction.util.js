@@ -873,7 +873,8 @@ const transactions = {
         next,
       );
     } catch (error) {
-      opsLogger.warn("webhook-debug", {
+      // Kept out of Slack: the error below already reports the failure there.
+      logger.warn("webhook-debug", {
         environment: constants.ENVIRONMENT,
         bodyType: Buffer.isBuffer(request.body) ? "Buffer" : typeof request.body,
         bodyLength: Buffer.isBuffer(request.body)

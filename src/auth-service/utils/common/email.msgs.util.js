@@ -957,8 +957,8 @@ module.exports = {
         })
         .join("; ");
 
-    // Statistics per event type: totals first, then the busiest clients.
-    const MAX_CLIENTS_PER_EVENT = 10;
+    // Statistics per event type: totals first, then the busiest sources.
+    const MAX_SOURCES_PER_EVENT = 10;
     const eventsByLabel = (events || []).reduce((acc, event) => {
       (acc[event.label] = acc[event.label] || []).push(event);
       return acc;
@@ -967,17 +967,18 @@ module.exports = {
       .map(([label, list]) => {
         const total = list.reduce((sum, e) => sum + e.count, 0);
         const top = list
-          .slice(0, MAX_CLIENTS_PER_EVENT)
+          .slice(0, MAX_SOURCES_PER_EVENT)
           .map(
             (e) =>
-              `<li>${escapeHtml(e.client_name)}: ${e.count}, last on ${new Date(e.last_at).toUTCString()}${e.last_detail ? ` (${escapeHtml(e.last_detail)})` : ""}</li>`,
+              `<li>${escapeHtml(e.name)}: ${e.count}, last on ${new Date(e.last_at).toUTCString()}${e.last_detail ? ` (${escapeHtml(e.last_detail)})` : ""}</li>`,
           )
           .join("");
-        const more = list.length - MAX_CLIENTS_PER_EVENT;
+        const more = list.length - MAX_SOURCES_PER_EVENT;
+        const unit = escapeHtml(list[0].unit || "client");
         return `
     <li style="margin-bottom: 8px;">
-      ${escapeHtml(label)}: <strong>${total}</strong> time(s) across ${list.length} client(s)
-      <ul>${top}${more > 0 ? `<li>and ${more} more client(s)</li>` : ""}</ul>
+      ${escapeHtml(label)}: <strong>${total}</strong> time(s) across ${list.length} ${unit}(s)
+      <ul>${top}${more > 0 ? `<li>and ${more} more ${unit}(s)</li>` : ""}</ul>
     </li>`;
       })
       .join("");
@@ -1835,7 +1836,10 @@ module.exports = {
       ).values(),
     ];
 
+    const MAX_LISTED = 20;
+    const unlisted = uniqueCompromises.length - MAX_LISTED;
     const detailsHtml = uniqueCompromises
+      .slice(0, MAX_LISTED)
       .map((c) => {
         const rawTimestamp = c.timestamp;
         let formattedTime = "Unknown time";
@@ -1857,9 +1861,10 @@ module.exports = {
       at ${formattedTime}
     </li>`;
       })
+      .concat(unlisted > 0 ? [`<li>and ${unlisted} more</li>`] : [])
       .join("");
 
-    // A token seen from several different IPs in one day almost always means
+    // A token seen from several different IPs in one week almost always means
     // the caller's outbound IP changes per run (serverless, autoscaling, no
     // static IP), so allowlisting a single IP from this email won't stick.
     const ipsPerToken = uniqueCompromises.reduce((acc, c) => {
@@ -1896,10 +1901,10 @@ module.exports = {
     const content = `
     <tr>
       <td style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
-        <h3 style="color: #D92D20;">Daily Security Alert Summary — ${today}</h3>
+        <h3 style="color: #D92D20;">Security Alert Summary — ${today}</h3>
         <p>
           We detected <strong>${count}</strong> potential security event(s) involving your
-          AirQo API token(s) in the last 24 hours. Below, we show
+          AirQo API token(s) since your last summary. We send this at most once a week. Below are
           <strong>${uniqueCompromises.length}</strong> unique token–IP combination(s) after
           deduplicating repeated activity from the same token and IP. Requests from the IP
           addresses listed below are being blocked by our security system, unless you add

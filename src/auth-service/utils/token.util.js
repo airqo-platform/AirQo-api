@@ -847,9 +847,7 @@ const isIPBlacklistedHelper = async (
           const tokenResponseLength = listTokenReponse.data.length;
           if (isEmpty(tokenDetails) || tokenResponseLength > 1) {
             logger.error(
-              `🐛🐛 Internal Server Error -- unable to find the expired token's user details -- TOKEN_DETAILS: ${stringify(
-                tokenDetails,
-              )} -- CLIENT_IP: ${ip}`,
+              `🐛🐛 Internal Server Error -- unable to find the expired token's user details -- MATCHES: ${tokenResponseLength} -- CLIENT_IP: ${ip}`,
             );
           } else {
             const {
@@ -1801,14 +1799,19 @@ const token = {
           );
 
         if (isEmpty(client)) {
-          logger.error(
-            `🚨🚨 Client ${accessToken.client_id} associated with Token ${accessToken.token} does not exist`,
+          // Counted for the weekly report; not awaited, it never throws.
+          recordSecurityEvent(
+            "missing_client_request",
+            accessToken.client_id,
+            `token=...${String(accessToken.token).slice(-4)}`,
           );
           return createUnauthorizedResponse();
         }
         if (!client.isActive) {
-          logger.error(
-            `🚨🚨 Client ${accessToken.client_id} associated with Token ${accessToken.token} is INACTIVE`,
+          recordSecurityEvent(
+            "inactive_client_request",
+            accessToken.client_id,
+            `token=...${String(accessToken.token).slice(-4)}`,
           );
           return createUnauthorizedResponse("CLIENT_INACTIVE");
         }
@@ -3606,7 +3609,7 @@ const token = {
       }
       // The existence check above is not atomic, so overlapping analyses of the
       // same IP can all reach this point. Only the one that actually inserted
-      // the blacklist entry sends the alert.
+      // the blacklist entry records the event.
       const claimedBlacklist =
         blacklistResponse.success && blacklistResponse.inserted === true;
       await IPRequestLogModel(tenant).markAsBot(ip, mostFrequentInterval);
@@ -3639,24 +3642,13 @@ const token = {
         }
       }
 
-      // 3. Notify admins
-      const adminEmails = constants.SUPER_ADMIN_EMAIL_ALLOWLIST;
-      if (claimedBlacklist && adminEmails.length > 0) {
-        mailer
-          .sendBotAlert({
-            recipients: adminEmails,
-            tenant,
-            ip,
-            interval: mostFrequentInterval,
-            occurrences: maxCount,
-            prefix: ipPrefix,
-            prefixBotCount: prefixBotLogs.length,
-          })
-          .catch((err) =>
-            logger.error(
-              `Failed to send bot alert email for IP ${ip}: ${err.message}`,
-            ),
-          );
+      // 3. Count it for the weekly admin report, by network prefix
+      if (claimedBlacklist) {
+        await recordSecurityEvent(
+          "bot_ip_blocked",
+          ipPrefix,
+          `ip=${ip}, one request every ${mostFrequentInterval} min, seen ${maxCount} times`,
+        );
       }
     } catch (error) {
       logObject(

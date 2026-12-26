@@ -404,6 +404,17 @@ describe("email.msgs", () => {
       expect(result).to.include("&quot;alert(1)&quot;");
     });
 
+    it("should list at most 20 token-IP combinations", () => {
+      const result = msgs.compromiseSummary({
+        ...baseArgs,
+        compromiseDetails: Array.from({ length: 25 }, (_, i) => ({
+          tokenSuffix: "abcd", ip: `10.0.0.${i}`, timestamp: "",
+        })),
+      });
+      expect(result.match(/accessed from IP/g)).to.have.length(20);
+      expect(result).to.include("and 5 more");
+    });
+
     it("should handle empty compromiseDetails without throwing", () => {
       const result = msgs.compromiseSummary({ email: "user@example.com", count: 0, compromiseDetails: [] });
       expect(result).to.be.a("string");
@@ -530,7 +541,7 @@ describe("email.msgs", () => {
 
     it("shows event totals and lists only the busiest clients", () => {
       const events = Array.from({ length: 12 }, (_, i) => ({
-        label: "Token replaced", client_name: `<c${i}>`, count: 2, last_at: new Date(), last_detail: "<x>",
+        label: "Token replaced", name: `<c${i}>`, count: 2, last_at: new Date(), last_detail: "<x>",
       }));
       const result = msgs.bypassReportDigest({ events });
       expect(result).to.include("<strong>24</strong> time(s) across 12 client(s)");

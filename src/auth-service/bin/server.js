@@ -115,6 +115,7 @@ const jobs = [
   "@bin/jobs/username-email-sync-job",
   "@bin/jobs/usage-rollup-job",
   "@bin/jobs/invoice-reminder-job",
+  "@bin/jobs/weekly-slack-summary-job",
 ];
 
 // Initialize log4js with SAFE configuration

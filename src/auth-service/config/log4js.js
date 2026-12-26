@@ -79,13 +79,18 @@ if (isDevelopment()) {
       // (including successful ones) is visible without affecting other loggers.
       // Usage: const securityAuditLogger = log4js.getLogger("token-security-audit");
       "token-security-audit": { appenders: ["app"], level: "info" },
+
+      // Used only by bin/jobs/weekly-slack-summary-job.js. The Slack gate
+      // always posts this category.
+      "weekly-slack-summary": { appenders: ["app"], level: "info" },
     },
   };
 
   if (hasSlackConfig) {
     try {
       config.appenders.slack = {
-        type: "@log4js-node/slack",
+        // Posts each alert once and counts repeats for a weekly summary.
+        type: require("./slack-alert-gate"),
         token: constants.SLACK_TOKEN,
         channel_id: constants.SLACK_CHANNEL,
         username: constants.SLACK_USERNAME,
@@ -121,6 +126,7 @@ if (isDevelopment()) {
       config.categories.error.appenders.push("slackErrors");
       config.categories["ops-alerts"].appenders.push("slackWarn");
       config.categories["token-security-audit"].appenders.push("slackInfo");
+      config.categories["weekly-slack-summary"].appenders.push("slackInfo");
 
       console.log(
         "✅ Slack appender configured successfully (ERROR+ → default/error, WARN+ → ops-alerts, INFO+ → token-security-audit)",

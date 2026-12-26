@@ -14,7 +14,10 @@ const { acquireCronLock } = require("@utils/common/cron-lock.util");
 
 const TIMEZONE = constants.TIMEZONE || "Africa/Kampala";
 const JOB_NAME = "daily-compromise-summary-job";
+// Runs daily so that a first compromise is reported promptly; the mailer then
+// allows each owner one summary a week, and what happens in between waits here.
 const JOB_SCHEDULE = "0 8 * * *"; // At 8:00 AM every day
+const LOOKBACK_DAYS = 10; // Longer than the mailer's 7-day cooldown
 
 const generateAndSendSummaries = async (tenant = "airqo") => {
   try {
@@ -25,10 +28,10 @@ const generateAndSendSummaries = async (tenant = "airqo") => {
     const gotLock = await acquireCronLock(tenant, JOB_NAME);
     if (!gotLock) return;
 
-    const yesterday = moment().subtract(1, "day").toDate();
+    const since = moment().subtract(LOOKBACK_DAYS, "days").toDate();
 
     const compromises = await CompromisedTokenLogModel(tenant).aggregate([
-      { $match: { timestamp: { $gte: yesterday }, processed: false } },
+      { $match: { timestamp: { $gte: since }, processed: false } },
       {
         $group: {
           _id: "$email",
@@ -62,6 +65,7 @@ const generateAndSendSummaries = async (tenant = "airqo") => {
     );
 
     const successfullyProcessedLogIds = [];
+    let failures = 0;
 
     for (const summary of compromises) {
       const email = summary._id;
@@ -78,29 +82,37 @@ const generateAndSendSummaries = async (tenant = "airqo") => {
           tenant: tenant, // Pass tenant inside params
         });
 
-        if (mailerResult.success) {
+        const { blockedByCooldown, blocked } =
+          (mailerResult && mailerResult.data) || {};
+        if (blockedByCooldown || blocked || (mailerResult && mailerResult.duplicate)) {
+          logText(`${email} already had a summary this week; kept for the next.`);
+        } else if (mailerResult && mailerResult.success) {
           logText(`Compromise summary email sent to ${email}.`);
           // Collect the _id of each individual log entry that was part of this successful summary
           compromiseDetails.forEach((log) =>
             successfullyProcessedLogIds.push(log._id),
           );
         } else {
-          logger.error(
+          failures += 1;
+          logger.warn(
             `Failed to send compromise summary to ${email}: ${
-              mailerResult.message || "Unknown mailer error"
+              (mailerResult && mailerResult.message) || "Unknown mailer error"
             }`,
           );
-          if (mailerResult.errors) {
-            logger.error(
-              `Mailer errors: ${JSON.stringify(mailerResult.errors)}`,
-            );
-          }
         }
       } catch (error) {
-        logger.error(
+        failures += 1;
+        logger.warn(
           `Failed to send compromise summary to ${email} (exception caught): ${error.message}`,
         );
       }
+    }
+
+    // One total per run: errors are forwarded to Slack.
+    if (failures > 0) {
+      logger.error(
+        `${failures} compromise summary email(s) failed; they are retried tomorrow. Details are in the app log.`,
+      );
     }
 
     // Mark processed logs

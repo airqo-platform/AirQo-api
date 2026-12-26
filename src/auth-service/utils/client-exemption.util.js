@@ -26,14 +26,29 @@ const BYPASS_ADMIN_ONLY_FIELDS = BYPASS_BOOLEAN_FIELDS.reduce(
   [],
 );
 
-// Events counted for the weekly admin report.
-const SECURITY_EVENT_LABELS = {
-  exempt_activity:
-    "Activity that would have suspended a token, had its client not been exempt",
-  suspended_token_replaced:
-    "Suspended token replaced with a new, unsuspended one",
-  exemptions_ended_owner_change:
-    "Exemptions ended because the client changed owner",
+// Events counted for the weekly admin report. `unit` is what they are counted
+// by: API clients unless stated otherwise.
+const SECURITY_EVENTS = {
+  exempt_activity: {
+    label:
+      "Activity that would have suspended a token, had its client not been exempt",
+  },
+  suspended_token_replaced: {
+    label: "Suspended token replaced with a new, unsuspended one",
+  },
+  exemptions_ended_owner_change: {
+    label: "Exemptions ended because the client changed owner",
+  },
+  inactive_client_request: {
+    label: "Request rejected because the token's client is inactive",
+  },
+  missing_client_request: {
+    label: "Request rejected because the token's client no longer exists",
+  },
+  bot_ip_blocked: {
+    label: "IP address blocked for automated, bot-like requests",
+    unit: "network",
+  },
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -80,13 +95,13 @@ const isClientExempt = async (clientId, field) => {
 
 /**
  * Counts a security event for the weekly admin report instead of alerting on
- * each one. Types are the keys of SECURITY_EVENT_LABELS. Never throws.
+ * each one. Types are the keys of SECURITY_EVENTS. Never throws.
  */
-const recordSecurityEvent = async (type, clientId, detail = "") => {
+const recordSecurityEvent = async (type, subject, detail = "") => {
   try {
     const now = new Date();
     await SecurityEventTallyModel("airqo").updateOne(
-      { type, client_id: clientId },
+      { type, subject: String(subject) },
       {
         $inc: { count: 1 },
         $set: { last_at: now, last_detail: String(detail).slice(0, 300) },
@@ -99,22 +114,24 @@ const recordSecurityEvent = async (type, clientId, detail = "") => {
   }
 };
 
-/** Recorded events for the weekly report, busiest first, with client names. */
+/** Recorded events for the weekly report, busiest first, with names. */
 const listSecurityEvents = async (tenant = "airqo") => {
   const events = await SecurityEventTallyModel(tenant)
     .find({})
     .sort({ count: -1 })
     .lean();
+  const clientIds = events
+    .map((e) => e.subject)
+    .filter((subject) => /^[a-f\d]{24}$/i.test(subject));
   const clients = await ClientModel(tenant)
-    .find({ _id: { $in: events.map((e) => e.client_id) } })
+    .find({ _id: { $in: clientIds } })
     .select("name")
     .lean();
   const names = new Map(clients.map((c) => [String(c._id), c.name]));
-  return events.map((e) => ({
-    ...e,
-    label: SECURITY_EVENT_LABELS[e.type] || e.type,
-    client_name: names.get(String(e.client_id)) || String(e.client_id),
-  }));
+  return events.map((e) => {
+    const { label = e.type, unit = "client" } = SECURITY_EVENTS[e.type] || {};
+    return { ...e, label, unit, name: names.get(e.subject) || e.subject };
+  });
 };
 
 /**

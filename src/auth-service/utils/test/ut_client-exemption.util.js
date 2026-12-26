@@ -46,7 +46,7 @@ describe("client-level security exemptions", function () {
       { headers: { "x-client-ip": ip, "x-original-uri": "/api/v2/devices/readings/recent" }, params: { token }, query: {} },
       next,
     );
-  const tally = (type) => SecurityEventTallyModel("airqo").findOne({ type, client_id: client._id }).lean();
+  const tally = (type) => SecurityEventTallyModel("airqo").findOne({ type, subject: String(client._id) }).lean();
   const asOwner = () => ({ _id: owner._id, email: owner.email });
 
   // The database connects in the background while the suite loads.
@@ -472,9 +472,28 @@ describe("client-level security exemptions", function () {
         await Promise.all(Array.from({ length: 5 }, () => exemption.recordSecurityEvent("suspended_token_replaced", client._id, "x")));
         await job.sendWeeklyBypassDigest("airqo");
         expect(sent().events).to.have.length(1);
-        expect(sent().events[0]).to.include({ count: 5, client_name: "Partner" });
+        expect(sent().events[0]).to.include({ count: 5, name: "Partner" });
         await job.sendWeeklyBypassDigest("airqo");
         expect(mailer.bypassReportDigest.callCount).to.equal(1);
+      });
+
+      it("counts requests from an inactive or deleted client, showing only the token's ending", async () => {
+        await createToken(asOwner());
+        const { token } = await tokenDoc();
+        await ClientModel("airqo").updateOne({ _id: client._id }, { $set: { isActive: false } });
+        for (let i = 0; i < 3; i++) await verify(token, "41.1.1.1");
+        await until(async () => ((await tally("inactive_client_request")) || {}).count === 3);
+        const saved = await tally("inactive_client_request");
+        expect(saved.last_detail).to.equal(`token=...${token.slice(-4)}`);
+        await ClientModel("airqo").deleteOne({ _id: client._id });
+        await verify(token, "41.1.1.1");
+        await until(async () => !!(await tally("missing_client_request")));
+      });
+
+      it("reports blocked bots by network", async () => {
+        await exemption.recordSecurityEvent("bot_ip_blocked", "41.75", "ip=41.75.1.1");
+        await job.sendWeeklyBypassDigest("airqo");
+        expect(sent().events[0]).to.include({ name: "41.75", unit: "network", count: 1 });
       });
 
       it("keeps the events when sending fails, and those counted while it is sent", async () => {
