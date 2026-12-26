@@ -40,6 +40,8 @@ jobs:
   openapi:
     name: OpenAPI spec (device-registry)
     runs-on: ubuntu-latest
+    outputs:
+      uploaded: ${{ steps.upload.outcome == 'success' }}
     defaults:
       run:
         working-directory: src/device-registry
@@ -98,6 +100,7 @@ jobs:
         run: npx mocha scripts/test/ut_generate-openapi.js
 
       - name: Upload the spec for the API client sync
+        id: upload
         if: steps.changes.outputs.run == 'true' && github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
@@ -152,3 +155,14 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::error file=src/device-registry/docs/openapi.json::Out of date. Run \`npm run openapi:generate\` in src/device-registry and commit docs/openapi.json."
           exit 1
+
+  # Also when the job above failed only because the committed spec is out of
+  # date: the uploaded one is always current.
+  apidog:
+    needs: openapi
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.openapi.outputs.uploaded == 'true' }}
+    uses: ./.github/workflows/apidog-sync.yml
+    with:
+      service: device-registry
+    secrets:
+      APIDOG_ACCESS_TOKEN: ${{ secrets.APIDOG_ACCESS_TOKEN }}
