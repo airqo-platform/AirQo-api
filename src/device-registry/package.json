@@ -114,6 +114,7 @@
     "redis": "^5.11.0",
     "request": "^2.88.2",
     "shapefile": "^0.6.6",
+    "slack": "^11.0.2",
     "string-similarity": "^4.0.4",
     "uuid": "^3.3.3",
     "validator": "^13.9.0"

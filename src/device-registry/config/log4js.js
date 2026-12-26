@@ -84,10 +84,7 @@ if (isDevelopment()) {
   // WARN and above → Slack routing in production is enabled for the job names in
   // OPS_ALERTS_JOB_NAMES below; all other categories rely on the default category
   // (ERROR only → Slack).
-  const OPS_ALERTS_JOB_NAMES = [
-    "network-status-check-job",
-    "rate-limit-digest-job",
-  ];
+  const OPS_ALERTS_JOB_NAMES = ["network-status-check-job"];
   const env = constants.ENVIRONMENT;
   OPS_ALERTS_JOB_NAMES.forEach((jobName) => {
     config.categories[`${env} -- ${jobName} -- ops-alerts`] = {
@@ -99,7 +96,8 @@ if (isDevelopment()) {
   if (hasSlackConfig) {
     try {
       config.appenders.slack = {
-        type: "@log4js-node/slack",
+        // Posts each alert once and counts repeats for a weekly summary.
+        type: require("./slack-alert-gate"),
         token: constants.SLACK_TOKEN,
         channel_id: constants.SLACK_CHANNEL,
         username: constants.SLACK_USERNAME,
