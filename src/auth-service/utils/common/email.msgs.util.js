@@ -850,23 +850,28 @@ module.exports = {
     token = "",
     tokenName = "",
     bypassLabel = "",
+    clientName = "",
     expiresAt = new Date(),
   } = {}) => {
     const name = `${firstName} ${lastName}`.trim() || "User";
     const { maskedToken, tokenLabel } = buildTokenEmailSegment({ token, tokenName });
+    // A client's exemption covers all of its tokens, so name the client.
+    const subject = clientName
+      ? `<strong>Client:</strong> ${escapeHtml(clientName)}`
+      : `<strong>Token:</strong> <code>${maskedToken}</code>${tokenLabel}`;
     const expiryStr = expiresAt instanceof Date
       ? expiresAt.toUTCString()
       : new Date(expiresAt).toUTCString();
     const content = `
     <tr>
       <td style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
-        <p>A security exemption on one of your AirQo API tokens is expiring soon.</p>
+        <p>A security exemption on one of your AirQo API ${clientName ? "clients" : "tokens"} is expiring soon.</p>
         <div style="margin:16px 0; padding:12px 16px; background:#F0F4FF; border-left:4px solid #4A6CF7; border-radius:4px;">
-          <p style="margin:0;"><strong>Token:</strong> <code>${maskedToken}</code>${tokenLabel}</p>
+          <p style="margin:0;">${subject}</p>
           <p style="margin:4px 0 0;"><strong>Exemption:</strong> ${escapeHtml(bypassLabel)}</p>
           <p style="margin:4px 0 0;"><strong>Expires at:</strong> ${expiryStr}</p>
         </div>
-        <p>Once this exemption expires, normal automated security detection resumes for this token. If your integration's traffic pattern (e.g. dynamic/serverless egress IPs) still needs this exemption, please contact <a href="mailto:support@airqo.net">support@airqo.net</a> before the expiry date to request a renewal.</p>
+        <p>Once this exemption expires, ${clientName ? "it no longer covers the client's tokens" : "normal automated security detection resumes for this token"}. If your integration's traffic pattern (e.g. dynamic/serverless egress IPs) still needs this exemption, please contact <a href="mailto:support@airqo.net">support@airqo.net</a> before the expiry date to request a renewal.</p>
         <p>If this exemption is no longer needed, no action is required — it will lapse automatically.</p>
       </td>
     </tr>
@@ -905,25 +910,36 @@ module.exports = {
     token = "",
     tokenName = "",
     bypassLabel = "",
+    clientName = "",
   } = {}) => {
     const name = `${firstName} ${lastName}`.trim() || "User";
     const { maskedToken, tokenLabel } = buildTokenEmailSegment({ token, tokenName });
+    // A client's exemption covers all of its tokens, so name the client.
+    const subject = clientName
+      ? `<strong>Client:</strong> ${escapeHtml(clientName)}`
+      : `<strong>Token:</strong> <code>${maskedToken}</code>${tokenLabel}`;
     const content = `
     <tr>
       <td style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
-        <p>A security exemption on one of your AirQo API tokens has expired and has been automatically removed.</p>
+        <p>A security exemption on one of your AirQo API ${clientName ? "clients" : "tokens"} has expired and has been automatically removed.</p>
         <div style="margin:16px 0; padding:12px 16px; background:#FFF3CD; border-left:4px solid #F59E0B; border-radius:4px;">
-          <p style="margin:0;"><strong>Token:</strong> <code>${maskedToken}</code>${tokenLabel}</p>
+          <p style="margin:0;">${subject}</p>
           <p style="margin:4px 0 0;"><strong>Exemption removed:</strong> ${escapeHtml(bypassLabel)}</p>
         </div>
-        <p>Normal automated security detection now applies to this token again. If your integration still relies on this exemption (for example, a serverless setup with rotating egress IPs) and you start seeing suspensions or blocked requests, please contact <a href="mailto:support@airqo.net">support@airqo.net</a> to discuss a renewal.</p>
+        <p>${clientName ? "This exemption no longer covers the client's tokens. An exemption granted to an individual token is not affected." : "Normal automated security detection now applies to this token again."} If your integration still relies on this exemption (for example, a serverless setup with rotating egress IPs) and you start seeing suspensions or blocked requests, please contact <a href="mailto:support@airqo.net">support@airqo.net</a> to discuss a renewal.</p>
       </td>
     </tr>
     `;
     return constants.EMAIL_BODY({ email, content, name });
   },
 
-  bypassReportDigest: ({ recipients, bypasses = [] } = {}) => {
+  bypassReportDigest: ({
+    recipients,
+    bypasses = [],
+    exemptClients = [],
+    events = [],
+    ipSpread = [],
+  } = {}) => {
     const today = new Date().toLocaleDateString("en-US", {
       weekday: "long",
       year: "numeric",
@@ -931,16 +947,84 @@ module.exports = {
       day: "numeric",
     });
 
+    const describeBypasses = (list) =>
+      list
+        .map((b) => {
+          const expiry = b.expires_at
+            ? new Date(b.expires_at).toDateString()
+            : "no expiry set";
+          return `${escapeHtml(b.type)} (expires: ${expiry})`;
+        })
+        .join("; ");
+
+    // Statistics per event type: totals first, then the busiest sources.
+    const MAX_SOURCES_PER_EVENT = 10;
+    const eventsByLabel = (events || []).reduce((acc, event) => {
+      (acc[event.label] = acc[event.label] || []).push(event);
+      return acc;
+    }, {});
+    const eventRows = Object.entries(eventsByLabel)
+      .map(([label, list]) => {
+        const total = list.reduce((sum, e) => sum + e.count, 0);
+        const top = list
+          .slice(0, MAX_SOURCES_PER_EVENT)
+          .map(
+            (e) =>
+              `<li>${escapeHtml(e.name)}: ${e.count}, last on ${new Date(e.last_at).toUTCString()}${e.last_detail ? ` (${escapeHtml(e.last_detail)})` : ""}</li>`,
+          )
+          .join("");
+        const more = list.length - MAX_SOURCES_PER_EVENT;
+        const unit = escapeHtml(list[0].unit || "client");
+        return `
+    <li style="margin-bottom: 8px;">
+      ${escapeHtml(label)}: <strong>${total}</strong> time(s) across ${list.length} ${unit}(s)
+      <ul>${top}${more > 0 ? `<li>and ${more} more ${unit}(s)</li>` : ""}</ul>
+    </li>`;
+      })
+      .join("");
+    const spreadRows = (ipSpread || [])
+      .map(
+        (e) => `
+    <li style="margin-bottom: 8px;">
+      Exempt client <strong>${escapeHtml(e.client_name)}</strong> was used from many IPs on ${e.days} of the
+      last 7 days: at least ${e.max_ips} IPs on the busiest day, ${e.calls} calls on those days
+    </li>`,
+      )
+      .join("");
+    const activitySection =
+      (eventRows || spreadRows
+        ? `
+        <p>Security activity since the last report:</p>
+        <ul>${eventRows}${spreadRows}</ul>`
+        : "") +
+      (events === null || ipSpread === null
+        ? "<p><strong>Some activity statistics could not be loaded.</strong></p>"
+        : "");
+
+    const clientRows = (exemptClients || [])
+      .map(
+        (entry) => `
+    <li style="margin-bottom: 8px;">
+      Client <strong>${escapeHtml(entry.client_name || String(entry.client_id))}</strong>
+      owned by <strong>${escapeHtml(entry.owner_email || "unknown user")}</strong>
+      — ${describeBypasses(entry.bypasses)}${entry.reason ? `. Reason: ${escapeHtml(entry.reason)}` : ""}
+    </li>`,
+      )
+      .join("");
+    const clientSection = clientRows
+      ? `
+        <p>
+          <strong>${exemptClients.length}</strong> API client(s) are exempt. These exemptions apply to
+          every token the client has or creates.
+        </p>
+        <ul>${clientRows}</ul>`
+      : exemptClients === null
+        ? "<p><strong>Exempt API clients could not be loaded, so this report is incomplete.</strong></p>"
+        : "";
+
     const rows = bypasses
       .map((entry) => {
-        const bypassList = entry.bypasses
-          .map((b) => {
-            const expiry = b.expires_at
-              ? new Date(b.expires_at).toDateString()
-              : "no expiry set";
-            return `${escapeHtml(b.type)} (expires: ${expiry})`;
-          })
-          .join("; ");
+        const bypassList = describeBypasses(entry.bypasses);
         return `
     <li style="margin-bottom: 8px;">
       Token ending in <strong>...${escapeHtml(entry.token_suffix || "XXXX")}</strong>
@@ -960,7 +1044,7 @@ module.exports = {
           security-detection bypass (anomaly detection, high-compromise auto-suspension, or
           IP-blacklist blocking). Review below and revoke any exemption that is no longer needed.
         </p>
-        <ul>${rows}</ul>
+        <ul>${rows}</ul>${clientSection}${activitySection}
       </td>
     </tr>
     `;
@@ -1752,7 +1836,10 @@ module.exports = {
       ).values(),
     ];
 
+    const MAX_LISTED = 20;
+    const unlisted = uniqueCompromises.length - MAX_LISTED;
     const detailsHtml = uniqueCompromises
+      .slice(0, MAX_LISTED)
       .map((c) => {
         const rawTimestamp = c.timestamp;
         let formattedTime = "Unknown time";
@@ -1774,9 +1861,10 @@ module.exports = {
       at ${formattedTime}
     </li>`;
       })
+      .concat(unlisted > 0 ? [`<li>and ${unlisted} more</li>`] : [])
       .join("");
 
-    // A token seen from several different IPs in one day almost always means
+    // A token seen from several different IPs in one week almost always means
     // the caller's outbound IP changes per run (serverless, autoscaling, no
     // static IP), so allowlisting a single IP from this email won't stick.
     const ipsPerToken = uniqueCompromises.reduce((acc, c) => {
@@ -1813,10 +1901,10 @@ module.exports = {
     const content = `
     <tr>
       <td style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
-        <h3 style="color: #D92D20;">Daily Security Alert Summary — ${today}</h3>
+        <h3 style="color: #D92D20;">Security Alert Summary — ${today}</h3>
         <p>
           We detected <strong>${count}</strong> potential security event(s) involving your
-          AirQo API token(s) in the last 24 hours. Below, we show
+          AirQo API token(s) since your last summary. We send this at most once a week. Below are
           <strong>${uniqueCompromises.length}</strong> unique token–IP combination(s) after
           deduplicating repeated activity from the same token and IP. Requests from the IP
           addresses listed below are being blocked by our security system, unless you add

@@ -31,6 +31,7 @@ let updateImpl;
 let activateClientImpl;
 let activateClientRequestImpl;
 let declineClientActivationImpl;
+let updateExemptionsImpl;
 let deleteImpl;
 let getByIdImpl;
 
@@ -44,6 +45,7 @@ const controllerStub = {
     activateClientRequestImpl(req, res, next),
   declineClientActivation: (req, res, next) =>
     declineClientActivationImpl(req, res, next),
+  updateExemptions: (req, res, next) => updateExemptionsImpl(req, res, next),
   delete: (req, res, next) => deleteImpl(req, res, next),
   getById: (req, res, next) => getByIdImpl(req, res, next),
 };
@@ -757,6 +759,72 @@ describe("v2 clients route", () => {
 
       expect(response.status).to.equal(404);
       expect(getByIdImpl.called).to.equal(false);
+    });
+  });
+
+  describe("PATCH /:client_id/exemptions", () => {
+    const constants = require("@config/constants");
+    const ADMIN = "exemption-admin@example.com";
+    const grant = { bypass_ip_blacklist: true, reason: "Rotating cloud IPs" };
+    let savedAllowlist;
+
+    beforeEach(() => {
+      savedAllowlist = constants.SUPER_ADMIN_EMAIL_ALLOWLIST;
+      constants.SUPER_ADMIN_EMAIL_ALLOWLIST = [ADMIN];
+      enhancedJWTAuthImpl = (req, res, next) => {
+        req.user = { _id: USER_ID, email: ADMIN };
+        next();
+      };
+      updateExemptionsImpl = (req, res) => {
+        const errors = validationResult(req);
+        if (!errors.isEmpty()) return res.status(400).json(errors.array());
+        return res.status(200).json({ tenant: req.query.tenant });
+      };
+    });
+
+    afterEach(() => {
+      constants.SUPER_ADMIN_EMAIL_ALLOWLIST = savedAllowlist;
+    });
+
+    const send = (body) =>
+      request(app).patch(`/${CLIENT_ID}/exemptions`).send(body);
+
+    it("lets an allowlisted admin through, pinned to the airqo tenant", async () => {
+      const response = await send(grant);
+      expect(response.status).to.equal(200);
+      expect(response.body.tenant).to.equal("airqo");
+    });
+
+    it("rejects the client's own owner", async () => {
+      enhancedJWTAuthImpl = (req, res, next) => {
+        req.user = { _id: USER_ID, email: "owner@example.com" };
+        next();
+      };
+      expect((await send(grant)).status).to.equal(403);
+    });
+
+    [
+      ["no exemption field", { reason: "x" }],
+      ["a grant without a reason", { bypass_ip_blacklist: true }],
+      ["a non-boolean flag", { ...grant, bypass_ip_blacklist: "yes" }],
+      ["a flag sent as text", { ...grant, bypass_ip_blacklist: "true" }],
+      ["an expiry that is not a date", { ...grant, bypass_ip_blacklist_expires_at: "soon" }],
+      ["an expiry in the past", { ...grant, bypass_ip_blacklist_expires_at: "2020-01-01" }],
+      ["a reason that is not text", { ...grant, reason: { a: 1 } }],
+    ].forEach(([label, body]) => {
+      it(`rejects ${label}`, async () => {
+        expect((await send(body)).status).to.equal(400);
+      });
+    });
+
+    it("accepts an end date, and null to remove one", async () => {
+      const ends = new Date(Date.now() + 86400000).toISOString();
+      expect((await send({ ...grant, bypass_ip_blacklist_expires_at: ends })).status).to.equal(200);
+      expect((await send({ bypass_ip_blacklist_expires_at: null })).status).to.equal(200);
+    });
+
+    it("needs no reason to revoke", async () => {
+      expect((await send({ bypass_ip_blacklist: false })).status).to.equal(200);
     });
   });
 });

@@ -1913,6 +1913,8 @@ const createAccessToken = {
         return res.status(result.status || httpStatus.OK).json({
           message: result.message || "",
           bypassed_tokens: result.data || [],
+          // null = the client exemptions couldn't be loaded.
+          exempt_clients: result.exemptClients,
         });
       }
       return res.status(result.status || httpStatus.INTERNAL_SERVER_ERROR).json({

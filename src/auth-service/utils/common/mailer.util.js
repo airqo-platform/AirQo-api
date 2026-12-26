@@ -989,7 +989,7 @@ const getEmailSubject = (functionName, params) => {
     sendAccountDeletionSuccess: "Your AirQo Account Has Been Deleted",
     sendMobileAccountDeletionCode: "Your AirQo Account Deletion Code",
     sendCompromiseSummary:
-      "Daily Security Alert Summary - Compromised Token Activity",
+      "Security Alert Summary - Compromised Token Activity",
 
     // ===== BILLING FUNCTIONS =====
     invoiceIssued: `AirQo ${params.document_title || "Invoice"} ${sanitizeEmailString(
@@ -2840,7 +2840,7 @@ const mailer = {
         count: params.count,
       }),
     {
-      cooldownDays: 1, // Ensure only one summary per day
+      cooldownDays: 7, // The first summary goes out promptly, then at most one a week
       enableCooldown: true,
     },
   ),
@@ -2851,6 +2851,7 @@ const mailer = {
     "bypassExpiryReminder",
     (params) =>
       msgs.bypassExpiryReminder({
+        clientName: params.clientName,
         firstName: params.firstName,
         lastName: params.lastName,
         email: params.email,
@@ -2871,6 +2872,7 @@ const mailer = {
     "bypassExpired",
     (params) =>
       msgs.bypassExpired({
+        clientName: params.clientName,
         firstName: params.firstName,
         lastName: params.lastName,
         email: params.email,
@@ -2890,6 +2892,9 @@ const mailer = {
       msgs.bypassReportDigest({
         recipients: params.recipients,
         bypasses: params.bypasses,
+        exemptClients: params.exemptClients,
+        events: params.events,
+        ipSpread: params.ipSpread,
       }),
     {
       maxAlertsPerDay: 1,

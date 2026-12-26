@@ -85,7 +85,8 @@ if (isDevelopment()) {
   if (hasSlackConfig) {
     try {
       config.appenders.slack = {
-        type: "@log4js-node/slack",
+        // Posts each alert once and counts repeats for a weekly summary.
+        type: require("./slack-alert-gate"),
         token: constants.SLACK_TOKEN,
         channel_id: constants.SLACK_CHANNEL,
         username: constants.SLACK_USERNAME,

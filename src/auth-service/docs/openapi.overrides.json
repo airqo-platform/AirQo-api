@@ -1,0 +1,290 @@
+{
+  "$comment": "Hand-maintained patches merged into docs/openapi.json by `npm run openapi:generate`, for what the code can't express. Keys are \"<METHOD> <full path>\". Objects merge deeply, other values replace, and null removes a key. An override for an operation that no longer exists fails generation.",
+  "PATCH /api/v2/users/clients/{client_id}/exemptions": {
+    "summary": "Clients: update security exemptions",
+    "description": "Admin only. Grants, changes or revokes the security exemptions of an API client; they apply to every token the client has or creates. Send at least one exemption field; the ones left out don't change. A reason is required when granting. Granting without an end date means the exemption has none. This does not lift an existing token suspension.",
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "example": {
+            "bypass_compromise_detection": true,
+            "bypass_ip_blacklist": true,
+            "reason": "Server-side ingestion from changing cloud IPs"
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "client_exemption": {
+                  "type": "object",
+                  "$ref": null,
+                  "properties": {
+                    "client_id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-fA-F]{24}$"
+                    },
+                    "client_name": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "updated_by": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Email of the admin who last changed it."
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "nullable": true,
+                      "format": "date-time"
+                    },
+                    "bypasses": {
+                      "type": "array",
+                      "description": "Exemptions in force.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "bypass_anomaly_detection",
+                              "bypass_compromise_detection",
+                              "bypass_ip_blacklist"
+                            ]
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date-time",
+                            "description": "null means no end date."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "GET /api/v2/users/tokens/bypasses": {
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "exempt_clients": {
+                  "type": "array",
+                  "description": "Clients whose exemptions cover all of their tokens. null means they couldn't be loaded.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "client_id": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$"
+                      },
+                      "client_name": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "updated_by": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Email of the admin who last changed it."
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      },
+                      "bypasses": {
+                        "type": "array",
+                        "description": "Exemptions in force.",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "bypass_anomaly_detection",
+                                "bypass_compromise_detection",
+                                "bypass_ip_blacklist"
+                              ]
+                            },
+                            "expires_at": {
+                              "type": "string",
+                              "nullable": true,
+                              "format": "date-time",
+                              "description": "null means no end date."
+                            }
+                          }
+                        }
+                      },
+                      "owner_email": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "owner_name": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    }
+                  },
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "GET /api/v2/users/tokens/search": {
+    "responses": {
+      "200": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "tokens": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "_id": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "token": {
+                        "type": "string"
+                      },
+                      "token_suffix": {
+                        "type": "string"
+                      },
+                      "client_id": {
+                        "type": "string",
+                        "pattern": "^[0-9a-fA-F]{24}$"
+                      },
+                      "client_name": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "owner_email": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "owner_name": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      },
+                      "last_used_at": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      },
+                      "expires": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "date-time"
+                      },
+                      "suspension": {
+                        "type": "object",
+                        "properties": {
+                          "auto_suspended": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "suspended_at": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date-time"
+                          },
+                          "suspension_count": {
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "bypasses": {
+                        "type": "array",
+                        "description": "Exemptions held by this token.",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "bypass_anomaly_detection",
+                                "bypass_compromise_detection",
+                                "bypass_ip_blacklist"
+                              ]
+                            },
+                            "expires_at": {
+                              "type": "string",
+                              "nullable": true,
+                              "format": "date-time",
+                              "description": "null means no end date."
+                            }
+                          }
+                        }
+                      },
+                      "client_bypasses": {
+                        "type": "array",
+                        "description": "Exemptions held by its client, which also cover this token. null means they couldn't be loaded.",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "bypass_anomaly_detection",
+                                "bypass_compromise_detection",
+                                "bypass_ip_blacklist"
+                              ]
+                            },
+                            "expires_at": {
+                              "type": "string",
+                              "nullable": true,
+                              "format": "date-time",
+                              "description": "null means no end date."
+                            }
+                          }
+                        },
+                        "nullable": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
