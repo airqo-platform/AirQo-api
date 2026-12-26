@@ -179,20 +179,22 @@ describe("slack-alert-gate", () => {
     expect(tallies()[0].suppressed).to.equal(3);
   });
 
-  it("saves counts on shutdown even if Slack doesn't answer", async () => {
-    let posting = false;
-    const gate = pod({ post: () => { posting = true; return new Promise(() => {}); } });
+  it("saves counts on shutdown while Slack is slow, and still records its answer", async () => {
+    let answer;
+    const gate = pod({ post: () => new Promise((resolve) => (answer = resolve)) });
     gate.handle(event("slow"));
-    while (!posting) await new Promise(setImmediate);
+    while (!answer) await new Promise(setImmediate);
     gate.handle(event("slow"));
     const drained = gate.drain();
-    await new Promise((r) => setTimeout(r, 100)); // well before the send is given up
+    await new Promise((r) => setTimeout(r, 100));
     expect(tallies()[0].suppressed).to.equal(1);
     gate.handle(event("slow"));
-    const keepAlive = setTimeout(() => {}, 3000);
-    await drained;
-    clearTimeout(keepAlive);
+    await new Promise((r) => setTimeout(r, 2100));
     expect(tallies()[0].suppressed).to.equal(2);
+    expect(tallies()[0].posted_at).to.equal(undefined);
+    answer();
+    await drained;
+    expect(tallies()[0].posted_at).to.be.a("date");
   }).timeout(5000);
 
   it("gives up on a batch before its ID may be removed", async () => {
@@ -202,20 +204,21 @@ describe("slack-alert-gate", () => {
         ...model,
         bulkWrite: async (ops) => {
           await model.bulkWrite(ops);
-          if (failing) throw new Error("connection lost after the write");
+          if (failing && ops.some((op) => op.updateOne.update.$inc)) {
+            throw new Error("connection lost after the write");
+          }
         },
       }),
     });
     for (let i = 0; i < 3; i++) await gate.handle(event("busy"));
-    await gate.flush(); // creates the record
     await gate.flush();
-    const saved = () => tallies()[0].suppressed;
-    const before = saved();
+    await gate.flush();
+    expect(tallies()[0].suppressed).to.equal(2);
     failing = false;
     now += 7 * 24 * HOUR;
     delete tallies()[0].batches;
     await gate.flush();
-    expect(saved()).to.equal(before);
+    expect(tallies()[0].suppressed).to.equal(2);
   });
 
   it("lets another pod post when the first stopped halfway", async () => {
