@@ -14,6 +14,7 @@ const TIMEZONE = constants.TIMEZONE || "Africa/Kampala";
 const JOB_NAME = "weekly-slack-summary-job";
 const JOB_SCHEDULE = "0 8 * * 1"; // 8:00 AM every Monday
 const MAX_LISTED = 15;
+const BATCH_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Posted directly rather than through a logger, which can't tell whether Slack
 // accepted the message.
@@ -30,6 +31,42 @@ const postToSlack = (text) =>
     );
   });
 
+// Subtracts what was reported, so occurrences counted meanwhile are kept, and
+// drops the batch IDs of pods that no longer exist.
+const subtractReported = ({ _id, suppressed, batches }) => {
+  const old = Object.entries(batches || {}).filter(
+    ([, batch]) => Date.now() - batch.at > BATCH_KEPT_MS,
+  );
+  return {
+    updateOne: {
+      filter: { _id, suppressed: { $gte: suppressed } },
+      update: {
+        $inc: { suppressed: -suppressed },
+        ...(old.length > 0 && {
+          $unset: Object.fromEntries(old.map(([id]) => [`batches.${id}`, 1])),
+        }),
+      },
+    },
+  };
+};
+
+// Moves records from the first version over to the current expiry rule: its
+// index expired unreported counts, and it left the count out when it was zero.
+const upgradeTallies = async (model) => {
+  try {
+    await model.collection.dropIndex("last_at_1");
+  } catch (error) {
+    if (![26, 27].includes(error.code)) {
+      // Anything but "no such collection" or "no such index".
+      logger.warn(`${JOB_NAME}: old index not dropped: ${error.message}`);
+    }
+  }
+  await model.updateMany(
+    { suppressed: { $exists: false } },
+    { $set: { suppressed: 0 } },
+  );
+};
+
 // Posts one Slack message with statistics on the alerts that were repeated,
 // and so held back by config/slack-alert-gate.js, since the last summary. If
 // Slack doesn't accept it, the counts are kept for the next one.
@@ -43,9 +80,10 @@ const sendWeeklySlackSummary = async (tenant = "airqo") => {
       return;
     }
     if (!(await acquireCronLock(tenant, JOB_NAME))) return;
-    const alerts = await SlackAlertTallyModel(tenant)
+    const model = SlackAlertTallyModel(tenant);
+    await upgradeTallies(model);
+    const alerts = await model
       .find({ suppressed: { $gt: 0 } })
-      .select("-recent_batches")
       .sort({ suppressed: -1 })
       .lean();
     if (alerts.length === 0) return;
@@ -65,15 +103,7 @@ const sendWeeklySlackSummary = async (tenant = "airqo") => {
         `${total} more time(s) without being posted here. Full details are in the logs.\n${lines.join("\n")}`,
     );
 
-    // Subtract what was reported, so occurrences counted meanwhile are kept.
-    await SlackAlertTallyModel(tenant).bulkWrite(
-      alerts.map((a) => ({
-        updateOne: {
-          filter: { _id: a._id },
-          update: { $inc: { suppressed: -a.suppressed } },
-        },
-      })),
-    );
+    await model.bulkWrite(alerts.map(subtractReported));
   } catch (error) {
     logger.error(`${JOB_NAME} failed: ${error.message}`);
   }

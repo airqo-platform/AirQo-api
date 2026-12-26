@@ -10,7 +10,10 @@ name: auth-service-openapi
 #    never get its checks and the PR would stay blocked.
 #  - PR from a fork, or no OPENAPI_BOT_TOKEN: the job fails and says which
 #    command to run.
-#  - Push to staging: verifies only (staging is protected).
+#  - Push to staging: verifies only (staging is protected), and uploads the
+#    spec generated from the merged code as the `auth-service-openapi`
+#    artifact, for the API client sync (Apidog). It is always current, even if
+#    a pull request was merged with an out-of-date docs/openapi.json.
 #
 # The job always reports a result, even when auth-service didn't change,
 # so it can be marked as a required status check.
@@ -88,6 +91,14 @@ jobs:
       - name: Regenerate the spec
         if: steps.changes.outputs.run == 'true'
         run: npm run openapi:generate
+
+      - name: Upload the spec for the API client sync
+        if: steps.changes.outputs.run == 'true' && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: auth-service-openapi
+          path: src/auth-service/docs/openapi.json
+          if-no-files-found: error
 
       # Fails when a new endpoint can't be documented from its code (no
       # validators, or no readable success response) and has no override.
