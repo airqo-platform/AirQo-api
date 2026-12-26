@@ -5,6 +5,7 @@ const logger = log4js.getLogger(
 );
 const deviceUtil = require("@utils/device.util");
 const networkStatusUtil = require("@utils/network-status.util");
+const NetworkStatusAlertModel = require("@models/NetworkStatusAlert");
 const { getSchedule, LogThrottleManager } = require("@utils/common");
 const cron = require("node-cron");
 const { logObject, logText } = require("@utils/shared");
@@ -31,6 +32,28 @@ const fetchBreakdownSafely = async (fetchFn, request, label) => {
     logger.warn(`Could not fetch ${label} breakdown: ${error.message}`);
     return [];
   }
+};
+
+// Posts a critical status to Slack once per outage; the Slack gate counts the
+// checks that follow. An outage is identified by the last check that was OK, so
+// it lasts until the network is back under UPTIME_THRESHOLD: hovering around
+// CRITICAL_THRESHOLD doesn't start a new one.
+const alertCritical = async (message) => {
+  let alertKey;
+  try {
+    const lastOk = await NetworkStatusAlertModel("airqo")
+      .findOne({ status: "OK", total_deployed_devices: { $gt: 0 } })
+      .sort({ checked_at: -1 })
+      .select("_id")
+      .lean();
+    alertKey = `network-outage:${lastOk ? lastOk._id : "none"}`;
+  } catch (error) {
+    // Without a key, the gate goes by the text of the message.
+    logger.info(`Could not look up the last OK check: ${error.message}`);
+  }
+  if (alertKey) logger.addContext("alertKey", alertKey);
+  logger.error(message);
+  logger.removeContext("alertKey");
 };
 
 const checkNetworkStatus = async () => {
@@ -140,7 +163,7 @@ const checkNetworkStatus = async () => {
 
     logText(message);
     if (status === "CRITICAL") {
-      logger.error(message);
+      await alertCritical(message);
     } else {
       logger.info(message);
     }

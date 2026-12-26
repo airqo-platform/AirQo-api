@@ -7,6 +7,8 @@
  *  - at most MAX_POSTS_PER_HOUR different alerts are posted per pod and hour,
  *    so an outage that breaks many things at once can't flood the channel.
  *    The rest are counted too, and can be posted later if they happen again.
+ * What counts as the same alert is worked out from its text, unless the logger
+ * has an `alertKey` in its context, which then identifies it.
  * A crash reported by several handlers counts as one alert, and separate "stack
  * trace" lines are left to the log files.
  *
@@ -45,9 +47,11 @@ const CRASH =
   /(?:uncaught exception[^:]*:|there was an uncaught error|unhandled rejection[\s\S]*reason:)\s*([^\n]*)/i;
 const STACK_ONLY = /^\W*stack(?: ?trace)?:/i;
 
-const alertKey = ({ category, level, text }) => {
+const alertKey = ({ category, level, text, explicitKey }) => {
   const crash = text.match(CRASH);
-  const matter = crash
+  const matter = explicitKey
+    ? `key|${explicitKey}`
+    : crash
     ? `crash|${normalise(crash[1].replace(/^\w*Error:\s*/, ""))}`
     : `${category}|${level}|${normalise(text)}`;
   return crypto.createHash("sha256").update(matter).digest("hex");
@@ -117,6 +121,7 @@ const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
       at,
       level: String(event.level),
       category: event.categoryName,
+      explicitKey: event.context && event.context.alertKey,
       text: maskSecrets(format(...event.data)),
     };
     if (STACK_ONLY.test(alert.text)) return;

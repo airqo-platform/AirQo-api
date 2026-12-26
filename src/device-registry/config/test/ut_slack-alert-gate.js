@@ -111,6 +111,15 @@ describe("slack-alert-gate", () => {
     expect(tallies()[0].suppressed).to.equal(3);
   });
 
+  it("goes by the logger's alertKey when there is one", async () => {
+    const gate = pod();
+    const keyed = (text, alertKey) => ({ ...event(text), context: { alertKey } });
+    await gate.handle(keyed("CRITICAL 51%", "outage:1"));
+    await gate.handle(keyed("CRITICAL 60%", "outage:1"));
+    await gate.handle(keyed("CRITICAL 51%", "outage:2"));
+    expect(posts).to.deep.equal(["CRITICAL 51%", "CRITICAL 51%"]);
+  });
+
   it("masks API tokens and JWTs", async () => {
     await pod().handle(event("token ABCD1234EFGH5FNR jwt eyJhbGci.eyJzdWIi.c2ln-x"));
     expect(posts[0]).to.equal("token ...5FNR jwt [JWT]");
