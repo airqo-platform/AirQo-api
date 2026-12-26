@@ -80,6 +80,16 @@ const isAllowlistedAdmin = (user) => {
   );
 };
 
+const ownedBy = (doc, client) =>
+  String((client && client.user_id) || "") === String(doc.owner_id || "");
+
+/**
+ * Active exemptions of a client. None if it now belongs to someone other than
+ * the owner they were granted for.
+ */
+const clientBypasses = (doc, client) =>
+  doc && client && ownedBy(doc, client) ? activeBypasses(doc) : [];
+
 /**
  * True when the client holds an active exemption of the given type. Only
  * called once a request is about to be blocked or a token suspended, so
@@ -90,7 +100,14 @@ const isClientExempt = async (clientId, field) => {
   const doc = await ClientExemptionModel("airqo")
     .findOne({ client_id: clientId, [field]: true })
     .lean();
-  return !!doc && isBypassActive(doc[field], doc[`${field}_expires_at`]);
+  if (!doc || !isBypassActive(doc[field], doc[`${field}_expires_at`])) {
+    return false;
+  }
+  const client = await ClientModel("airqo")
+    .findById(clientId)
+    .select("user_id")
+    .lean();
+  return !!client && ownedBy(doc, client);
 };
 
 /**
@@ -117,7 +134,7 @@ const recordSecurityEvent = async (type, subject, detail = "") => {
 /** Recorded events for the weekly report, busiest first, with names. */
 const listSecurityEvents = async (tenant = "airqo") => {
   const events = await SecurityEventTallyModel(tenant)
-    .find({})
+    .find({ count: { $gt: 0 } })
     .sort({ count: -1 })
     .lean();
   const clientIds = events
@@ -135,18 +152,25 @@ const listSecurityEvents = async (tenant = "airqo") => {
 };
 
 /**
- * Clears events once reported. One that was counted again in the meantime no
- * longer matches, so it is kept for the next report.
+ * Takes reported events off the tally. Those counted since the report was put
+ * together stay for the next one.
  */
 const clearSecurityEvents = async (events, tenant = "airqo") => {
   for (const { _id, count } of events) {
-    await SecurityEventTallyModel(tenant).deleteOne({ _id, count });
+    await SecurityEventTallyModel(tenant).updateOne(
+      { _id },
+      { $inc: { count: -count } },
+    );
+    await SecurityEventTallyModel(tenant).deleteOne({
+      _id,
+      count: { $lte: 0 },
+    });
   }
 };
 
 /**
  * Clients with at least one active exemption, with their owner. Exemptions
- * whose client has been deleted are left out.
+ * whose client has been deleted or handed over are left out.
  */
 const listExemptClients = async (tenant) => {
   const dbTenant = tenant || "airqo";
@@ -170,7 +194,10 @@ const listExemptClients = async (tenant) => {
   const userMap = new Map(users.map((u) => [String(u._id), u]));
 
   return active
-    .filter(({ doc }) => clientMap.has(String(doc.client_id)))
+    .filter(({ doc }) => {
+      const client = clientMap.get(String(doc.client_id));
+      return !!client && ownedBy(doc, client);
+    })
     .map(({ doc, bypasses }) => {
       const client = clientMap.get(String(doc.client_id));
       const owner = userMap.get(String(client.user_id));
@@ -239,24 +266,41 @@ const listIpSpread = async (exemptClients, tenant = "airqo") => {
 };
 
 /**
- * Ends all of a client's exemptions because it is changing owner: they were
- * granted to the previous one. Throws on failure, so the caller can stop.
+ * Clears exemptions granted to a client's previous owner. They stop applying
+ * the moment the client changes hands (see ownedBy); this tidies the record,
+ * counts it for the weekly report, and keeps the notice of any that had
+ * already expired for the previous owner.
  */
-const revokeOnOwnerChange = async (clientId, tenant) => {
-  const doc = await ClientExemptionModel(tenant).findOneAndUpdate(
-    {
-      client_id: clientId,
+const endFormerOwnerExemptions = async (client, tenant = "airqo") => {
+  const model = ClientExemptionModel(tenant);
+  const doc = await model
+    .findOne({
+      client_id: client._id,
+      owner_id: { $ne: client.user_id || null },
       $or: BYPASS_BOOLEAN_FIELDS.map((f) => ({ [f]: true })),
-    },
+    })
+    .lean();
+  if (!doc) return;
+  const expired = BYPASS_BOOLEAN_FIELDS.filter(
+    (f) => doc[f] && !isBypassActive(true, doc[`${f}_expires_at`]),
+  ).map((f) => ({
+    field: f,
+    expired_at: doc[`${f}_expires_at`],
+    owner_id: doc.owner_id,
+  }));
+  // Matching updatedAt skips the write if the record changed since it was read.
+  const ended = await model.findOneAndUpdate(
+    { _id: doc._id, updatedAt: doc.updatedAt },
     {
       $set: Object.fromEntries(BYPASS_BOOLEAN_FIELDS.map((f) => [f, false])),
       $unset: Object.fromEntries(
         BYPASS_BOOLEAN_FIELDS.map((f) => [`${f}_expires_at`, ""]),
       ),
+      $push: { pending_expiry_notices: { $each: expired } },
     },
   );
-  if (doc) {
-    await recordSecurityEvent("exemptions_ended_owner_change", clientId);
+  if (ended && activeBypasses(doc).length > 0) {
+    await recordSecurityEvent("exemptions_ended_owner_change", client._id);
   }
 };
 
@@ -271,7 +315,7 @@ const updateClientExemption = async (request, next) => {
     const { client_id } = params;
     const client = await ClientModel("airqo")
       .findById(client_id)
-      .select("name")
+      .select("name user_id")
       .lean();
     if (!client) {
       return {
@@ -282,7 +326,13 @@ const updateClientExemption = async (request, next) => {
       };
     }
 
-    const $set = { updated_by: (user && user.email) || "unknown" };
+    // Clears what a previous owner was granted before binding to this one.
+    await endFormerOwnerExemptions(client, "airqo");
+
+    const $set = {
+      updated_by: (user && user.email) || "unknown",
+      owner_id: client.user_id || null,
+    };
     const $unset = {};
     if (typeof body.reason === "string") $set.reason = body.reason.trim();
     for (const field of BYPASS_BOOLEAN_FIELDS) {
@@ -299,7 +349,9 @@ const updateClientExemption = async (request, next) => {
       // An admin decision replaces any expiry notice still waiting to go out.
       $pull: {
         pending_expiry_notices: {
-          $in: BYPASS_BOOLEAN_FIELDS.filter((f) => body[f] !== undefined),
+          field: {
+            $in: BYPASS_BOOLEAN_FIELDS.filter((f) => body[f] !== undefined),
+          },
         },
       },
     };
@@ -358,6 +410,7 @@ module.exports = {
   clearSecurityEvents,
   listIpSpread,
   listExemptClients,
-  revokeOnOwnerChange,
+  clientBypasses,
+  endFormerOwnerExemptions,
   updateClientExemption,
 };

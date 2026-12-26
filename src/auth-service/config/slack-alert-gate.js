@@ -6,8 +6,8 @@
  *    bin/jobs/weekly-slack-summary-job.js;
  *  - at most MAX_POSTS_PER_HOUR different alerts are posted per pod and hour,
  *    so an outage that breaks many things at once can't flood the channel.
- *    The rest are counted too. Business alerts have an allowance of their own,
- *    so ordinary errors can't crowd out a payment failure.
+ *    The rest are counted too, and can be posted later if they happen again.
+ *    Payment and token-audit alerts each have an allowance of their own.
  *
  * Log files are unaffected: they still get every line. API tokens and JWTs are
  * masked. Never uses a logger itself, which would feed back into this appender.
@@ -27,7 +27,6 @@ const KNOWN_FOR_MS = 7 * 24 * HOUR_MS;
 // Business alerts: each transaction or token is a matter of its own, so only
 // identical messages count as repeats.
 const EXACT_CATEGORIES = new Set(["ops-alerts", "token-security-audit"]);
-const SUMMARY_CATEGORY = "weekly-slack-summary";
 const SHUTDOWN_FLUSH_MS = 3000;
 
 const maskSecrets = (text) =>
@@ -51,17 +50,32 @@ const alertKey = ({ category, level, text }) =>
     )
     .digest("hex");
 
+// True if every failed write was only a duplicate key: another pod had already
+// created the document.
+const onlyDuplicates = (error) => {
+  const failed = [].concat(error.writeErrors || []);
+  return failed.length > 0
+    ? failed.every((e) => e.code === 11000)
+    : error.code === 11000;
+};
+
 // Loaded on first use: the database module loads after the log configuration.
 const defaultModel = () => require("@models/SlackAlertTally")("airqo");
 
 const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
   const known = new Map(); // key -> last seen, for alerts already handled here
   let pending = new Map(); // key -> { alert, count } not yet saved
-  const recentPosts = { exact: [], ordinary: [] };
+  let batch = null; // { id, entries } being saved, kept until that succeeds
+  let saving = null;
+  const active = new Set(); // alerts still being handled
+  const recentPosts = {}; // allowance -> times of the posts in the last hour
 
-  const count = (key, alert, by = 1) => {
+  const count = (key, alert) => {
+    // Bounded while the database is unreachable.
+    if (!pending.has(key) && pending.size >= MAX_KNOWN) return;
     const entry = pending.get(key) || { alert, count: 0 };
-    entry.count += by;
+    entry.alert = alert;
+    entry.count += 1;
     pending.set(key, entry);
   };
 
@@ -76,19 +90,23 @@ const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
   // the alert is posted: a repeat per pod is better than losing it.
   const claim = async (key, alert) => {
     try {
-      const existing = await getModel().findOneAndUpdate(
-        { key },
-        { $setOnInsert: fields(alert), $max: { last_at: new Date(alert.at) } },
+      // Once posted, the filter no longer matches and the insert is refused.
+      await getModel().updateOne(
+        { key, posted_at: { $exists: false } },
+        {
+          $set: { posted_at: new Date(alert.at) },
+          $setOnInsert: fields(alert),
+          $max: { last_at: new Date(alert.at) },
+        },
         { upsert: true },
       );
-      return !existing;
+      return true;
     } catch (error) {
       return error.code !== 11000;
     }
   };
 
-  const handle = async (event) => {
-    if (event.categoryName === SUMMARY_CATEGORY) return post(event);
+  const decide = async (event) => {
     const at = now();
     const alert = {
       at,
@@ -105,13 +123,24 @@ const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
       return count(key, alert);
     }
 
-    if (!(await claim(key, alert))) return count(key, alert);
-    const group = EXACT_CATEGORIES.has(alert.category) ? "exact" : "ordinary";
-    recentPosts[group] = recentPosts[group].filter((t) => at - t < HOUR_MS);
-    if (recentPosts[group].length >= MAX_POSTS_PER_HOUR) {
+    // The allowance is checked before claiming, so an alert that doesn't fit
+    // isn't marked as posted and gets another chance when it happens again.
+    const group = EXACT_CATEGORIES.has(alert.category)
+      ? alert.category
+      : "ordinary";
+    const posts = (recentPosts[group] || []).filter((t) => at - t < HOUR_MS);
+    recentPosts[group] = posts;
+    if (posts.length >= MAX_POSTS_PER_HOUR) {
+      known.delete(key);
       return count(key, alert);
     }
-    recentPosts[group].push(at);
+    posts.push(at);
+    if (!(await claim(key, alert))) {
+      const current = recentPosts[group];
+      const index = current.indexOf(at);
+      if (index !== -1) current.splice(index, 1);
+      return count(key, alert);
+    }
     post(
       Object.assign(Object.create(Object.getPrototypeOf(event)), event, {
         data: [alert.text],
@@ -119,34 +148,80 @@ const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
     );
   };
 
-  const flush = async () => {
-    if (pending.size === 0) return;
-    const batch = pending;
-    pending = new Map();
+  const handle = (event) => {
+    const handling = decide(event).finally(() => active.delete(handling));
+    active.add(handling);
+    return handling;
+  };
+
+  // A batch that fails is retried whole. Its ID is stored with the counts, so
+  // the parts that did get through are not added again.
+  const save = async () => {
+    if (!batch) {
+      if (pending.size === 0) return;
+      batch = {
+        id: crypto.randomBytes(8).toString("hex"),
+        entries: [...pending],
+      };
+      pending = new Map();
+    }
+    const { id, entries } = batch;
     try {
-      await getModel().bulkWrite(
-        [...batch].map(([key, entry]) => ({
+      const model = getModel();
+      await model
+        .bulkWrite(
+          entries.map(([key, { alert }]) => ({
+            updateOne: {
+              filter: { key },
+              update: {
+                $setOnInsert: fields(alert),
+                $max: { last_at: new Date(alert.at) },
+              },
+              upsert: true,
+            },
+          })),
+          { ordered: false },
+        )
+        .catch((error) => {
+          if (!onlyDuplicates(error)) throw error;
+        });
+      await model.bulkWrite(
+        entries.map(([key, entry]) => ({
           updateOne: {
-            filter: { key },
+            filter: { key, recent_batches: { $ne: id } },
             update: {
               $inc: { suppressed: entry.count },
-              $max: { last_at: new Date(entry.alert.at) },
-              $setOnInsert: fields(entry.alert),
+              $push: { recent_batches: { $each: [id], $slice: -20 } },
             },
-            upsert: true,
           },
         })),
         { ordered: false },
       );
+      batch = null;
     } catch (error) {
-      // Kept for the next flush; the number of keys is bounded.
-      for (const [key, entry] of batch) {
-        if (pending.has(key) || pending.size < MAX_KNOWN) count(key, entry.alert, entry.count);
-      }
+      // Kept for the next flush.
     }
   };
 
-  return { handle, flush };
+  const flush = () => {
+    if (!saving) {
+      saving = save().finally(() => {
+        saving = null;
+      });
+    }
+    return saving;
+  };
+
+  // Before shutdown: finish the alerts being handled, then save every count.
+  // Three rounds cover a save already running, a retry, and what is left.
+  const drain = async () => {
+    await Promise.all([...active].map((handling) => handling.catch(() => {})));
+    for (let i = 0; i < 3 && (saving || batch || pending.size > 0); i++) {
+      await flush();
+    }
+  };
+
+  return { handle, flush, drain };
 };
 
 const configure = (config, layouts) => {
@@ -163,7 +238,7 @@ const configure = (config, layouts) => {
     clearInterval(timer);
     // An unreachable database must not hold up the shutdown.
     Promise.race([
-      gate.flush(),
+      gate.drain(),
       new Promise((resolve) => setTimeout(resolve, SHUTDOWN_FLUSH_MS).unref()),
     ]).then(() => done(), () => done());
   };

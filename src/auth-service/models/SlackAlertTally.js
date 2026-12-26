@@ -3,7 +3,7 @@ const { getModelByTenant } = require("@config/database");
 
 /**
  * One document per distinct Slack alert ("matter"), written by
- * config/slack-alert-gate.js. Creating the document is what allows the alert
+ * config/slack-alert-gate.js. Setting `posted_at` is what allows the alert
  * to be posted, so it is posted once across all pods; repeats only add to
  * `suppressed`, which the weekly summary reports and resets. An alert that
  * stays quiet for ten days is forgotten, so it is posted again if it returns.
@@ -14,6 +14,9 @@ const SlackAlertTallySchema = new mongoose.Schema({
   category: { type: String },
   sample: { type: String },
   suppressed: { type: Number, default: 0 },
+  posted_at: { type: Date },
+  // Latest count updates applied, so that retrying one never adds it twice.
+  recent_batches: { type: [String], default: undefined },
   first_at: { type: Date },
   last_at: { type: Date },
 });

@@ -573,6 +573,18 @@ describe("transactions.processWebhook — body normalisation", () => {
     expect(result.success).to.equal(false);
     expect(result.errors.message).to.include("Invalid webhook signature");
   });
+
+  it("raises one Slack alert per failure, identical for repeats so they are only counted", async () => {
+    const proto = Object.getPrototypeOf(require("log4js").getLogger("ops-alerts"));
+    const error = sinon.stub(proto, "error");
+    unmarshalStub.rejects(new Error("bad signature"));
+    for (const body of ["{}", "something longer"]) {
+      await transactions.processWebhook(mockWebhookRequest(Buffer.from(body)), () => {});
+    }
+    expect(error.callCount).to.equal(2);
+    expect(error.alwaysCalledOn(sinon.match({ category: "ops-alerts" }))).to.equal(true);
+    expect(error.firstCall.args).to.deep.equal(error.secondCall.args);
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

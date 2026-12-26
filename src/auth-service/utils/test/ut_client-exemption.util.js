@@ -35,7 +35,7 @@ describe("client-level security exemptions", function () {
   const tokenDoc = () => AccessTokenModel("airqo").findOne({ client_id: client._id }).lean();
   const exemptionDoc = () => ClientExemptionModel("airqo").findOne({ client_id: client._id }).lean();
   const grant = (fields) =>
-    ClientExemptionModel("airqo").create({ client_id: client._id, reason: "test", ...fields });
+    ClientExemptionModel("airqo").create({ client_id: client._id, owner_id: owner._id, reason: "test", ...fields });
   const createToken = (user, body = {}) =>
     tokenUtil.createAccessToken(
       { query: { tenant: "airqo" }, body: { name: "t", client_id: String(client._id), ...body }, user },
@@ -349,6 +349,27 @@ describe("client-level security exemptions", function () {
       expect(await exemption.isClientExempt(client._id, "bypass_ip_blacklist")).to.equal(false);
     });
 
+    it("keeps the current owner's exemptions when the handover fails", async () => {
+      await grant({ bypass_ip_blacklist: true });
+      sinon.stub(ClientModel("airqo"), "modify").resolves({ success: false, status: 500 });
+      await put({ user_id: String(newId()) });
+      expect(await exemption.isClientExempt(client._id, "bypass_ip_blacklist")).to.equal(true);
+    });
+
+    it("ends them even if tidying the record failed, and never revives them for the new owner", async () => {
+      await grant({ bypass_ip_blacklist: true, bypass_anomaly_detection: true });
+      await ClientModel("airqo").updateOne({ _id: client._id }, { $set: { user_id: newId() } });
+      expect(await exemption.isClientExempt(client._id, "bypass_ip_blacklist")).to.equal(false);
+      expect(await exemption.listExemptClients("airqo")).to.deep.equal([]);
+      const granted = await exemption.updateClientExemption(
+        { params: { client_id: String(client._id) }, body: { bypass_anomaly_detection: true, reason: "x" }, user: { email: ADMIN } },
+        next,
+      );
+      expect(granted.data.bypasses.map((b) => b.type)).to.deep.equal(["bypass_anomaly_detection"]);
+      expect(await exemption.isClientExempt(client._id, "bypass_ip_blacklist")).to.equal(false);
+      expect((await tally("exemptions_ended_owner_change")).count).to.equal(1);
+    });
+
     it("keeps them for any other update", async () => {
       await grant({ bypass_ip_blacklist: true });
       expect((await put({ description: "d", user_id: String(owner._id) })).success).to.equal(true);
@@ -444,6 +465,40 @@ describe("client-level security exemptions", function () {
       expect(mailer.bypassExpired.callCount).to.equal(3);
     });
 
+    it("sends a delayed expiry notice to the owner it was granted for, not their successor", async () => {
+      await grant({ bypass_ip_blacklist: true, bypass_ip_blacklist_expires_at: new Date(Date.now() - DAY) });
+      mailer.bypassExpired.onCall(0).resolves({ success: false });
+      await job.maintainClientExemptions("airqo");
+      const successor = { _id: newId(), email: `new-${newId()}@example.com` };
+      await UserModel("airqo").collection.insertOne({ ...successor, userName: successor.email });
+      await ClientModel("airqo").updateOne({ _id: client._id }, { $set: { user_id: successor._id } });
+      await job.maintainClientExemptions("airqo");
+      await UserModel("airqo").deleteOne({ _id: successor._id });
+      expect(mailer.bypassExpired.args.map(([p]) => p.email)).to.deep.equal([owner.email, owner.email]);
+    });
+
+    it("tidies a former owner's exemptions, keeping the notice of one that had expired", async () => {
+      await grant({
+        bypass_ip_blacklist: true, bypass_ip_blacklist_expires_at: new Date(Date.now() - DAY),
+        bypass_anomaly_detection: true,
+      });
+      await ClientModel("airqo").updateOne({ _id: client._id }, { $set: { user_id: newId() } });
+      await job.maintainClientExemptions("airqo");
+      expect((await exemptionDoc()).bypass_anomaly_detection).to.equal(false);
+      expect(mailer.bypassExpired.callCount).to.equal(1);
+      expect(mailer.bypassExpired.firstCall.args[0].email).to.equal(owner.email);
+    });
+
+    it("gives each expiry its own cooldown, so a later one is never held back by an earlier one", async () => {
+      for (const ago of [2000, 1000]) {
+        await ClientExemptionModel("airqo").deleteMany({});
+        await grant({ bypass_ip_blacklist: true, bypass_ip_blacklist_expires_at: new Date(Date.now() - ago) });
+        await job.maintainClientExemptions("airqo");
+      }
+      const keys = mailer.bypassExpired.args.map(([p]) => p.cooldownKey);
+      expect(new Set(keys).size).to.equal(2);
+    });
+
     it("drops an unsent expiry notice once the exemption is granted again", async () => {
       await grant({ bypass_ip_blacklist: true, bypass_ip_blacklist_expires_at: new Date(Date.now() - DAY) });
       mailer.bypassExpired.resolves({ success: false });
@@ -506,7 +561,9 @@ describe("client-level security exemptions", function () {
           return { success: true };
         });
         await job.sendWeeklyBypassDigest("airqo");
-        expect((await tally("exempt_activity")).count).to.equal(2);
+        expect((await tally("exempt_activity")).count).to.equal(1);
+        await job.sendWeeklyBypassDigest("airqo");
+        expect(await tally("exempt_activity")).to.equal(null);
       });
 
       it("summarises a week of use from many IPs per exempt client", async () => {

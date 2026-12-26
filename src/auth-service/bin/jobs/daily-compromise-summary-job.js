@@ -7,6 +7,7 @@ const logger = log4js.getLogger(
 const cron = require("node-cron");
 const CompromisedTokenLogModel = require("@models/CompromisedTokenLog");
 const UserModel = require("@models/User"); // Import UserModel
+const EmailLogModel = require("@models/EmailLog");
 const { mailer } = require("@utils/common");
 const moment = require("moment-timezone");
 const { logObject, logText } = require("@utils/shared");
@@ -18,6 +19,25 @@ const JOB_NAME = "daily-compromise-summary-job";
 // allows each owner one summary a week, and what happens in between waits here.
 const JOB_SCHEDULE = "0 8 * * *"; // At 8:00 AM every day
 const LOOKBACK_DAYS = 10; // Longer than the mailer's 7-day cooldown
+
+// IDs of the events in each owner's last summary. The mailer's log keeps them,
+// so they are known to be sent even if marking them processed failed.
+const listAlreadySentIds = async (emails, tenant) => {
+  const logs = await EmailLogModel(tenant)
+    .find({
+      email: { $in: emails.map((email) => email.toLowerCase().trim()) },
+      emailType: "sendCompromiseSummary",
+    })
+    .select("metadata.compromiseDetails._id")
+    .lean();
+  return new Set(
+    logs.flatMap((log) =>
+      ((log.metadata && log.metadata.compromiseDetails) || []).map((event) =>
+        String(event._id),
+      ),
+    ),
+  );
+};
 
 const generateAndSendSummaries = async (tenant = "airqo") => {
   try {
@@ -64,12 +84,22 @@ const generateAndSendSummaries = async (tenant = "airqo") => {
       `Found ${compromises.length} users with token compromises to notify.`,
     );
 
+    const alreadySentIds = await listAlreadySentIds(compromisedEmails, tenant);
     const successfullyProcessedLogIds = [];
     let failures = 0;
 
     for (const summary of compromises) {
       const email = summary._id;
-      const { compromises: compromiseDetails, count } = summary;
+      const compromiseDetails = [];
+      for (const event of summary.compromises) {
+        if (alreadySentIds.has(String(event._id))) {
+          successfullyProcessedLogIds.push(event._id);
+        } else {
+          compromiseDetails.push(event);
+        }
+      }
+      const count = compromiseDetails.length;
+      if (count === 0) continue;
       const user = userMap.get(email) || {}; // Get user details, default to empty object if not found
 
       try {
@@ -84,7 +114,7 @@ const generateAndSendSummaries = async (tenant = "airqo") => {
 
         const { blockedByCooldown, blocked } =
           (mailerResult && mailerResult.data) || {};
-        if (blockedByCooldown || blocked || (mailerResult && mailerResult.duplicate)) {
+        if (blockedByCooldown || blocked) {
           logText(`${email} already had a summary this week; kept for the next.`);
         } else if (mailerResult && mailerResult.success) {
           logText(`Compromise summary email sent to ${email}.`);

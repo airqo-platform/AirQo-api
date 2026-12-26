@@ -392,10 +392,27 @@
             "type": "string",
             "format": "date-time"
           },
+          "owner_id": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{24}$"
+          },
           "pending_expiry_notices": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "object",
+              "properties": {
+                "expired_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-fA-F]{24}$"
+                }
+              }
             }
           },
           "reason": {

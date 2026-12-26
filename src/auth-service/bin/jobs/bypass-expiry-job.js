@@ -144,19 +144,24 @@ const sendUpcomingExpiryReminders = async (tenant = "airqo") => {
   }
 };
 
-// Emails the client's owner about one of its exemptions. Returns true once the
-// mailer has accepted it, or when there is nobody left to tell.
-const _emailExemptionOwner = async (tenant, doc, field, send, extra) => {
+// Emails the owner a client's exemption was granted for. Returns true once the
+// mailer has accepted it, or when there is nobody left to tell. A cooldown also
+// counts as accepted: cooldown keys name one specific expiry, so it means this
+// very email was already sent.
+const _emailExemptionOwner = async (tenant, doc, ownerId, field, send, extra) => {
   const [owner, client] = await Promise.all([
-    _getOwner(tenant, doc.client_id),
+    UserModel(tenant)
+      .findById(ownerId)
+      .select("email firstName lastName")
+      .lean(),
     ClientModel(tenant).findById(doc.client_id).select("name").lean(),
   ]);
-  if (!owner || !owner.email) return true;
+  if (!client || !owner || !owner.email) return true;
   const result = await send({
     email: owner.email,
     firstName: owner.firstName || "",
     lastName: owner.lastName || "",
-    clientName: (client && client.name) || String(doc.client_id),
+    clientName: client.name || String(doc.client_id),
     bypassLabel: BYPASS_LABELS[field] || field,
     ...extra,
   });
@@ -178,54 +183,89 @@ const maintainClientExemptions = async (tenant = "airqo") => {
     now.getTime() +
       constants.BYPASS_EXPIRY_REMINDER_LEAD_DAYS * 24 * 60 * 60 * 1000,
   );
+  const attempt = async (doc, action) => {
+    try {
+      if ((await action()) === false) failures += 1;
+    } catch (error) {
+      failures += 1;
+      logger.warn(
+        `Failed to maintain the exemption of client ${doc.client_id}: ${error.message}`,
+      );
+    }
+  };
+
+  // Tidy the exemptions of clients that changed owner, if that failed then.
+  const granted = await model
+    .find({ $or: tokenUtil.BYPASS_BOOLEAN_FIELDS.map((f) => ({ [f]: true })) })
+    .select("client_id")
+    .lean();
+  const clients = await ClientModel(tenant)
+    .find({ _id: { $in: granted.map((doc) => doc.client_id) } })
+    .select("user_id")
+    .lean();
+  for (const client of clients) {
+    await attempt({ client_id: client._id }, () =>
+      clientExemptionUtil.endFormerOwnerExemptions(client, tenant),
+    );
+  }
+
   for (const field of tokenUtil.BYPASS_BOOLEAN_FIELDS) {
     const expiresField = `${field}_expires_at`;
-    await model.updateMany(
-      { [field]: true, [expiresField]: { $lte: now } },
-      {
-        $set: { [field]: false },
-        $unset: { [expiresField]: "" },
-        $addToSet: { pending_expiry_notices: field },
-      },
-    );
-    const docs = await model
-      .find({
-        $or: [
-          { pending_expiry_notices: field },
-          { [field]: true, [expiresField]: { $lte: windowEnd } },
-        ],
-      })
+    const due = await model
+      .find({ [field]: true, [expiresField]: { $lte: windowEnd } })
       .lean();
-    for (const doc of docs) {
-      try {
-        if ((doc.pending_expiry_notices || []).includes(field)) {
-          const accepted = await _emailExemptionOwner(
-            tenant, doc, field, mailer.bypassExpired,
-            { cooldownKey: `client:${doc.client_id}:${field}` },
-          );
-          if (accepted) {
-            await model.updateOne(
-              { _id: doc._id },
-              { $pull: { pending_expiry_notices: field } },
-            );
-          } else {
-            failures += 1;
-          }
-        } else {
-          const expiresAt = new Date(doc[expiresField]);
-          const day = expiresAt.toISOString().slice(0, 10);
-          const accepted = await _emailExemptionOwner(
-            tenant, doc, field, mailer.bypassExpiryReminder,
+    for (const doc of due) {
+      const expiresAt = new Date(doc[expiresField]);
+      if (expiresAt <= now) {
+        await attempt(doc, () =>
+          model.updateOne(
+            { _id: doc._id, [field]: true, [expiresField]: expiresAt },
+            {
+              $set: { [field]: false },
+              $unset: { [expiresField]: "" },
+              $push: {
+                pending_expiry_notices: {
+                  field,
+                  expired_at: expiresAt,
+                  owner_id: doc.owner_id,
+                },
+              },
+            },
+          ),
+        );
+      } else {
+        const day = expiresAt.toISOString().slice(0, 10);
+        await attempt(doc, () =>
+          _emailExemptionOwner(
+            tenant, doc, doc.owner_id, field, mailer.bypassExpiryReminder,
             { expiresAt, cooldownKey: `client:${doc.client_id}:${field}:${day}` },
-          );
-          if (!accepted) failures += 1;
-        }
-      } catch (error) {
-        failures += 1;
-        logger.warn(
-          `Failed to maintain the exemption of client ${doc.client_id}: ${error.message}`,
+          ),
         );
       }
+    }
+  }
+
+  const waiting = await model
+    .find({ "pending_expiry_notices.0": { $exists: true } })
+    .lean();
+  for (const doc of waiting) {
+    for (const notice of doc.pending_expiry_notices) {
+      const { field, expired_at, owner_id } = notice;
+      await attempt(doc, async () => {
+        const accepted = await _emailExemptionOwner(
+          tenant, doc, owner_id, field, mailer.bypassExpired,
+          {
+            cooldownKey: `client:${doc.client_id}:${field}:${new Date(expired_at).toISOString()}`,
+          },
+        );
+        if (accepted) {
+          await model.updateOne(
+            { _id: doc._id },
+            { $pull: { pending_expiry_notices: { field, expired_at } } },
+          );
+        }
+        return accepted;
+      });
     }
   }
   // One total per run: errors are forwarded to Slack.

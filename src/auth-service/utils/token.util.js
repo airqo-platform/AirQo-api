@@ -23,7 +23,7 @@ const {
   BYPASS_BOOLEAN_FIELDS,
   BYPASS_ADMIN_ONLY_FIELDS,
   isBypassActive: _isBypassActive,
-  activeBypasses,
+  clientBypasses,
   isAllowlistedAdmin,
   isClientExempt,
   recordSecurityEvent,
@@ -4411,8 +4411,9 @@ token.searchTokens = async (request, next) => {
         // null = they couldn't be loaded.
         client_bypasses:
           exemptionMap &&
-          activeBypasses(
+          clientBypasses(
             doc.client_id && exemptionMap.get(doc.client_id.toString()),
+            client,
           ),
       };
     });
