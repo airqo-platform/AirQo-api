@@ -87,7 +87,7 @@
               "properties": {
                 "exempt_clients": {
                   "type": "array",
-                  "description": "Clients whose exemptions cover all of their tokens.",
+                  "description": "Clients whose exemptions cover all of their tokens. null means they couldn't be loaded.",
                   "items": {
                     "type": "object",
                     "properties": {
@@ -144,7 +144,8 @@
                         "nullable": true
                       }
                     }
-                  }
+                  },
+                  "nullable": true
                 }
               }
             }
@@ -254,7 +255,7 @@
                       },
                       "client_bypasses": {
                         "type": "array",
-                        "description": "Exemptions held by its client, which also cover this token.",
+                        "description": "Exemptions held by its client, which also cover this token. null means they couldn't be loaded.",
                         "items": {
                           "type": "object",
                           "properties": {
@@ -273,7 +274,8 @@
                               "description": "null means no end date."
                             }
                           }
-                        }
+                        },
+                        "nullable": true
                       }
                     }
                   }

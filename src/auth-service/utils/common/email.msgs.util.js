@@ -850,23 +850,28 @@ module.exports = {
     token = "",
     tokenName = "",
     bypassLabel = "",
+    clientName = "",
     expiresAt = new Date(),
   } = {}) => {
     const name = `${firstName} ${lastName}`.trim() || "User";
     const { maskedToken, tokenLabel } = buildTokenEmailSegment({ token, tokenName });
+    // A client's exemption covers all of its tokens, so name the client.
+    const subject = clientName
+      ? `<strong>Client:</strong> ${escapeHtml(clientName)}`
+      : `<strong>Token:</strong> <code>${maskedToken}</code>${tokenLabel}`;
     const expiryStr = expiresAt instanceof Date
       ? expiresAt.toUTCString()
       : new Date(expiresAt).toUTCString();
     const content = `
     <tr>
       <td style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
-        <p>A security exemption on one of your AirQo API tokens is expiring soon.</p>
+        <p>A security exemption on one of your AirQo API ${clientName ? "clients" : "tokens"} is expiring soon.</p>
         <div style="margin:16px 0; padding:12px 16px; background:#F0F4FF; border-left:4px solid #4A6CF7; border-radius:4px;">
-          <p style="margin:0;"><strong>Token:</strong> <code>${maskedToken}</code>${tokenLabel}</p>
+          <p style="margin:0;">${subject}</p>
           <p style="margin:4px 0 0;"><strong>Exemption:</strong> ${escapeHtml(bypassLabel)}</p>
           <p style="margin:4px 0 0;"><strong>Expires at:</strong> ${expiryStr}</p>
         </div>
-        <p>Once this exemption expires, normal automated security detection resumes for this token. If your integration's traffic pattern (e.g. dynamic/serverless egress IPs) still needs this exemption, please contact <a href="mailto:support@airqo.net">support@airqo.net</a> before the expiry date to request a renewal.</p>
+        <p>Once this exemption expires, ${clientName ? "it no longer covers the client's tokens" : "normal automated security detection resumes for this token"}. If your integration's traffic pattern (e.g. dynamic/serverless egress IPs) still needs this exemption, please contact <a href="mailto:support@airqo.net">support@airqo.net</a> before the expiry date to request a renewal.</p>
         <p>If this exemption is no longer needed, no action is required — it will lapse automatically.</p>
       </td>
     </tr>
@@ -905,18 +910,23 @@ module.exports = {
     token = "",
     tokenName = "",
     bypassLabel = "",
+    clientName = "",
   } = {}) => {
     const name = `${firstName} ${lastName}`.trim() || "User";
     const { maskedToken, tokenLabel } = buildTokenEmailSegment({ token, tokenName });
+    // A client's exemption covers all of its tokens, so name the client.
+    const subject = clientName
+      ? `<strong>Client:</strong> ${escapeHtml(clientName)}`
+      : `<strong>Token:</strong> <code>${maskedToken}</code>${tokenLabel}`;
     const content = `
     <tr>
       <td style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
-        <p>A security exemption on one of your AirQo API tokens has expired and has been automatically removed.</p>
+        <p>A security exemption on one of your AirQo API ${clientName ? "clients" : "tokens"} has expired and has been automatically removed.</p>
         <div style="margin:16px 0; padding:12px 16px; background:#FFF3CD; border-left:4px solid #F59E0B; border-radius:4px;">
-          <p style="margin:0;"><strong>Token:</strong> <code>${maskedToken}</code>${tokenLabel}</p>
+          <p style="margin:0;">${subject}</p>
           <p style="margin:4px 0 0;"><strong>Exemption removed:</strong> ${escapeHtml(bypassLabel)}</p>
         </div>
-        <p>Normal automated security detection now applies to this token again. If your integration still relies on this exemption (for example, a serverless setup with rotating egress IPs) and you start seeing suspensions or blocked requests, please contact <a href="mailto:support@airqo.net">support@airqo.net</a> to discuss a renewal.</p>
+        <p>${clientName ? "This exemption no longer covers the client's tokens. An exemption granted to an individual token is not affected." : "Normal automated security detection now applies to this token again."} If your integration still relies on this exemption (for example, a serverless setup with rotating egress IPs) and you start seeing suspensions or blocked requests, please contact <a href="mailto:support@airqo.net">support@airqo.net</a> to discuss a renewal.</p>
       </td>
     </tr>
     `;
@@ -941,7 +951,7 @@ module.exports = {
         })
         .join("; ");
 
-    const clientRows = exemptClients
+    const clientRows = (exemptClients || [])
       .map(
         (entry) => `
     <li style="margin-bottom: 8px;">
@@ -958,7 +968,9 @@ module.exports = {
           every token the client has or creates.
         </p>
         <ul>${clientRows}</ul>`
-      : "";
+      : exemptClients === null
+        ? "<p><strong>Exempt API clients could not be loaded, so this report is incomplete.</strong></p>"
+        : "";
 
     const rows = bypasses
       .map((entry) => {

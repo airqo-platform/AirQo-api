@@ -47,6 +47,17 @@ describe("client-level security exemptions", function () {
     );
   const asOwner = () => ({ _id: owner._id, email: owner.email });
 
+  // The database connects in the background while the suite loads.
+  before(() =>
+    until(() => {
+      try {
+        return !!UserModel("airqo");
+      } catch (_) {
+        return false;
+      }
+    }),
+  );
+
   beforeEach(async () => {
     saved = {
       allowlist: constants.SUPER_ADMIN_EMAIL_ALLOWLIST,
@@ -228,6 +239,20 @@ describe("client-level security exemptions", function () {
       expect(isSystemSuperAdmin.calledOnce).to.equal(true);
     });
 
+    it("binds the token to the client that was authorised, not one named in the body", async () => {
+      const victim = await ClientModel("airqo").create({ user_id: newId(), name: "Victim", isActive: true });
+      await tokenUtil.createAccessToken(
+        {
+          query: { tenant: "airqo", client_id: String(client._id) },
+          body: { name: "t", client_id: String(victim._id) },
+          user: asOwner(),
+        },
+        next,
+      );
+      expect(await AccessTokenModel("airqo").countDocuments({ client_id: victim._id })).to.equal(0);
+      expect(await tokenDoc()).to.not.equal(null);
+    });
+
     it("alerts admins when a suspended token is replaced, and only then", async () => {
       await createToken(asOwner());
       await createToken(asOwner());
@@ -239,6 +264,88 @@ describe("client-level security exemptions", function () {
       expect((await createToken(asOwner())).success).to.equal(true);
       expect(audit.warn.calledOnce).to.equal(true);
       expect(audit.warn.firstCall.args[0]).to.include("spike");
+    });
+  });
+
+  describe("editing a token", () => {
+    const edit = async (body, user = asOwner()) => {
+      const { token } = await tokenDoc();
+      return tokenUtil.updateAccessToken({ query: { tenant: "airqo" }, params: { token }, body, user }, next);
+    };
+    beforeEach(() => createToken(asOwner()));
+
+    it("rejects moving it to a client the caller doesn't own", async () => {
+      const victim = await ClientModel("airqo").create({ user_id: newId(), name: "Victim", isActive: true });
+      expect(await edit({ client_id: String(victim._id) })).to.equal(undefined);
+      expect(next.firstCall.args[0].statusCode).to.equal(403);
+      expect(await tokenDoc()).to.not.equal(null);
+    });
+
+    it("still allows renaming it and moving it between the caller's own clients", async () => {
+      expect((await edit({ name: "new", client_id: String(client._id) })).success).to.equal(true);
+      const second = await ClientModel("airqo").create({ user_id: owner._id, name: "Second", isActive: true });
+      expect((await edit({ client_id: String(second._id) })).success).to.equal(true);
+    });
+
+    it("ignores raw update operators, which would skip the admin-only fields check", async () => {
+      await edit({ name: "x", $set: { bypass_ip_blacklist: true } });
+      expect((await tokenDoc()).bypass_ip_blacklist).to.not.equal(true);
+    });
+  });
+
+  describe("when the exemption store can't be read", () => {
+    const fail = sinon.stub().rejects(new Error("store down"));
+
+    it("keeps the anomaly score, so the next anomaly decides again", async () => {
+      await createToken(asOwner());
+      tokenUtil.__set__("redisIncrAsync", sinon.stub().resolves(null));
+      const anomaly = async (userAgent) => {
+        const accessToken = await tokenDoc();
+        await tokenUtil.__get__("_trackBehaviouralAnomaly")({ accessToken, token: accessToken.token, ip: "198.51.100.9", userAgent });
+        return (await tokenDoc()).request_pattern;
+      };
+      await AccessTokenModel("airqo").updateOne(
+        { client_id: client._id },
+        { $set: { "request_pattern.anomaly_score": 9, last_user_agent: "agent-a" } },
+      );
+      tokenUtil.__set__("isClientExempt", fail);
+      const pending = await anomaly("agent-b");
+      expect(pending.auto_suspended).to.not.equal(true);
+      expect(pending.anomaly_score).to.equal(11);
+      tokenUtil.__set__("isClientExempt", exemption.isClientExempt);
+      expect((await anomaly("agent-c")).auto_suspended).to.equal(true);
+    });
+
+    it("still returns token results, marking client data as unavailable", async () => {
+      await createToken(asOwner());
+      tokenUtil.__set__("listExemptClients", fail);
+      tokenUtil.__set__("ClientExemptionModel", () => ({ find: () => ({ lean: fail }) }));
+      const report = await tokenUtil.listBypassedTokens({ query: { tenant: "airqo" } }, next);
+      expect(report).to.include({ success: true, exemptClients: null });
+      const search = await tokenUtil.searchTokens({ query: { client_id: String(client._id) } }, next);
+      expect(search.data).to.have.length(1);
+      expect(search.data[0].client_bypasses).to.equal(null);
+    });
+  });
+
+  describe("handing a client to a new owner", () => {
+    const clientUtil = require("@utils/client.util");
+    const put = (body) =>
+      clientUtil.updateClient(
+        { query: { tenant: "airqo" }, params: { client_id: String(client._id) }, body, user: { email: ADMIN } },
+        next,
+      );
+
+    it("ends its exemptions, so the new owner needs a fresh grant", async () => {
+      await grant({ bypass_ip_blacklist: true });
+      expect((await put({ user_id: String(newId()) })).success).to.equal(true);
+      expect(await exemption.isClientExempt(client._id, "bypass_ip_blacklist")).to.equal(false);
+    });
+
+    it("keeps them for any other update", async () => {
+      await grant({ bypass_ip_blacklist: true });
+      expect((await put({ description: "d", user_id: String(owner._id) })).success).to.equal(true);
+      expect(await exemption.isClientExempt(client._id, "bypass_ip_blacklist")).to.equal(true);
     });
   });
 
@@ -311,13 +418,47 @@ describe("client-level security exemptions", function () {
       await job.maintainClientExemptions("airqo");
       await job.maintainClientExemptions("airqo");
       expect(mailer.bypassExpired.callCount).to.equal(1);
-      expect(mailer.bypassExpired.firstCall.args[0]).to.include({ email: owner.email, tokenName: "Partner" });
+      expect(mailer.bypassExpired.firstCall.args[0]).to.include({ email: owner.email, clientName: "Partner" });
       expect(mailer.bypassExpiryReminder.called).to.equal(true);
       const doc = await exemptionDoc();
       expect(doc.bypass_ip_blacklist).to.equal(false);
       expect(doc.bypass_ip_blacklist_expires_at).to.equal(undefined);
       expect(doc.bypass_compromise_detection).to.equal(true);
       expect(doc.bypass_anomaly_detection).to.equal(true);
+    });
+
+    it("retries the expiry notice until the mailer accepts it", async () => {
+      await grant({ bypass_ip_blacklist: true, bypass_ip_blacklist_expires_at: new Date(Date.now() - DAY) });
+      mailer.bypassExpired.onCall(0).rejects(new Error("queue down"));
+      mailer.bypassExpired.onCall(1).resolves({ success: false });
+      await job.maintainClientExemptions("airqo");
+      expect((await exemptionDoc()).bypass_ip_blacklist).to.equal(false);
+      for (let i = 0; i < 3; i++) await job.maintainClientExemptions("airqo");
+      expect(mailer.bypassExpired.callCount).to.equal(3);
+    });
+
+    it("drops an unsent expiry notice once the exemption is granted again", async () => {
+      await grant({ bypass_ip_blacklist: true, bypass_ip_blacklist_expires_at: new Date(Date.now() - DAY) });
+      mailer.bypassExpired.resolves({ success: false });
+      await job.maintainClientExemptions("airqo");
+      await exemption.updateClientExemption(
+        { params: { client_id: String(client._id) }, body: { bypass_ip_blacklist: true, reason: "x" }, user: { email: ADMIN } },
+        next,
+      );
+      await job.maintainClientExemptions("airqo");
+      expect(mailer.bypassExpired.callCount).to.equal(1);
+    });
+
+    it("still checks a day that an earlier run missed", async () => {
+      await grant({ bypass_ip_blacklist: true });
+      const day = new Date(Date.now() - 3 * DAY).toISOString().slice(0, 10);
+      await ApiKeyUsageDailyModel("airqo").updateOne(
+        { tenant: "airqo", client_id: client._id, day },
+        { $set: { ips: { a: 1, b: 1, c: 1 }, calls: 3, expireAt: new Date(Date.now() + DAY) } },
+        { upsert: true },
+      );
+      await exemption.alertOnIpSpread("airqo");
+      expect(audit.warn.callCount).to.equal(1);
     });
 
     it("alerts once a week when an IP-exempt client is used from many IPs", async () => {

@@ -1,5 +1,6 @@
 const ClientModel = require("@models/Client");
 const UserModel = require("@models/User");
+const { revokeOnOwnerChange } = require("@utils/client-exemption.util");
 const httpStatus = require("http-status");
 const mongoose = require("mongoose");
 const { logObject, logText, HttpError } = require("@utils/shared");
@@ -54,6 +55,17 @@ const client = {
       for (const key of Object.keys(update)) {
         if (key.startsWith("activationRequest.") || key.startsWith("$")) {
           delete update[key];
+        }
+      }
+      // Exemptions were granted to the current owner, so they end first; if
+      // that fails, the client isn't handed over.
+      if (update.user_id) {
+        const current = await ClientModel(tenant.toLowerCase())
+          .findOne(filter)
+          .select("user_id")
+          .lean();
+        if (current && String(current.user_id) !== String(update.user_id)) {
+          await revokeOnOwnerChange(current._id, tenant.toLowerCase());
         }
       }
       const responseFromUpdateClient = await ClientModel(

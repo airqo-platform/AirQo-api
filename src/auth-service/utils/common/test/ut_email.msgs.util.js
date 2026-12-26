@@ -528,6 +528,17 @@ describe("email.msgs", () => {
       expect(result).to.include("Reason: Rotating IPs");
     });
 
+    it("says so when they couldn't be loaded", () => {
+      expect(msgs.bypassReportDigest({ exemptClients: null })).to.include("report is incomplete");
+    });
+
+    it("names the client in expiry emails, without vouching for its tokens", () => {
+      const ended = msgs.bypassExpired({ clientName: "<i>P</i>", bypassLabel: "x" });
+      expect(ended).to.include("&lt;i&gt;P").and.not.include("Token:");
+      expect(ended).to.not.include("detection now applies");
+      expect(msgs.bypassExpiryReminder({ clientName: "P", bypassLabel: "x" })).to.include("AirQo API clients is expiring");
+    });
+
     it("adds nothing when there are none", () => {
       expect(msgs.bypassReportDigest({ bypasses: [] })).to.not.include("API client(s)");
     });

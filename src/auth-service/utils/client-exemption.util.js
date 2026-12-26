@@ -146,23 +146,30 @@ const listExemptClients = async (tenant) => {
 /**
  * With the IP-blacklist exemption, requests from flagged IPs are let through
  * and never reach compromise detection, so this daily check covers those
- * clients using the per-key usage counters of the previous UTC day.
+ * clients using the per-key usage counters. It looks back over the last three
+ * full UTC days, so a missed run is caught up; the alert cooldown prevents
+ * repeats.
  */
 const alertOnIpSpread = async (tenant = "airqo") => {
   const exempt = (await listExemptClients(tenant)).filter((c) =>
     c.bypasses.some((b) => b.type === "bypass_ip_blacklist"),
   );
   if (exempt.length === 0) return;
-  const day = new Date(Date.now() - 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
+  const days = [1, 2, 3].map((n) =>
+    new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+  );
   const threshold = Math.min(
     constants.COMPROMISE_SUSPEND_THRESHOLD,
     USAGE_MAX_IPS_PER_DAY,
   );
   const usage = await ApiKeyUsageDailyModel(tenant)
-    .find({ tenant, day, client_id: { $in: exempt.map((c) => c.client_id) } })
-    .select("client_id ips calls")
+    .find({
+      tenant,
+      day: { $in: days },
+      client_id: { $in: exempt.map((c) => c.client_id) },
+    })
+    .select("client_id day ips calls")
+    .sort({ day: -1 })
     .lean();
   for (const row of usage) {
     const ipCount = Object.keys(row.ips || {}).filter(
@@ -174,7 +181,32 @@ const alertOnIpSpread = async (tenant = "airqo") => {
     );
     await alertExemptActivity(
       row.client_id,
-      `client="${client.client_name}" used from at least ${ipCount} IPs on ${day} (${row.calls} calls)`,
+      `client="${client.client_name}" used from at least ${ipCount} IPs on ${row.day} (${row.calls} calls)`,
+    );
+  }
+};
+
+/**
+ * Ends all of a client's exemptions because it is changing owner: they were
+ * granted to the previous one. Throws on failure, so the caller can stop.
+ */
+const revokeOnOwnerChange = async (clientId, tenant) => {
+  const doc = await ClientExemptionModel(tenant).findOneAndUpdate(
+    {
+      client_id: clientId,
+      $or: BYPASS_BOOLEAN_FIELDS.map((f) => ({ [f]: true })),
+    },
+    {
+      $set: Object.fromEntries(BYPASS_BOOLEAN_FIELDS.map((f) => [f, false])),
+      $unset: Object.fromEntries(
+        BYPASS_BOOLEAN_FIELDS.map((f) => [`${f}_expires_at`, ""]),
+      ),
+    },
+  );
+  if (doc) {
+    securityAuditLogger.warn(
+      `[${constants.ENVIRONMENT}] ⚠️ Client exemptions revoked because the client is changing owner — ` +
+        `clientId=${clientId}. Grant them again if the new owner still needs them.`,
     );
   }
 };
@@ -213,7 +245,15 @@ const updateClientExemption = async (request, next) => {
         $unset[expiryField] = "";
       }
     }
-    const update = { $set };
+    const update = {
+      $set,
+      // An admin decision replaces any expiry notice still waiting to go out.
+      $pull: {
+        pending_expiry_notices: {
+          $in: BYPASS_BOOLEAN_FIELDS.filter((f) => body[f] !== undefined),
+        },
+      },
+    };
     if (Object.keys($unset).length > 0) update.$unset = $unset;
 
     const saved = await ClientExemptionModel("airqo")
@@ -267,5 +307,6 @@ module.exports = {
   alertExemptActivity,
   alertOnIpSpread,
   listExemptClients,
+  revokeOnOwnerChange,
   updateClientExemption,
 };

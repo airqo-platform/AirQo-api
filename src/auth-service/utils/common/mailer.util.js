@@ -2851,6 +2851,7 @@ const mailer = {
     "bypassExpiryReminder",
     (params) =>
       msgs.bypassExpiryReminder({
+        clientName: params.clientName,
         firstName: params.firstName,
         lastName: params.lastName,
         email: params.email,
@@ -2871,6 +2872,7 @@ const mailer = {
     "bypassExpired",
     (params) =>
       msgs.bypassExpired({
+        clientName: params.clientName,
         firstName: params.firstName,
         lastName: params.lastName,
         email: params.email,

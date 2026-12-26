@@ -1229,10 +1229,21 @@ const _trackBehaviouralAnomaly = async ({ accessToken, token: rawToken, ip, user
       updates["request_pattern.anomaly_score"] = newScore;
       updates["request_pattern.avg_hourly_rate"] = curCount || 0;
 
-      if (
-        newScore >= ANOMALY_SUSPEND_THRESHOLD &&
-        (await isClientExempt(accessToken.client_id, "bypass_anomaly_detection"))
-      ) {
+      // null = the exemption couldn't be read. Don't suspend on a guess, but
+      // still save the score, so the next anomaly makes the decision again.
+      const exempt =
+        newScore < ANOMALY_SUSPEND_THRESHOLD
+          ? false
+          : await isClientExempt(
+              accessToken.client_id,
+              "bypass_anomaly_detection",
+            ).catch((e) => {
+              logger.error(
+                `Suspension deferred: client exemption lookup failed for client=${accessToken.client_id}: ${e.message}`,
+              );
+              return null;
+            });
+      if (exempt) {
         // Start the score again, so the token isn't suspended the moment the
         // client's exemption ends.
         updates["request_pattern.anomaly_score"] = 0;
@@ -1240,7 +1251,7 @@ const _trackBehaviouralAnomaly = async ({ accessToken, token: rawToken, ip, user
           accessToken.client_id,
           `token=...${String(rawToken).slice(-4)} anomaly score=${newScore} reason="${suspensionReason}"`,
         );
-      } else if (newScore >= ANOMALY_SUSPEND_THRESHOLD) {
+      } else if (exempt === false && newScore >= ANOMALY_SUSPEND_THRESHOLD) {
         const suspendedAt = new Date();
         updates["request_pattern.auto_suspended"]     = true;
         updates["request_pattern.suspension_reason"]  = suspensionReason;
@@ -1587,6 +1598,32 @@ const token = {
         }
 
         let update = Object.assign({}, body);
+        // Raw operators ($set, ...) would skip the field checks below.
+        for (const key of Object.keys(update)) {
+          if (key.startsWith("$")) delete update[key];
+        }
+        // Moving the token to another client needs ownership of that one too:
+        // the token takes on its owner's permissions and its exemptions.
+        if (
+          update.client_id !== undefined &&
+          String(update.client_id) !== String(tokenRecord.client_id) &&
+          !isAdmin
+        ) {
+          const destination = mongoose.isValidObjectId(update.client_id)
+            ? await ClientModel(tenant)
+                .findById(update.client_id)
+                .select("user_id")
+                .lean()
+            : null;
+          const callerId = request.user && (request.user._id || request.user.id);
+          if (!destination || String(destination.user_id) !== String(callerId)) {
+            return next(
+              new HttpError("Forbidden", httpStatus.FORBIDDEN, {
+                message: "You do not have permission to move this token to that client",
+              }),
+            );
+          }
+        }
         if (update.token) {
           delete update.token;
         }
@@ -2286,6 +2323,9 @@ const token = {
           delete tokenCreationBody[field];
         }
       }
+      // Bind the token to the client authorised above: client_id may come from
+      // the query, and the body must not be able to name a different one.
+      tokenCreationBody.client_id = client._id;
       tokenCreationBody.category = "api";
       tokenCreationBody.tier   = tokenTier;
       tokenCreationBody.scopes = tokenScopes;
@@ -4205,7 +4245,11 @@ token.listBypassedTokens = async (request, next) => {
     const { tenant } = { ...request.query };
     const [data, exemptClients] = await Promise.all([
       token.listActiveBypasses(tenant),
-      listExemptClients(tenant),
+      // null = unavailable; token results must not depend on this lookup.
+      listExemptClients(tenant).catch((e) => {
+        logger.error(`Could not list exempt clients: ${e.message}`);
+        return null;
+      }),
     ]);
     return {
       success: true,
@@ -4322,12 +4366,15 @@ token.searchTokens = async (request, next) => {
         .lean(),
       ClientExemptionModel(dbTenant)
         .find({ client_id: { $in: clientIds } })
-        .lean(),
+        .lean()
+        .catch((e) => {
+          logger.error(`Could not load client exemptions: ${e.message}`);
+          return null;
+        }),
     ]);
     const clientMap = new Map(clients.map((c) => [c._id.toString(), c]));
-    const exemptionMap = new Map(
-      exemptions.map((e) => [e.client_id.toString(), e]),
-    );
+    const exemptionMap =
+      exemptions && new Map(exemptions.map((e) => [e.client_id.toString(), e]));
 
     const userIds = [
       ...new Set(clients.filter((c) => c.user_id).map((c) => c.user_id.toString())),
@@ -4367,9 +4414,12 @@ token.searchTokens = async (request, next) => {
           _isBypassActive(doc[f], doc[`${f}_expires_at`])
         ).map((f) => ({ type: f, expires_at: doc[`${f}_expires_at`] || null })),
         // Exemptions held by the client, which apply to this token as well.
-        client_bypasses: activeBypasses(
-          doc.client_id && exemptionMap.get(doc.client_id.toString()),
-        ),
+        // null = they couldn't be loaded.
+        client_bypasses:
+          exemptionMap &&
+          activeBypasses(
+            doc.client_id && exemptionMap.get(doc.client_id.toString()),
+          ),
       };
     });
 
