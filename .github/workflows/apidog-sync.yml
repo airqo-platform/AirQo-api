@@ -1,0 +1,178 @@
+name: apidog-sync
+
+# Imports a service's generated OpenAPI spec into the AirQo Apidog project.
+#
+#  - Called by <service>-openapi.yml on staging pushes, after it has generated,
+#    checked and uploaded the spec.
+#  - Can be started by hand for one service, which imports the committed spec.
+#
+# Settings (repository secrets and variables):
+#  - secret APIDOG_ACCESS_TOKEN: an Apidog API access token.
+#  - variable APIDOG_PROJECT_ID: Apidog > Project Settings > Basic Settings.
+#  - variable APIDOG_API_URL: optional, only for an Apidog account in Europe
+#    (https://api.eu.apidog.com).
+# Without the first two, nothing is synced and the job still passes.
+#
+# Folders come from `x-apidog-folder` in the spec: <service>/<feature>.
+# Endpoints that no longer exist are NOT removed from Apidog. Its option for that
+# covers the whole project, so syncing one service could delete the others.
+
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: Folder name under src
+        required: true
+        type: string
+    secrets:
+      APIDOG_ACCESS_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      service:
+        description: Service to sync
+        required: true
+        type: choice
+        options:
+          - auth-service
+          - device-registry
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    name: Sync ${{ inputs.service }} to Apidog
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SERVICE: ${{ inputs.service }}
+      PROJECT_ID: ${{ vars.APIDOG_PROJECT_ID }}
+      HAS_TOKEN: ${{ secrets.APIDOG_ACCESS_TOKEN != '' }}
+    steps:
+      - name: Check the settings
+        id: settings
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/staging" ]; then
+            echo "::error::Only staging is synced."
+            exit 1
+          fi
+          if [ "$HAS_TOKEN" = "true" ] && [ -n "$PROJECT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not synced: APIDOG_ACCESS_TOKEN or APIDOG_PROJECT_ID is not set."
+          fi
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        if: steps.settings.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+
+      # Runs can finish out of order, and an older spec must not replace a newer
+      # one. The newer push has a run, and so a sync, of its own.
+      - name: Check that this is the latest version of the service
+        id: latest
+        if: steps.settings.outputs.ready == 'true'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            git fetch --no-tags --depth=1 origin "$GITHUB_REF"
+            if ! git diff --quiet HEAD FETCH_HEAD -- "src/$SERVICE"; then
+              echo "::notice::Not synced: a newer push changed $SERVICE."
+              exit 0
+            fi
+          fi
+          echo "sync=true" >> "$GITHUB_OUTPUT"
+
+      # Replaces the committed spec, which may be out of date.
+      - name: Get the spec generated in this run
+        if: steps.latest.outputs.sync == 'true' && github.event_name == 'push'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.service }}-openapi
+          path: src/${{ inputs.service }}/docs
+
+      # AUTO_MERGE keeps what people edited in Apidog, such as names and mocks.
+      - name: Import into Apidog
+        if: steps.latest.outputs.sync == 'true'
+        env:
+          APIDOG_ACCESS_TOKEN: ${{ secrets.APIDOG_ACCESS_TOKEN }}
+          API_URL: ${{ vars.APIDOG_API_URL || 'https://api.apidog.com' }}
+          MAX_ATTEMPTS: 12
+          RETRY_SECONDS: 15
+        run: |
+          is_latest() {
+            [ "$GITHUB_EVENT_NAME" != "push" ] && return 0
+            if ! git fetch --no-tags --depth=1 origin "$GITHUB_REF"; then
+              echo "::error::Not synced: could not check for a newer push."
+              exit 1
+            fi
+            git diff --quiet HEAD FETCH_HEAD -- "src/$SERVICE"
+          }
+
+          SPEC="src/$SERVICE/docs/openapi.json"
+          if ! jq -e --arg folder "$SERVICE/" '
+            [.paths[][] | objects | select(has("responses"))]
+            | length > 0 and all(.["x-apidog-folder"] // "" | startswith($folder))
+          ' "$SPEC" > /dev/null; then
+            echo "::error::Not synced: every operation in $SPEC needs an x-apidog-folder starting with \"$SERVICE/\"."
+            exit 1
+          fi
+
+          jq -c '{
+            input: tojson,
+            options: {
+              endpointOverwriteBehavior: "AUTO_MERGE",
+              schemaOverwriteBehavior: "OVERWRITE_EXISTING",
+              updateFolderOfChangedEndpoint: true,
+              prependBasePath: false,
+              deleteUnmatchedResources: false
+            }
+          }' "$SPEC" > "$RUNNER_TEMP/import.json"
+
+          RESPONSE="$RUNNER_TEMP/response.json"
+          for ATTEMPT in $(seq 1 "$MAX_ATTEMPTS"); do
+            STATUS=$(curl -sS --max-time 240 --retry 2 -o "$RESPONSE" -w '%{http_code}' \
+              -X POST "$API_URL/v1/projects/$PROJECT_ID/import-openapi?locale=en-US" \
+              -H "Authorization: Bearer $APIDOG_ACCESS_TOKEN" \
+              -H "X-Apidog-Api-Version: 2024-03-28" \
+              -H "Content-Type: application/json" \
+              --data-binary "@$RUNNER_TEMP/import.json") || STATUS="no answer"
+
+            if [ "$STATUS" != "200" ] || ! jq -e '.data.counters' "$RESPONSE" > /dev/null 2>&1; then
+              echo "::error::Apidog did not import the spec (HTTP $STATUS)."
+              head -c 1000 "$RESPONSE" 2>/dev/null || true
+              exit 1
+            fi
+
+            # Apidog runs one import per project at a time, and refuses others
+            # with this code in an otherwise successful answer.
+            if ! jq -e '.data.errors // [] | any((.code | tostring) == "403")' "$RESPONSE" > /dev/null \
+              || [ "$ATTEMPT" = "$MAX_ATTEMPTS" ]; then
+              break
+            fi
+            echo "Refused, probably because another import is running. Trying again shortly ($ATTEMPT/$MAX_ATTEMPTS)."
+            sleep $((RETRY_SECONDS + RANDOM % (RETRY_SECONDS + 1)))
+            if ! is_latest; then
+              echo "::notice::Not synced: a newer push changed $SERVICE."
+              exit 0
+            fi
+          done
+
+          if jq -e '.data | (.counters | [.endpointFailed, .schemaFailed, .endpointFolderFailed] | map(. // 0) | add == 0)
+            and ((.errors // []) | length == 0)' "$RESPONSE" > /dev/null; then
+            RESULT="synced to Apidog"
+          else
+            RESULT="not fully synced to Apidog"
+          fi
+          {
+            echo "### $SERVICE $RESULT"
+            jq -r '.data.counters | "| | Created | Updated | Unchanged | Failed |\n|---|---|---|---|---|\n"
+              + "| Endpoints | \(.endpointCreated) | \(.endpointUpdated) | \(.endpointIgnored) | \(.endpointFailed) |\n"
+              + "| Schemas | \(.schemaCreated) | \(.schemaUpdated) | \(.schemaIgnored) | \(.schemaFailed) |"' "$RESPONSE"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if [ "$RESULT" != "synced to Apidog" ]; then
+            echo "::error::Apidog could not import everything."
+            jq -c '.data.errors // []' "$RESPONSE" | head -c 2000
+            exit 1
+          fi

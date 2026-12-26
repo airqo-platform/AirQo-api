@@ -10,7 +10,10 @@ name: auth-service-openapi
 #    never get its checks and the PR would stay blocked.
 #  - PR from a fork, or no OPENAPI_BOT_TOKEN: the job fails and says which
 #    command to run.
-#  - Push to staging: verifies only (staging is protected).
+#  - Push to staging: verifies only (staging is protected), and uploads the
+#    spec generated from the merged code as the `auth-service-openapi`
+#    artifact, for the API client sync (Apidog). It is always current, even if
+#    a pull request was merged with an out-of-date docs/openapi.json.
 #
 # The job always reports a result, even when auth-service didn't change,
 # so it can be marked as a required status check.
@@ -26,14 +29,19 @@ on:
 permissions:
   contents: read
 
+# Only a newer push to the same PR cancels a run. Every staging push gets a run
+# of its own: the next one may not touch auth-service, and so wouldn't upload
+# the spec that a cancelled run was about to.
 concurrency:
-  group: auth-service-openapi-${{ github.event.pull_request.number || github.ref }}
+  group: auth-service-openapi-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   openapi:
     name: OpenAPI spec (auth-service)
     runs-on: ubuntu-latest
+    outputs:
+      uploaded: ${{ steps.upload.outcome == 'success' }}
     defaults:
       run:
         working-directory: src/auth-service
@@ -44,7 +52,7 @@ jobs:
       # Same-repo PRs check out the branch itself (not the merge commit), so a
       # regenerated spec can be pushed back to it. Credentials are not
       # persisted: PR code and npm scripts run below and must not see them.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ env.SAME_REPO_PR == 'true' && github.event.pull_request.head.ref || '' }}
           persist-credentials: false
@@ -69,7 +77,7 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.changes.outputs.run == 'true'
         with:
           node-version: 18
@@ -96,6 +104,15 @@ jobs:
       - name: Check documentation coverage
         if: steps.changes.outputs.run == 'true'
         run: npx mocha --no-config scripts/test/ut_generate-openapi.js
+
+      - name: Upload the spec for the API client sync
+        id: upload
+        if: steps.changes.outputs.run == 'true' && github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: auth-service-openapi
+          path: src/auth-service/docs/openapi.json
+          if-no-files-found: error
 
       - name: Push the regenerated spec, or explain how to update it
         if: steps.changes.outputs.run == 'true'
@@ -144,3 +161,14 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::error file=src/auth-service/docs/openapi.json::Out of date. Run \`npm run openapi:generate\` in src/auth-service and commit docs/openapi.json."
           exit 1
+
+  # Also when the job above failed only because the committed spec is out of
+  # date: the uploaded one is always current.
+  apidog:
+    needs: openapi
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.openapi.outputs.uploaded == 'true' }}
+    uses: ./.github/workflows/apidog-sync.yml
+    with:
+      service: auth-service
+    secrets:
+      APIDOG_ACCESS_TOKEN: ${{ secrets.APIDOG_ACCESS_TOKEN }}

@@ -111,6 +111,7 @@
     "rate-limit-redis": "^4.2.1",
     "redis": "^5.11.0",
     "saslprep": "^1.0.3",
+    "slack": "^11.0.2",
     "tslib": "^2.4.0",
     "validator": "^11.1.0",
     "winston": "^3.8.2",
