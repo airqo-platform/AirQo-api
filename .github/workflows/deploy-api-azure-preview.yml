@@ -11,6 +11,30 @@ env:
   PR_PREVIEW_ENV: airqo-pr-preview-env
   REGISTRY_URL: airqoacr.azurecr.io
   KEYVAULT: airqo-kv-staging
+  # Keeps one preview comment per service on a PR: later pushes update it instead
+  # of adding another. Used by every *-pr-comment job, which sets SERVICE and URL.
+  PREVIEW_COMMENT_SCRIPT: |
+    const { SERVICE, URL } = process.env;
+    const { owner, repo } = context.repo;
+    const issue_number = context.issue.number;
+    const start = `${SERVICE} azure changes in this PR available for preview`;
+    const time = new Date().toLocaleString('en-GB', {
+      timeZone: 'Africa/Kampala', dateStyle: 'medium', timeStyle: 'short',
+    });
+    const commit = context.payload.pull_request.head.sha.slice(0, 9);
+    const body = `${start} [here](${URL})\n\n<sub>Updated ${time} EAT for ${commit}</sub>`;
+
+    const comments = await github.paginate(github.rest.issues.listComments, {
+      owner, repo, issue_number, per_page: 100,
+    });
+    const previous = comments
+      .filter((c) => c.user?.login === 'github-actions[bot]' && c.body?.startsWith(start))
+      .pop();
+    if (previous) {
+      await github.rest.issues.updateComment({ owner, repo, comment_id: previous.id, body });
+    } else {
+      await github.rest.issues.createComment({ owner, repo, issue_number, body });
+    }
 
 jobs:
 
@@ -203,14 +227,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/github-script@v8
+        env:
+          SERVICE: Auth-service
+          URL: ${{ needs.auth-service.outputs.url }}
         with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: 'Auth-service azure changes in this PR available for preview [here](${{ needs.auth-service.outputs.url }})'
-            })
+          script: ${{ env.PREVIEW_COMMENT_SCRIPT }}
 
 #########################################
 # BEACON API PREVIEW
@@ -281,14 +302,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/github-script@v8
+        env:
+          SERVICE: Beacon API
+          URL: ${{ needs.beacon-api.outputs.url }}
         with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: 'Beacon API azure changes in this PR available for preview [here](${{ needs.beacon-api.outputs.url }})'
-            })
+          script: ${{ env.PREVIEW_COMMENT_SCRIPT }}
 
 #########################################
 # DEVICE REGISTRY PREVIEW
@@ -359,14 +377,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/github-script@v8
+        env:
+          SERVICE: Device registry
+          URL: ${{ needs.device-registry.outputs.url }}
         with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: 'Device registry azure changes in this PR available for preview [here](${{ needs.device-registry.outputs.url }})'
-            })
+          script: ${{ env.PREVIEW_COMMENT_SCRIPT }}
 
 #########################################
 # PREDICT SERVICE PREVIEW
@@ -437,14 +452,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/github-script@v8
+        env:
+          SERVICE: Predict service
+          URL: ${{ needs.predict-service.outputs.url }}
         with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: 'Predict service azure changes in this PR available for preview [here](${{ needs.predict-service.outputs.url }})'
-            })
+          script: ${{ env.PREVIEW_COMMENT_SCRIPT }}
 
 #########################################
 # META-DATA PREVIEW
@@ -515,14 +527,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/github-script@v8
+        env:
+          SERVICE: Meta-data
+          URL: ${{ needs.meta-data.outputs.url }}
         with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: 'Meta-data azure changes in this PR available for preview [here](${{ needs.meta-data.outputs.url }})'
-            })
+          script: ${{ env.PREVIEW_COMMENT_SCRIPT }}
 
 #########################################
 # VIEW PREVIEW
@@ -593,14 +602,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/github-script@v8
+        env:
+          SERVICE: View API
+          URL: ${{ needs.view.outputs.url }}
         with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: 'View API azure changes in this PR available for preview [here](${{ needs.view.outputs.url }})'
-            })
+          script: ${{ env.PREVIEW_COMMENT_SCRIPT }}
 
 #########################################
 # CALIBRATE API PREVIEW
@@ -671,14 +677,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/github-script@v8
+        env:
+          SERVICE: Calibrate API
+          URL: ${{ needs.calibrate.outputs.url }}
         with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: 'Calibrate API azure changes in this PR available for preview [here](${{ needs.calibrate.outputs.url }})'
-            })
+          script: ${{ env.PREVIEW_COMMENT_SCRIPT }}
 
 #########################################
 # SPATIAL PREVIEW
@@ -749,14 +752,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/github-script@v8
+        env:
+          SERVICE: Spatial
+          URL: ${{ needs.spatial.outputs.url }}
         with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: 'Spatial azure changes in this PR available for preview [here](${{ needs.spatial.outputs.url }})'
-            })
+          script: ${{ env.PREVIEW_COMMENT_SCRIPT }}
 
 #########################################
 # SUPERSET PREVIEW
@@ -827,14 +827,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/github-script@v8
+        env:
+          SERVICE: Superset
+          URL: ${{ needs.superset.outputs.url }}
         with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: 'Superset azure changes in this PR available for preview [here](${{ needs.superset.outputs.url }})'
-            })
+          script: ${{ env.PREVIEW_COMMENT_SCRIPT }}
 
 #########################################
 # WEBSITE API PREVIEW
@@ -905,11 +902,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/github-script@v8
+        env:
+          SERVICE: Website API
+          URL: ${{ needs.website-api.outputs.url }}
         with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: 'Website API azure changes in this PR available for preview [here](${{ needs.website-api.outputs.url }})'
-            })
+          script: ${{ env.PREVIEW_COMMENT_SCRIPT }}
