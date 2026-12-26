@@ -1,4 +1,4 @@
-# Device Registry Microservice
+# Device Registry Microservice.
 
 [![Code Coverage](https://github.com/airqo-platform/AirQo-api/actions/workflows/codecov.yml/badge.svg)](https://github.com/airqo-platform/AirQo-api/actions/workflows/codecov.yml)
 [![codecov](https://codecov.io/gh/airqo-platform/AirQo-api/branch/staging/graph/badge.svg)](https://codecov.io/gh/airqo-platform/AirQo-api)
@@ -57,17 +57,17 @@ For detailed naming conventions see [CODEBASE_STRUCTURE.md](CODEBASE_STRUCTURE.m
 
 ## Technical Stack
 
-| Layer | Technology |
-|---|---|
-| Runtime | Node.js ≥ 18 with Express.js |
-| Database | MongoDB (CQRS: separate command / query URIs) |
-| Cache | Redis |
-| Messaging | Apache Kafka |
-| Background jobs | node-cron (36 scheduled jobs) |
-| Authentication | AirQo JWT tokens (`Authorization: JWT <token>`) |
-| Coverage | nyc + lcov → Codecov |
-| Containerisation | Docker |
-| Orchestration | Kubernetes |
+| Layer            | Technology                                      |
+| ---------------- | ----------------------------------------------- |
+| Runtime          | Node.js ≥ 18 with Express.js                    |
+| Database         | MongoDB (CQRS: separate command / query URIs)   |
+| Cache            | Redis                                           |
+| Messaging        | Apache Kafka                                    |
+| Background jobs  | node-cron (36 scheduled jobs)                   |
+| Authentication   | AirQo JWT tokens (`Authorization: JWT <token>`) |
+| Coverage         | nyc + lcov → Codecov                            |
+| Containerisation | Docker                                          |
+| Orchestration    | Kubernetes                                      |
 
 ## Getting Started
 
@@ -125,11 +125,11 @@ This runs the unit-test suite under `nyc` and writes an lcov coverage report to 
 
 **Last recorded test run:**
 
-| Result | Count | Percentage |
-|---|---|---|
-| ✅ Passing | 791 | 100% |
-| ❌ Failing | 0 | 0% |
-| ⏭ Pending | 291 | — |
+| Result     | Count | Percentage |
+| ---------- | ----- | ---------- |
+| ✅ Passing | 791   | 100%       |
+| ❌ Failing | 0     | 0%         |
+| ⏭ Pending  | 291   | —          |
 
 ### Running with Docker
 
@@ -168,23 +168,23 @@ In CI:
 
 All active endpoints are served under `/api/v2/devices`. Key resource groups:
 
-| Path | Description |
-|---|---|
-| `/activities` | Device and site activity logs |
-| `/sites` | Monitoring site management |
-| `/events` | Raw measurement ingestion and query |
-| `/readings` | Pre-aggregated air-quality queries |
-| `/grids` | Geospatial grid management |
-| `/cohorts` | Device cohort management |
-| `/networks` | Network management and status |
-| `/tips` | Health tips |
-| `/kya` | Know Your Air content |
-| `/learn` | Structured learning courses |
-| `/forecasts` | Device-level forecasts |
-| `/uptime` | Device and network uptime |
-| `/sdg/pm-annual` | SDG 11.6.2 PM2.5 metrics |
-| `/locations` | Location registry |
-| `/metadata` | Cross-resource metadata lookups |
+| Path             | Description                         |
+| ---------------- | ----------------------------------- |
+| `/activities`    | Device and site activity logs       |
+| `/sites`         | Monitoring site management          |
+| `/events`        | Raw measurement ingestion and query |
+| `/readings`      | Pre-aggregated air-quality queries  |
+| `/grids`         | Geospatial grid management          |
+| `/cohorts`       | Device cohort management            |
+| `/networks`      | Network management and status       |
+| `/tips`          | Health tips                         |
+| `/kya`           | Know Your Air content               |
+| `/learn`         | Structured learning courses         |
+| `/forecasts`     | Device-level forecasts              |
+| `/uptime`        | Device and network uptime           |
+| `/sdg/pm-annual` | SDG 11.6.2 PM2.5 metrics            |
+| `/locations`     | Location registry                   |
+| `/metadata`      | Cross-resource metadata lookups     |
 
 ### API documentation (OpenAPI)
 

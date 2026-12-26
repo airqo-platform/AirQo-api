@@ -2564,8 +2564,8 @@ const createEvent = {
           );
 
           if (shouldLog) {
-            // Individual events are batched into the daily digest
-            // (rate-limit-digest-job) instead of alerting Slack in real time.
+            // Individual events are reported in the weekly summary
+            // (weekly-slack-summary-job) instead of alerting Slack in real time.
             logger.warn(
               `🚫 RATE LIMITED | client=${clientId} | ${remainingSeconds}s remaining`,
             );
@@ -2599,8 +2599,8 @@ const createEvent = {
 
           const blockedForSeconds = Math.round(BLOCK_DURATION / 1000);
           const blockedForMinutes = Math.round(BLOCK_DURATION / 60000);
-          // Individual events are batched into the daily digest
-          // (rate-limit-digest-job) instead of alerting Slack in real time.
+          // Individual events are reported in the weekly summary
+          // (weekly-slack-summary-job) instead of alerting Slack in real time.
           logger.warn(
             `🚨 RATE LIMIT TRIGGERED | client=${clientId} | ${tracker.count} qpm | blocked=${blockedForMinutes}m`,
           );

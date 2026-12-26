@@ -10,7 +10,7 @@ const logger = log4js.getLogger(
 
 // Durable log of rate-limit events, separate from QueryThrottle (which is a
 // short-lived TTL cache used for the in-request rate-limit decision itself).
-// Kept for 32 days so the daily digest job always has yesterday's data
+// Kept for 32 days so the weekly Slack summary always has last week's data
 // available, then auto-expires to bound collection growth.
 const RATE_LIMIT_EVENT_TTL_DAYS = 32;
 
