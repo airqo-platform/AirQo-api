@@ -2708,6 +2708,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list",
         "operationId": "usersList",
         "responses": {
@@ -2750,6 +2751,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: create",
         "operationId": "usersCreate",
         "responses": {
@@ -2860,6 +2862,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update",
         "operationId": "usersUpdate",
         "parameters": [
@@ -2959,6 +2962,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: delete",
         "operationId": "usersDelete",
         "parameters": [
@@ -3012,6 +3016,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: audit permissions",
         "operationId": "adminAuditPermissions",
         "parameters": [
@@ -3112,6 +3117,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: audit roles",
         "operationId": "adminAuditRoles",
         "parameters": [
@@ -3212,6 +3218,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: audit users",
         "operationId": "adminAuditUsers",
         "parameters": [
@@ -3376,6 +3383,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: bulk admin operations",
         "operationId": "adminBulkAdminOperations",
         "responses": {
@@ -3466,6 +3474,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: cleanup",
         "operationId": "usersCleanup",
         "responses": {
@@ -3530,6 +3539,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: get current config",
         "operationId": "adminGetCurrentConfig",
         "responses": {
@@ -3566,6 +3576,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: get docs",
         "operationId": "adminGetDocs",
         "responses": {
@@ -3602,6 +3613,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: clear cache",
         "operationId": "adminClearCache",
         "responses": {
@@ -3653,6 +3665,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: database cleanup",
         "operationId": "adminDatabaseCleanup",
         "responses": {
@@ -3712,6 +3725,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: create index",
         "operationId": "adminCreateIndex",
         "responses": {
@@ -3768,6 +3782,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: drop index",
         "operationId": "adminDropIndex",
         "responses": {
@@ -3824,6 +3839,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: get deprecated fields status",
         "operationId": "adminGetDeprecatedFieldsStatus",
         "parameters": [
@@ -3905,6 +3921,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: migrate deprecated fields",
         "operationId": "adminMigrateDeprecatedFields",
         "responses": {
@@ -3978,6 +3995,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: check rbachealth",
         "operationId": "adminCheckRBACHealth",
         "parameters": [
@@ -4025,6 +4043,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: initialize rbac",
         "operationId": "adminInitializeRBAC",
         "responses": {
@@ -4080,6 +4099,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: reset rbacsystem",
         "operationId": "adminResetRBACSystem",
         "responses": {
@@ -4151,6 +4171,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: get rbacstatus",
         "operationId": "adminGetRBACStatus",
         "parameters": [
@@ -4207,6 +4228,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: setup super admin",
         "operationId": "adminSetupSuperAdmin",
         "responses": {
@@ -4266,6 +4288,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: enhanced setup super admin",
         "operationId": "adminEnhancedSetupSuperAdmin",
         "responses": {
@@ -4329,6 +4352,7 @@
         "tags": [
           "admin"
         ],
+        "x-apidog-folder": "auth-service/admin",
         "summary": "Admin: get system diagnostics",
         "operationId": "adminGetSystemDiagnostics",
         "parameters": [
@@ -4394,6 +4418,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: enhanced jwtauth",
         "operationId": "usersEnhancedJWTAuth_3",
         "responses": {
@@ -4414,6 +4439,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: revoke user sessions",
         "operationId": "usersRevokeUserSessions",
         "parameters": [
@@ -4465,6 +4491,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: analyze token strategies",
         "operationId": "usersAnalyzeTokenStrategies",
         "parameters": [
@@ -4516,6 +4543,7 @@
         "tags": [
           "application-email-configs"
         ],
+        "x-apidog-folder": "auth-service/application-email-configs",
         "summary": "Application email configs: list",
         "operationId": "applicationEmailConfigsList",
         "responses": {
@@ -4556,6 +4584,7 @@
         "tags": [
           "application-email-configs"
         ],
+        "x-apidog-folder": "auth-service/application-email-configs",
         "summary": "Application email configs: create",
         "operationId": "applicationEmailConfigsCreate",
         "responses": {
@@ -4618,6 +4647,7 @@
         "tags": [
           "application-email-configs"
         ],
+        "x-apidog-folder": "auth-service/application-email-configs",
         "summary": "Application email configs: update",
         "operationId": "applicationEmailConfigsUpdate",
         "parameters": [
@@ -4697,6 +4727,7 @@
         "tags": [
           "application-email-configs"
         ],
+        "x-apidog-folder": "auth-service/application-email-configs",
         "summary": "Application email configs: delete",
         "operationId": "applicationEmailConfigsDelete",
         "parameters": [
@@ -4747,6 +4778,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: oauth callback",
         "operationId": "usersOauthCallback",
         "parameters": [
@@ -4777,6 +4809,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: authenticate",
         "operationId": "usersAuthenticate",
         "responses": {
@@ -4797,6 +4830,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: google callback",
         "operationId": "usersGoogleCallback",
         "responses": {
@@ -4817,6 +4851,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: exchange oauth code",
         "operationId": "usersExchangeOAuthCode",
         "responses": {
@@ -4876,6 +4911,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: auth oauth",
         "operationId": "usersAuthOAuth",
         "parameters": [
@@ -4906,6 +4942,7 @@
         "tags": [
           "behavioral"
         ],
+        "x-apidog-folder": "auth-service/behavioral",
         "summary": "Behavioral: submit alert response",
         "operationId": "behavioralSubmitAlertResponse",
         "responses": {
@@ -4996,6 +5033,7 @@
         "tags": [
           "behavioral"
         ],
+        "x-apidog-folder": "auth-service/behavioral",
         "summary": "Behavioral: get user alert responses",
         "operationId": "behavioralGetUserAlertResponses",
         "parameters": [
@@ -5099,6 +5137,7 @@
         "tags": [
           "behavioral"
         ],
+        "x-apidog-folder": "auth-service/behavioral",
         "summary": "Behavioral: get alert response stats",
         "operationId": "behavioralGetAlertResponseStats",
         "responses": {
@@ -5132,6 +5171,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_4",
         "responses": {
@@ -5269,6 +5309,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_5",
         "parameters": [
@@ -5390,6 +5431,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_6",
         "parameters": [
@@ -5436,6 +5478,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_7",
         "parameters": [
@@ -5587,6 +5630,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_26",
         "parameters": [
@@ -5737,6 +5781,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_27",
         "parameters": [
@@ -5795,6 +5840,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_28",
         "parameters": [
@@ -5853,6 +5899,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_29",
         "parameters": [
@@ -5998,6 +6045,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_30",
         "parameters": [
@@ -6056,6 +6104,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_8",
         "responses": {
@@ -6254,6 +6303,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_9",
         "parameters": [
@@ -6394,6 +6444,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_10",
         "parameters": [
@@ -6440,6 +6491,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_11",
         "parameters": [
@@ -6646,6 +6698,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_12",
         "parameters": [
@@ -6694,6 +6747,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_19",
         "parameters": [
@@ -6742,6 +6796,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_14",
         "parameters": [
@@ -6827,6 +6882,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_16",
         "parameters": [
@@ -6897,6 +6953,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_20",
         "parameters": [
@@ -7001,6 +7058,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_13",
         "parameters": [
@@ -7049,6 +7107,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_17",
         "parameters": [
@@ -7129,6 +7188,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_15",
         "parameters": [
@@ -7215,6 +7275,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_18",
         "parameters": [
@@ -7281,6 +7342,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_21",
         "parameters": [
@@ -7439,6 +7501,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_22",
         "parameters": [
@@ -7487,6 +7550,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_23",
         "parameters": [
@@ -7535,6 +7599,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_24",
         "parameters": [
@@ -7615,6 +7680,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_25",
         "parameters": [
@@ -7681,6 +7747,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth",
         "responses": {
@@ -7715,6 +7782,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_2",
         "responses": {
@@ -7973,6 +8041,7 @@
         "tags": [
           "billing"
         ],
+        "x-apidog-folder": "auth-service/billing",
         "summary": "Billing: enhanced jwtauth",
         "operationId": "billingEnhancedJWTAuth_3",
         "parameters": [
@@ -8031,6 +8100,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list cache",
         "operationId": "usersListCache",
         "parameters": [
@@ -8096,6 +8166,7 @@
         "tags": [
           "campaigns"
         ],
+        "x-apidog-folder": "auth-service/campaigns",
         "summary": "Campaigns: create campaign",
         "operationId": "campaignsCreateCampaign",
         "responses": {
@@ -8188,6 +8259,7 @@
         "tags": [
           "campaigns"
         ],
+        "x-apidog-folder": "auth-service/campaigns",
         "summary": "Campaigns: list campaigns",
         "operationId": "campaignsListCampaigns",
         "parameters": [
@@ -8300,6 +8372,7 @@
         "tags": [
           "campaigns"
         ],
+        "x-apidog-folder": "auth-service/campaigns",
         "summary": "Campaigns: generate campaign report",
         "operationId": "campaignsGenerateCampaignReport",
         "responses": {
@@ -8336,6 +8409,7 @@
         "tags": [
           "campaigns"
         ],
+        "x-apidog-folder": "auth-service/campaigns",
         "summary": "Campaigns: get campaign stats",
         "operationId": "campaignsGetCampaignStats",
         "responses": {
@@ -8372,6 +8446,7 @@
         "tags": [
           "campaigns"
         ],
+        "x-apidog-folder": "auth-service/campaigns",
         "summary": "Campaigns: get campaign",
         "operationId": "campaignsGetCampaign",
         "parameters": [
@@ -8422,6 +8497,7 @@
         "tags": [
           "campaigns"
         ],
+        "x-apidog-folder": "auth-service/campaigns",
         "summary": "Campaigns: delete campaign",
         "operationId": "campaignsDeleteCampaign",
         "parameters": [
@@ -8469,6 +8545,7 @@
         "tags": [
           "campaigns"
         ],
+        "x-apidog-folder": "auth-service/campaigns",
         "summary": "Campaigns: get campaign donations",
         "operationId": "campaignsGetCampaignDonations",
         "parameters": [
@@ -8536,6 +8613,7 @@
         "tags": [
           "campaigns"
         ],
+        "x-apidog-folder": "auth-service/campaigns",
         "summary": "Campaigns: toggle campaign status",
         "operationId": "campaignsToggleCampaignStatus",
         "parameters": [
@@ -8586,6 +8664,7 @@
         "tags": [
           "campaigns"
         ],
+        "x-apidog-folder": "auth-service/campaigns",
         "summary": "Campaigns: update campaign",
         "operationId": "campaignsUpdateCampaign",
         "parameters": [
@@ -8669,6 +8748,7 @@
         "tags": [
           "campaigns"
         ],
+        "x-apidog-folder": "auth-service/campaigns",
         "summary": "Campaigns: create campaign update",
         "operationId": "campaignsCreateCampaignUpdate",
         "parameters": [
@@ -8738,6 +8818,7 @@
         "tags": [
           "campaigns"
         ],
+        "x-apidog-folder": "auth-service/campaigns",
         "summary": "Campaigns: get campaign updates",
         "operationId": "campaignsGetCampaignUpdates",
         "parameters": [
@@ -8805,6 +8886,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: check email",
         "operationId": "usersCheckEmail",
         "responses": {
@@ -8857,6 +8939,7 @@
         "tags": [
           "checklist"
         ],
+        "x-apidog-folder": "auth-service/checklist",
         "summary": "Checklist: create",
         "operationId": "checklistCreate",
         "responses": {
@@ -8919,6 +9002,7 @@
         "tags": [
           "checklist"
         ],
+        "x-apidog-folder": "auth-service/checklist",
         "summary": "Checklist: list",
         "operationId": "checklistList",
         "parameters": [
@@ -8991,6 +9075,7 @@
         "tags": [
           "checklist"
         ],
+        "x-apidog-folder": "auth-service/checklist",
         "summary": "Checklist: upsert",
         "operationId": "checklistUpsert",
         "responses": {
@@ -9055,6 +9140,7 @@
         "tags": [
           "checklist"
         ],
+        "x-apidog-folder": "auth-service/checklist",
         "summary": "Checklist: update",
         "operationId": "checklistUpdate",
         "parameters": [
@@ -9123,6 +9209,7 @@
         "tags": [
           "checklist"
         ],
+        "x-apidog-folder": "auth-service/checklist",
         "summary": "Checklist: delete",
         "operationId": "checklistDelete",
         "parameters": [
@@ -9171,6 +9258,7 @@
         "tags": [
           "checklist"
         ],
+        "x-apidog-folder": "auth-service/checklist",
         "summary": "Checklist: list",
         "operationId": "checklistList_2",
         "parameters": [
@@ -9224,6 +9312,7 @@
         "tags": [
           "clients"
         ],
+        "x-apidog-folder": "auth-service/clients",
         "summary": "Clients: list",
         "operationId": "clientsList",
         "parameters": [
@@ -9287,6 +9376,7 @@
         "tags": [
           "clients"
         ],
+        "x-apidog-folder": "auth-service/clients",
         "summary": "Clients: create",
         "operationId": "clientsCreate",
         "responses": {
@@ -9365,6 +9455,7 @@
         "tags": [
           "clients"
         ],
+        "x-apidog-folder": "auth-service/clients",
         "summary": "Clients: activate client request",
         "operationId": "clientsActivateClientRequest",
         "parameters": [
@@ -9412,6 +9503,7 @@
         "tags": [
           "clients"
         ],
+        "x-apidog-folder": "auth-service/clients",
         "summary": "Clients: activate client",
         "operationId": "clientsActivateClient",
         "parameters": [
@@ -9478,6 +9570,7 @@
         "tags": [
           "clients"
         ],
+        "x-apidog-folder": "auth-service/clients",
         "summary": "Clients: decline client activation",
         "operationId": "clientsDeclineClientActivation",
         "parameters": [
@@ -9544,6 +9637,7 @@
         "tags": [
           "clients"
         ],
+        "x-apidog-folder": "auth-service/clients",
         "summary": "Clients: update",
         "operationId": "clientsUpdate",
         "parameters": [
@@ -9631,6 +9725,7 @@
         "tags": [
           "clients"
         ],
+        "x-apidog-folder": "auth-service/clients",
         "summary": "Clients: delete",
         "operationId": "clientsDelete",
         "parameters": [
@@ -9679,6 +9774,7 @@
         "tags": [
           "clients"
         ],
+        "x-apidog-folder": "auth-service/clients",
         "summary": "Clients: get by id",
         "operationId": "clientsGetById",
         "parameters": [
@@ -9732,6 +9828,7 @@
         "tags": [
           "clients"
         ],
+        "x-apidog-folder": "auth-service/clients",
         "summary": "Clients: update security exemptions",
         "operationId": "clientsUpdateExemptions",
         "description": "Admin only. Grants, changes or revokes the security exemptions of an API client; they apply to every token the client has or creates. Send at least one exemption field; the ones left out don't change. A reason is required when granting. Granting without an end date means the exemption has none. This does not lift an existing token suspension.",
@@ -9880,6 +9977,7 @@
         "tags": [
           "clients"
         ],
+        "x-apidog-folder": "auth-service/clients",
         "summary": "Clients: update client secret",
         "operationId": "clientsUpdateClientSecret",
         "parameters": [
@@ -9928,6 +10026,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list users and access requests",
         "operationId": "usersListUsersAndAccessRequests",
         "parameters": [
@@ -9988,6 +10087,7 @@
         "tags": [
           "comparisons"
         ],
+        "x-apidog-folder": "auth-service/comparisons",
         "summary": "Comparisons: create",
         "operationId": "comparisonsCreate",
         "responses": {
@@ -10103,6 +10203,7 @@
         "tags": [
           "comparisons"
         ],
+        "x-apidog-folder": "auth-service/comparisons",
         "summary": "Comparisons: list",
         "operationId": "comparisonsList",
         "parameters": [
@@ -10186,6 +10287,7 @@
         "tags": [
           "comparisons"
         ],
+        "x-apidog-folder": "auth-service/comparisons",
         "summary": "Comparisons: get by id",
         "operationId": "comparisonsGetById",
         "parameters": [
@@ -10234,6 +10336,7 @@
         "tags": [
           "comparisons"
         ],
+        "x-apidog-folder": "auth-service/comparisons",
         "summary": "Comparisons: update",
         "operationId": "comparisonsUpdate",
         "parameters": [
@@ -10351,6 +10454,7 @@
         "tags": [
           "comparisons"
         ],
+        "x-apidog-folder": "auth-service/comparisons",
         "summary": "Comparisons: delete",
         "operationId": "comparisonsDelete",
         "parameters": [
@@ -10383,6 +10487,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: complete email login",
         "operationId": "usersCompleteEmailLogin",
         "responses": {
@@ -10463,6 +10568,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update consent",
         "operationId": "usersUpdateConsent",
         "responses": {
@@ -10521,6 +10627,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: get context permissions",
         "operationId": "usersGetContextPermissions",
         "parameters": [
@@ -10594,6 +10701,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: get dashboard analytics from cache",
         "operationId": "usersGetDashboardAnalyticsFromCache",
         "responses": {
@@ -10633,6 +10741,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: get dashboard analytics direct",
         "operationId": "usersGetDashboardAnalyticsDirect",
         "responses": {
@@ -10672,6 +10781,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: enhanced jwtauth",
         "operationId": "usersEnhancedJWTAuth_2",
         "parameters": [
@@ -10704,6 +10814,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: confirm account deletion",
         "operationId": "usersConfirmAccountDeletion",
         "parameters": [
@@ -10756,6 +10867,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: initiate account deletion",
         "operationId": "usersInitiateAccountDeletion",
         "responses": {
@@ -10814,6 +10926,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: confirm mobile account deletion",
         "operationId": "usersConfirmMobileAccountDeletion",
         "responses": {
@@ -10874,6 +10987,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: initiate mobile account deletion",
         "operationId": "usersInitiateMobileAccountDeletion",
         "responses": {
@@ -10932,6 +11046,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: delete mobile user data",
         "operationId": "usersDeleteMobileUserData",
         "parameters": [
@@ -10989,6 +11104,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list email queue",
         "operationId": "usersListEmailQueue",
         "parameters": [
@@ -11087,6 +11203,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: email auth",
         "operationId": "usersEmailAuth",
         "parameters": [
@@ -11156,6 +11273,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login in via email",
         "operationId": "usersLoginInViaEmail",
         "responses": {
@@ -11215,6 +11333,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: email report",
         "operationId": "usersEmailReport",
         "responses": {
@@ -11281,6 +11400,7 @@
         "tags": [
           "favorites"
         ],
+        "x-apidog-folder": "auth-service/favorites",
         "summary": "Favorites: list",
         "operationId": "favoritesList",
         "parameters": [
@@ -11341,6 +11461,7 @@
         "tags": [
           "favorites"
         ],
+        "x-apidog-folder": "auth-service/favorites",
         "summary": "Favorites: create",
         "operationId": "favoritesCreate",
         "responses": {
@@ -11428,6 +11549,7 @@
         "tags": [
           "favorites"
         ],
+        "x-apidog-folder": "auth-service/favorites",
         "summary": "Favorites: sync favorites",
         "operationId": "favoritesSyncFavorites",
         "parameters": [
@@ -11541,6 +11663,7 @@
         "tags": [
           "favorites"
         ],
+        "x-apidog-folder": "auth-service/favorites",
         "summary": "Favorites: list",
         "operationId": "favoritesList_2",
         "parameters": [
@@ -11611,6 +11734,7 @@
         "tags": [
           "favorites"
         ],
+        "x-apidog-folder": "auth-service/favorites",
         "summary": "Favorites: update",
         "operationId": "favoritesUpdate",
         "parameters": [
@@ -11700,6 +11824,7 @@
         "tags": [
           "favorites"
         ],
+        "x-apidog-folder": "auth-service/favorites",
         "summary": "Favorites: delete",
         "operationId": "favoritesDelete",
         "parameters": [
@@ -11748,6 +11873,7 @@
         "tags": [
           "favorites"
         ],
+        "x-apidog-folder": "auth-service/favorites",
         "summary": "Favorites: list",
         "operationId": "favoritesList_3",
         "parameters": [
@@ -11801,6 +11927,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: send feedback",
         "operationId": "usersSendFeedback",
         "responses": {
@@ -11821,6 +11948,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list feedback staff",
         "operationId": "usersListFeedbackStaff",
         "responses": {
@@ -11860,6 +11988,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: get feedback stats",
         "operationId": "usersGetFeedbackStats",
         "parameters": [
@@ -11940,6 +12069,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list feedback submissions",
         "operationId": "usersListFeedbackSubmissions",
         "parameters": [
@@ -12054,6 +12184,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: bulk update feedback status",
         "operationId": "usersBulkUpdateFeedbackStatus",
         "responses": {
@@ -12122,6 +12253,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: get feedback submission",
         "operationId": "usersGetFeedbackSubmission",
         "parameters": [
@@ -12175,6 +12307,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: assign feedback",
         "operationId": "usersAssignFeedback",
         "parameters": [
@@ -12244,6 +12377,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update feedback notes",
         "operationId": "usersUpdateFeedbackNotes",
         "parameters": [
@@ -12317,6 +12451,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: reply to feedback",
         "operationId": "usersReplyToFeedback",
         "parameters": [
@@ -12390,6 +12525,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update feedback status",
         "operationId": "usersUpdateFeedbackStatus",
         "parameters": [
@@ -12462,6 +12598,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: add feedback watcher",
         "operationId": "usersAddFeedbackWatcher",
         "parameters": [
@@ -12540,6 +12677,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: remove feedback watcher",
         "operationId": "usersRemoveFeedbackWatcher",
         "parameters": [
@@ -12603,6 +12741,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: submit feedback",
         "operationId": "usersSubmitFeedback",
         "responses": {
@@ -12709,6 +12848,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: get feedback upload url",
         "operationId": "usersGetFeedbackUploadUrl",
         "responses": {
@@ -12748,6 +12888,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: register webhook",
         "operationId": "usersRegisterWebhook",
         "responses": {
@@ -12825,6 +12966,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list webhooks",
         "operationId": "usersListWebhooks",
         "parameters": [
@@ -12896,6 +13038,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update webhook",
         "operationId": "usersUpdateWebhook",
         "parameters": [
@@ -12978,6 +13121,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: delete webhook",
         "operationId": "usersDeleteWebhook",
         "parameters": [
@@ -13029,6 +13173,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: create firebase user",
         "operationId": "usersCreateFirebaseUser",
         "responses": {
@@ -13104,6 +13249,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login with firebase",
         "operationId": "usersLoginWithFirebase",
         "responses": {
@@ -13177,6 +13323,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: look up firebase user",
         "operationId": "usersLookUpFirebaseUser",
         "responses": {
@@ -13252,6 +13399,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: sign up with firebase",
         "operationId": "usersSignUpWithFirebase",
         "responses": {
@@ -13327,6 +13475,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: verify firebase custom token",
         "operationId": "usersVerifyFirebaseCustomToken",
         "responses": {
@@ -13406,6 +13555,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: forgot",
         "operationId": "usersForgot",
         "responses": {
@@ -13473,6 +13623,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: generate optimized token",
         "operationId": "usersGenerateOptimizedToken",
         "responses": {
@@ -13553,6 +13704,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list",
         "operationId": "groupsList",
         "parameters": [
@@ -13648,6 +13800,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: create",
         "operationId": "groupsCreate",
         "responses": {
@@ -13744,6 +13897,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: discover",
         "operationId": "groupsDiscover",
         "parameters": [
@@ -13806,6 +13960,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: populate slugs",
         "operationId": "groupsPopulateSlugs",
         "parameters": [
@@ -13864,6 +14019,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: remove unique constraint",
         "operationId": "groupsRemoveUniqueConstraint",
         "responses": {
@@ -13900,6 +14056,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list summary",
         "operationId": "groupsListSummary",
         "parameters": [
@@ -13962,6 +14119,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: get dashboard",
         "operationId": "groupsGetDashboard",
         "parameters": [
@@ -14008,6 +14166,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: get settings",
         "operationId": "groupsGetSettings",
         "parameters": [
@@ -14052,6 +14211,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: update settings",
         "operationId": "groupsUpdateSettings",
         "parameters": [
@@ -14098,6 +14258,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list",
         "operationId": "groupsList_2",
         "parameters": [
@@ -14162,6 +14323,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: update",
         "operationId": "groupsUpdate",
         "parameters": [
@@ -14257,6 +14419,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: delete",
         "operationId": "groupsDelete",
         "parameters": [
@@ -14305,6 +14468,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: manage access requests",
         "operationId": "groupsManageAccessRequests",
         "parameters": [
@@ -14422,6 +14586,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: manage access requests",
         "operationId": "groupsManageAccessRequests_2",
         "parameters": [
@@ -14570,6 +14735,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: get group activity log",
         "operationId": "groupsGetGroupActivityLog",
         "parameters": [
@@ -14743,6 +14909,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list all group users",
         "operationId": "groupsListAllGroupUsers",
         "parameters": [
@@ -14810,6 +14977,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: get group analytics",
         "operationId": "groupsGetGroupAnalytics",
         "parameters": [
@@ -14942,6 +15110,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: assign one user",
         "operationId": "groupsAssignOneUser",
         "parameters": [
@@ -15000,6 +15169,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: assign users",
         "operationId": "groupsAssignUsers",
         "parameters": [
@@ -15072,6 +15242,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list assigned users",
         "operationId": "groupsListAssignedUsers",
         "parameters": [
@@ -15139,6 +15310,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list available users",
         "operationId": "groupsListAvailableUsers",
         "parameters": [
@@ -15206,6 +15378,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: bulk member management",
         "operationId": "groupsBulkMemberManagement",
         "parameters": [
@@ -15320,6 +15493,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list group cohorts",
         "operationId": "groupsListGroupCohorts",
         "parameters": [
@@ -15387,6 +15561,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: assign cohorts to group",
         "operationId": "groupsAssignCohortsToGroup",
         "parameters": [
@@ -15460,6 +15635,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: unassign cohorts from group",
         "operationId": "groupsUnassignCohortsFromGroup",
         "parameters": [
@@ -15533,6 +15709,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: enhanced set manager",
         "operationId": "groupsEnhancedSetManager_2",
         "parameters": [
@@ -15625,6 +15802,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: export group data",
         "operationId": "groupsExportGroupData",
         "parameters": [
@@ -15833,6 +16011,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: get group health",
         "operationId": "groupsGetGroupHealth",
         "parameters": [
@@ -15879,6 +16058,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: send group invitations",
         "operationId": "groupsSendGroupInvitations",
         "parameters": [
@@ -16007,6 +16187,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list group invitations",
         "operationId": "groupsListGroupInvitations",
         "parameters": [
@@ -16072,6 +16253,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: leave group",
         "operationId": "groupsLeaveGroup",
         "parameters": [
@@ -16123,6 +16305,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: get manager dashboard",
         "operationId": "groupsGetManagerDashboard",
         "parameters": [
@@ -16188,6 +16371,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: get members",
         "operationId": "groupsGetMembers",
         "parameters": [
@@ -16253,6 +16437,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: search group members",
         "operationId": "groupsSearchGroupMembers",
         "parameters": [
@@ -16466,6 +16651,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: assign member role",
         "operationId": "groupsAssignMemberRole",
         "parameters": [
@@ -16567,6 +16753,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: update onboarding",
         "operationId": "groupsUpdateOnboarding",
         "parameters": [
@@ -16643,6 +16830,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: enhanced jwtauth",
         "operationId": "usersEnhancedJWTAuth",
         "parameters": [
@@ -16673,6 +16861,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list roles for group",
         "operationId": "groupsListRolesForGroup",
         "parameters": [
@@ -16740,6 +16929,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: enhanced set manager",
         "operationId": "groupsEnhancedSetManager",
         "parameters": [
@@ -16798,6 +16988,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: update slug",
         "operationId": "groupsUpdateSlug",
         "description": "Either slug or regenerate flag must be provided",
@@ -16871,6 +17062,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: update group status",
         "operationId": "groupsUpdateGroupStatus",
         "parameters": [
@@ -16976,6 +17168,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list",
         "operationId": "groupsList_3",
         "parameters": [
@@ -17042,6 +17235,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: update name",
         "operationId": "groupsUpdateName",
         "parameters": [
@@ -17110,6 +17304,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: un assign many users",
         "operationId": "groupsUnAssignManyUsers",
         "parameters": [
@@ -17182,6 +17377,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: un assign user",
         "operationId": "groupsUnAssignUser",
         "parameters": [
@@ -17240,6 +17436,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: guest",
         "operationId": "usersGuest",
         "responses": {
@@ -17273,6 +17470,7 @@
         "tags": [
           "guests"
         ],
+        "x-apidog-folder": "auth-service/guests",
         "summary": "Guests: create",
         "operationId": "guestsCreate",
         "responses": {
@@ -17329,6 +17527,7 @@
         "tags": [
           "guests"
         ],
+        "x-apidog-folder": "auth-service/guests",
         "summary": "Guests: list",
         "operationId": "guestsList",
         "parameters": [
@@ -17392,6 +17591,7 @@
         "tags": [
           "guests"
         ],
+        "x-apidog-folder": "auth-service/guests",
         "summary": "Guests: convert guest",
         "operationId": "guestsConvertGuest",
         "responses": {
@@ -17467,6 +17667,7 @@
         "tags": [
           "guests"
         ],
+        "x-apidog-folder": "auth-service/guests",
         "summary": "Guests: update",
         "operationId": "guestsUpdate",
         "parameters": [
@@ -17515,6 +17716,7 @@
         "tags": [
           "guests"
         ],
+        "x-apidog-folder": "auth-service/guests",
         "summary": "Guests: delete",
         "operationId": "guestsDelete",
         "parameters": [
@@ -17563,6 +17765,7 @@
         "tags": [
           "guests"
         ],
+        "x-apidog-folder": "auth-service/guests",
         "summary": "Guests: get one",
         "operationId": "guestsGetOne",
         "parameters": [
@@ -17611,6 +17814,7 @@
         "tags": [
           "inquiries"
         ],
+        "x-apidog-folder": "auth-service/inquiries",
         "summary": "Inquiries: list",
         "operationId": "inquiriesList",
         "parameters": [
@@ -17671,6 +17875,7 @@
         "tags": [
           "inquiries"
         ],
+        "x-apidog-folder": "auth-service/inquiries",
         "summary": "Inquiries: delete",
         "operationId": "inquiriesDelete",
         "parameters": [
@@ -17719,6 +17924,7 @@
         "tags": [
           "inquiries"
         ],
+        "x-apidog-folder": "auth-service/inquiries",
         "summary": "Inquiries: update",
         "operationId": "inquiriesUpdate",
         "parameters": [
@@ -17789,6 +17995,7 @@
         "tags": [
           "inquiries"
         ],
+        "x-apidog-folder": "auth-service/inquiries",
         "summary": "Inquiries: create",
         "operationId": "inquiriesCreate",
         "responses": {
@@ -17872,6 +18079,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list known devices",
         "operationId": "usersListKnownDevices",
         "responses": {
@@ -17911,6 +18119,7 @@
         "tags": [
           "locationHistory"
         ],
+        "x-apidog-folder": "auth-service/locationHistory",
         "summary": "Location history: list",
         "operationId": "locationHistoryList",
         "parameters": [
@@ -17971,6 +18180,7 @@
         "tags": [
           "locationHistory"
         ],
+        "x-apidog-folder": "auth-service/locationHistory",
         "summary": "Location history: create",
         "operationId": "locationHistoryCreate",
         "responses": {
@@ -18064,6 +18274,7 @@
         "tags": [
           "locationHistory"
         ],
+        "x-apidog-folder": "auth-service/locationHistory",
         "summary": "Location history: sync location history",
         "operationId": "locationHistorySyncLocationHistory",
         "parameters": [
@@ -18183,6 +18394,7 @@
         "tags": [
           "locationHistory"
         ],
+        "x-apidog-folder": "auth-service/locationHistory",
         "summary": "Location history: list",
         "operationId": "locationHistoryList_2",
         "parameters": [
@@ -18253,6 +18465,7 @@
         "tags": [
           "locationHistory"
         ],
+        "x-apidog-folder": "auth-service/locationHistory",
         "summary": "Location history: update",
         "operationId": "locationHistoryUpdate",
         "parameters": [
@@ -18347,6 +18560,7 @@
         "tags": [
           "locationHistory"
         ],
+        "x-apidog-folder": "auth-service/locationHistory",
         "summary": "Location history: delete",
         "operationId": "locationHistoryDelete",
         "parameters": [
@@ -18398,6 +18612,7 @@
         "tags": [
           "locationHistory"
         ],
+        "x-apidog-folder": "auth-service/locationHistory",
         "summary": "Location history: list",
         "operationId": "locationHistoryList_3",
         "parameters": [
@@ -18451,6 +18666,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login",
         "operationId": "usersLogin_2",
         "responses": {
@@ -18519,6 +18735,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login enhanced",
         "operationId": "usersLoginEnhanced",
         "responses": {
@@ -18602,6 +18819,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login legacy compatible",
         "operationId": "usersLoginLegacyCompatible",
         "responses": {
@@ -18664,6 +18882,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login with details",
         "operationId": "usersLoginWithDetails",
         "responses": {
@@ -18720,6 +18939,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login",
         "operationId": "usersLogin",
         "responses": {
@@ -18788,6 +19008,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: logout",
         "operationId": "usersLogout",
         "responses": {
@@ -18808,6 +19029,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list logs",
         "operationId": "usersListLogs",
         "parameters": [
@@ -18868,6 +19090,7 @@
         "tags": [
           "maintenances"
         ],
+        "x-apidog-folder": "auth-service/maintenances",
         "summary": "Maintenances: enhanced jwtauth",
         "operationId": "maintenancesEnhancedJWTAuth_5",
         "responses": {
@@ -18915,6 +19138,7 @@
         "tags": [
           "maintenances"
         ],
+        "x-apidog-folder": "auth-service/maintenances",
         "summary": "Maintenances: enhanced jwtauth",
         "operationId": "maintenancesEnhancedJWTAuth_6",
         "responses": {
@@ -18962,6 +19186,7 @@
         "tags": [
           "maintenances"
         ],
+        "x-apidog-folder": "auth-service/maintenances",
         "summary": "Maintenances: list",
         "operationId": "maintenancesList_3",
         "parameters": [
@@ -19011,6 +19236,7 @@
         "tags": [
           "maintenances"
         ],
+        "x-apidog-folder": "auth-service/maintenances",
         "summary": "Maintenances: delete",
         "operationId": "maintenancesDelete_3",
         "parameters": [
@@ -19043,6 +19269,7 @@
         "tags": [
           "maintenances"
         ],
+        "x-apidog-folder": "auth-service/maintenances",
         "summary": "Maintenances: enhanced jwtauth",
         "operationId": "maintenancesEnhancedJWTAuth",
         "responses": {
@@ -19090,6 +19317,7 @@
         "tags": [
           "maintenances"
         ],
+        "x-apidog-folder": "auth-service/maintenances",
         "summary": "Maintenances: enhanced jwtauth",
         "operationId": "maintenancesEnhancedJWTAuth_2",
         "responses": {
@@ -19137,6 +19365,7 @@
         "tags": [
           "maintenances"
         ],
+        "x-apidog-folder": "auth-service/maintenances",
         "summary": "Maintenances: list",
         "operationId": "maintenancesList",
         "parameters": [
@@ -19186,6 +19415,7 @@
         "tags": [
           "maintenances"
         ],
+        "x-apidog-folder": "auth-service/maintenances",
         "summary": "Maintenances: delete",
         "operationId": "maintenancesDelete",
         "parameters": [
@@ -19218,6 +19448,7 @@
         "tags": [
           "maintenances"
         ],
+        "x-apidog-folder": "auth-service/maintenances",
         "summary": "Maintenances: enhanced jwtauth",
         "operationId": "maintenancesEnhancedJWTAuth_3",
         "responses": {
@@ -19265,6 +19496,7 @@
         "tags": [
           "maintenances"
         ],
+        "x-apidog-folder": "auth-service/maintenances",
         "summary": "Maintenances: enhanced jwtauth",
         "operationId": "maintenancesEnhancedJWTAuth_4",
         "responses": {
@@ -19312,6 +19544,7 @@
         "tags": [
           "maintenances"
         ],
+        "x-apidog-folder": "auth-service/maintenances",
         "summary": "Maintenances: list",
         "operationId": "maintenancesList_2",
         "parameters": [
@@ -19361,6 +19594,7 @@
         "tags": [
           "maintenances"
         ],
+        "x-apidog-folder": "auth-service/maintenances",
         "summary": "Maintenances: delete",
         "operationId": "maintenancesDelete_2",
         "parameters": [
@@ -19393,6 +19627,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: re subscribe to news letter",
         "operationId": "usersReSubscribeToNewsLetter",
         "responses": {
@@ -19448,6 +19683,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: subscribe to news letter",
         "operationId": "usersSubscribeToNewsLetter",
         "responses": {
@@ -19530,6 +19766,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: un subscribe from news letter",
         "operationId": "usersUnSubscribeFromNewsLetter",
         "responses": {
@@ -19585,6 +19822,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: check notification status",
         "operationId": "usersCheckNotificationStatus",
         "parameters": [
@@ -19672,6 +19910,7 @@
         "tags": [
           "notifications"
         ],
+        "x-apidog-folder": "auth-service/notifications",
         "summary": "Notifications: enhanced jwtauth",
         "operationId": "notificationsEnhancedJWTAuth",
         "parameters": [
@@ -19757,6 +19996,7 @@
         "tags": [
           "notifications"
         ],
+        "x-apidog-folder": "auth-service/notifications",
         "summary": "Notifications: enhanced jwtauth",
         "operationId": "notificationsEnhancedJWTAuth_5",
         "responses": {
@@ -19877,6 +20117,7 @@
         "tags": [
           "notifications"
         ],
+        "x-apidog-folder": "auth-service/notifications",
         "summary": "Notifications: enhanced jwtauth",
         "operationId": "notificationsEnhancedJWTAuth_4",
         "parameters": [
@@ -19989,6 +20230,7 @@
         "tags": [
           "notifications"
         ],
+        "x-apidog-folder": "auth-service/notifications",
         "summary": "Notifications: enhanced jwtauth",
         "operationId": "notificationsEnhancedJWTAuth_3",
         "responses": {
@@ -20024,6 +20266,7 @@
         "tags": [
           "notifications"
         ],
+        "x-apidog-folder": "auth-service/notifications",
         "summary": "Notifications: enhanced jwtauth",
         "operationId": "notificationsEnhancedJWTAuth_2",
         "responses": {
@@ -20059,6 +20302,7 @@
         "tags": [
           "notifications"
         ],
+        "x-apidog-folder": "auth-service/notifications",
         "summary": "Notifications: enhanced jwtauth",
         "operationId": "notificationsEnhancedJWTAuth_7",
         "parameters": [
@@ -20106,6 +20350,7 @@
         "tags": [
           "notifications"
         ],
+        "x-apidog-folder": "auth-service/notifications",
         "summary": "Notifications: enhanced jwtauth",
         "operationId": "notificationsEnhancedJWTAuth_6",
         "parameters": [
@@ -20153,6 +20398,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update onboarding",
         "operationId": "usersUpdateOnboarding",
         "responses": {
@@ -20220,6 +20466,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: create",
         "operationId": "orgRequestsCreate",
         "responses": {
@@ -20323,6 +20570,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: list",
         "operationId": "orgRequestsList",
         "parameters": [
@@ -20393,6 +20641,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: complete onboarding",
         "operationId": "orgRequestsCompleteOnboarding",
         "responses": {
@@ -20456,6 +20705,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: validate onboarding token",
         "operationId": "orgRequestsValidateOnboardingToken",
         "parameters": [
@@ -20505,6 +20755,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: check slug availability",
         "operationId": "orgRequestsCheckSlugAvailability",
         "parameters": [
@@ -20553,6 +20804,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: get by id",
         "operationId": "orgRequestsGetById",
         "parameters": [
@@ -20600,6 +20852,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: approve",
         "operationId": "orgRequestsApprove",
         "parameters": [
@@ -20678,6 +20931,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: reject",
         "operationId": "orgRequestsReject",
         "parameters": [
@@ -20743,6 +20997,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: get organization by slug",
         "operationId": "usersGetOrganizationBySlug",
         "parameters": [
@@ -20790,6 +21045,7 @@
         "tags": [
           "permissions"
         ],
+        "x-apidog-folder": "auth-service/permissions",
         "summary": "Permissions: list",
         "operationId": "permissionsList",
         "parameters": [
@@ -20850,6 +21106,7 @@
         "tags": [
           "permissions"
         ],
+        "x-apidog-folder": "auth-service/permissions",
         "summary": "Permissions: create",
         "operationId": "permissionsCreate",
         "responses": {
@@ -20915,6 +21172,7 @@
         "tags": [
           "permissions"
         ],
+        "x-apidog-folder": "auth-service/permissions",
         "summary": "Permissions: update",
         "operationId": "permissionsUpdate",
         "parameters": [
@@ -20976,6 +21234,7 @@
         "tags": [
           "permissions"
         ],
+        "x-apidog-folder": "auth-service/permissions",
         "summary": "Permissions: delete",
         "operationId": "permissionsDelete",
         "parameters": [
@@ -21022,6 +21281,7 @@
         "tags": [
           "permissions"
         ],
+        "x-apidog-folder": "auth-service/permissions",
         "summary": "Permissions: list",
         "operationId": "permissionsList_2",
         "parameters": [
@@ -21073,6 +21333,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: create",
         "operationId": "preferencesCreate",
         "parameters": [
@@ -21270,6 +21531,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: list",
         "operationId": "preferencesList",
         "parameters": [
@@ -21392,6 +21654,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: list all",
         "operationId": "preferencesListAll",
         "parameters": [
@@ -21464,6 +21727,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: create chart",
         "operationId": "preferencesCreateChart",
         "description": "At least one of device_ids or site_ids is required, and must not be empty",
@@ -21883,6 +22147,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: get chart configurations",
         "operationId": "preferencesGetChartConfigurations",
         "parameters": [
@@ -21973,6 +22238,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: update chart",
         "operationId": "preferencesUpdateChart",
         "parameters": [
@@ -22394,6 +22660,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: delete chart",
         "operationId": "preferencesDeleteChart",
         "parameters": [
@@ -22442,6 +22709,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: get chart configuration by id",
         "operationId": "preferencesGetChartConfigurationById",
         "parameters": [
@@ -22489,6 +22757,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: copy chart",
         "operationId": "preferencesCopyChart",
         "parameters": [
@@ -22536,6 +22805,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: enhanced jwtauth",
         "operationId": "preferencesEnhancedJWTAuth",
         "description": "At least one of device_ids or site_ids is required, and must not be empty",
@@ -22920,6 +23190,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: enhanced jwtauth",
         "operationId": "preferencesEnhancedJWTAuth_4",
         "parameters": [
@@ -23009,6 +23280,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: enhanced jwtauth",
         "operationId": "preferencesEnhancedJWTAuth_2",
         "parameters": [
@@ -23387,6 +23659,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: enhanced jwtauth",
         "operationId": "preferencesEnhancedJWTAuth_3",
         "parameters": [
@@ -23444,6 +23717,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: enhanced jwtauth",
         "operationId": "preferencesEnhancedJWTAuth_5",
         "parameters": [
@@ -23503,6 +23777,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: get most recent",
         "operationId": "preferencesGetMostRecent",
         "parameters": [
@@ -23553,6 +23828,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: replace",
         "operationId": "preferencesReplace",
         "parameters": [
@@ -23752,6 +24028,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: list selected sites",
         "operationId": "preferencesListSelectedSites",
         "parameters": [
@@ -23872,6 +24149,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: add selected sites",
         "operationId": "preferencesAddSelectedSites",
         "responses": {
@@ -23913,6 +24191,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: update selected site",
         "operationId": "preferencesUpdateSelectedSite",
         "parameters": [
@@ -23961,6 +24240,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: delete selected site",
         "operationId": "preferencesDeleteSelectedSite",
         "parameters": [
@@ -24011,6 +24291,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: get effective theme",
         "operationId": "preferencesGetEffectiveTheme",
         "parameters": [
@@ -24053,6 +24334,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: get group theme",
         "operationId": "preferencesGetGroupTheme",
         "parameters": [
@@ -24083,6 +24365,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: update group theme",
         "operationId": "preferencesUpdateGroupTheme",
         "parameters": [
@@ -24165,6 +24448,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: get user personal theme",
         "operationId": "preferencesGetUserPersonalTheme",
         "parameters": [
@@ -24195,6 +24479,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: update user personal theme",
         "operationId": "preferencesUpdateUserPersonalTheme",
         "parameters": [
@@ -24277,6 +24562,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: get user default group theme",
         "operationId": "preferencesGetUserDefaultGroupTheme",
         "parameters": [
@@ -24307,6 +24593,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: update user default group theme",
         "operationId": "preferencesUpdateUserDefaultGroupTheme",
         "parameters": [
@@ -24389,6 +24676,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: get user group theme",
         "operationId": "preferencesGetUserGroupTheme",
         "parameters": [
@@ -24429,6 +24717,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: update user group theme",
         "operationId": "preferencesUpdateUserGroupTheme",
         "parameters": [
@@ -24521,6 +24810,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: upsert",
         "operationId": "preferencesUpsert",
         "parameters": [
@@ -24720,6 +25010,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: validate preference data",
         "operationId": "preferencesValidatePreferenceData",
         "parameters": [
@@ -24916,6 +25207,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: update",
         "operationId": "preferencesUpdate",
         "parameters": [
@@ -25122,6 +25414,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: delete",
         "operationId": "preferencesDelete",
         "parameters": [
@@ -25170,6 +25463,7 @@
         "tags": [
           "preferences"
         ],
+        "x-apidog-folder": "auth-service/preferences",
         "summary": "Preferences: list",
         "operationId": "preferencesList_2",
         "parameters": [
@@ -25242,6 +25536,7 @@
         "tags": [
           "privacy"
         ],
+        "x-apidog-folder": "auth-service/privacy",
         "summary": "Privacy: list location data",
         "operationId": "privacyListLocationData",
         "parameters": [
@@ -25331,6 +25626,7 @@
         "tags": [
           "privacy"
         ],
+        "x-apidog-folder": "auth-service/privacy",
         "summary": "Privacy: clear all location data",
         "operationId": "privacyClearAllLocationData",
         "responses": {
@@ -25351,6 +25647,7 @@
         "tags": [
           "privacy"
         ],
+        "x-apidog-folder": "auth-service/privacy",
         "summary": "Privacy: delete location data range",
         "operationId": "privacyDeleteLocationDataRange",
         "responses": {
@@ -25413,6 +25710,7 @@
         "tags": [
           "privacy"
         ],
+        "x-apidog-folder": "auth-service/privacy",
         "summary": "Privacy: delete location point",
         "operationId": "privacyDeleteLocationPoint",
         "parameters": [
@@ -25461,6 +25759,7 @@
         "tags": [
           "privacy"
         ],
+        "x-apidog-folder": "auth-service/privacy",
         "summary": "Privacy: get location preferences",
         "operationId": "privacyGetLocationPreferences",
         "responses": {
@@ -25497,6 +25796,7 @@
         "tags": [
           "privacy"
         ],
+        "x-apidog-folder": "auth-service/privacy",
         "summary": "Privacy: update location preferences",
         "operationId": "privacyUpdateLocationPreferences",
         "responses": {
@@ -25538,6 +25838,7 @@
         "tags": [
           "privacy"
         ],
+        "x-apidog-folder": "auth-service/privacy",
         "summary": "Privacy: create privacy zone",
         "operationId": "privacyCreatePrivacyZone",
         "responses": {
@@ -25612,6 +25913,7 @@
         "tags": [
           "privacy"
         ],
+        "x-apidog-folder": "auth-service/privacy",
         "summary": "Privacy: list privacy zones",
         "operationId": "privacyListPrivacyZones",
         "responses": {
@@ -25653,6 +25955,7 @@
         "tags": [
           "privacy"
         ],
+        "x-apidog-folder": "auth-service/privacy",
         "summary": "Privacy: update privacy zone",
         "operationId": "privacyUpdatePrivacyZone",
         "parameters": [
@@ -25733,6 +26036,7 @@
         "tags": [
           "privacy"
         ],
+        "x-apidog-folder": "auth-service/privacy",
         "summary": "Privacy: delete privacy zone",
         "operationId": "privacyDeletePrivacyZone",
         "parameters": [
@@ -25815,6 +26119,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: get enhanced profile",
         "operationId": "usersGetEnhancedProfile",
         "responses": {
@@ -25854,6 +26159,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: refresh permissions",
         "operationId": "usersRefreshPermissions",
         "responses": {
@@ -25927,6 +26233,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: register mobile user",
         "operationId": "usersRegisterMobileUser",
         "responses": {
@@ -26034,6 +26341,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: register via org slug",
         "operationId": "usersRegisterViaOrgSlug",
         "parameters": [
@@ -26136,6 +26444,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: register",
         "operationId": "usersRegister",
         "responses": {
@@ -26258,6 +26567,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: list",
         "operationId": "requestsList",
         "parameters": [
@@ -26315,6 +26625,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: accept invitation",
         "operationId": "requestsAcceptInvitation",
         "responses": {
@@ -26393,6 +26704,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: request access to group by email",
         "operationId": "requestsRequestAccessToGroupByEmail",
         "parameters": [
@@ -26465,6 +26777,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: cleanup expired requests",
         "operationId": "requestsCleanupExpiredRequests",
         "responses": {
@@ -26501,6 +26814,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: list access requests for group",
         "operationId": "requestsListAccessRequestsForGroup",
         "parameters": [
@@ -26558,6 +26872,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: request access to group",
         "operationId": "requestsRequestAccessToGroup",
         "parameters": [
@@ -26604,6 +26919,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: list access requests for group",
         "operationId": "requestsListAccessRequestsForGroup_2",
         "parameters": [
@@ -26671,6 +26987,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: list pending access requests",
         "operationId": "requestsListPendingAccessRequests",
         "parameters": [
@@ -26728,6 +27045,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: list pending invitations for user",
         "operationId": "requestsListPendingInvitationsForUser",
         "responses": {
@@ -26764,6 +27082,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: accept pending invitation",
         "operationId": "requestsAcceptPendingInvitation",
         "parameters": [
@@ -26833,6 +27152,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: reject pending invitation",
         "operationId": "requestsRejectPendingInvitation",
         "parameters": [
@@ -26902,6 +27222,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: list",
         "operationId": "requestsList_2",
         "responses": {
@@ -26938,6 +27259,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: delete",
         "operationId": "requestsDelete",
         "parameters": [
@@ -26984,6 +27306,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: update",
         "operationId": "requestsUpdate",
         "parameters": [
@@ -27053,6 +27376,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: approve access request",
         "operationId": "requestsApproveAccessRequest",
         "parameters": [
@@ -27122,6 +27446,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: cancel access request",
         "operationId": "requestsCancelAccessRequest",
         "parameters": [
@@ -27170,6 +27495,7 @@
         "tags": [
           "requests"
         ],
+        "x-apidog-folder": "auth-service/requests",
         "summary": "Requests: reject access request",
         "operationId": "requestsRejectAccessRequest",
         "parameters": [
@@ -27239,6 +27565,7 @@
         "tags": [
           "research"
         ],
+        "x-apidog-folder": "auth-service/research",
         "summary": "Research: get aggregated behavioral data",
         "operationId": "researchGetAggregatedBehavioralData",
         "responses": {
@@ -27259,6 +27586,7 @@
         "tags": [
           "research"
         ],
+        "x-apidog-folder": "auth-service/research",
         "summary": "Research: create consent",
         "operationId": "researchCreateConsent",
         "responses": {
@@ -27369,6 +27697,7 @@
         "tags": [
           "research"
         ],
+        "x-apidog-folder": "auth-service/research",
         "summary": "Research: get consent",
         "operationId": "researchGetConsent",
         "parameters": [
@@ -27411,6 +27740,7 @@
         "tags": [
           "research"
         ],
+        "x-apidog-folder": "auth-service/research",
         "summary": "Research: update consent",
         "operationId": "researchUpdateConsent",
         "parameters": [
@@ -27480,6 +27810,7 @@
         "tags": [
           "research"
         ],
+        "x-apidog-folder": "auth-service/research",
         "summary": "Research: withdraw from study",
         "operationId": "researchWithdrawFromStudy",
         "parameters": [
@@ -27549,6 +27880,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: reset password request",
         "operationId": "usersResetPasswordRequest",
         "responses": {
@@ -27603,6 +27935,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: reset password",
         "operationId": "usersResetPassword",
         "parameters": [
@@ -27679,6 +28012,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: list",
         "operationId": "rolesList",
         "parameters": [
@@ -27743,6 +28077,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: create",
         "operationId": "rolesCreate",
         "responses": {
@@ -27818,6 +28153,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: audit deprecated fields",
         "operationId": "rolesAuditDeprecatedFields",
         "parameters": [
@@ -27896,6 +28232,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: bulk role operations",
         "operationId": "rolesBulkRoleOperations",
         "responses": {
@@ -27961,6 +28298,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get current user roles and permissions",
         "operationId": "rolesGetCurrentUserRolesAndPermissions",
         "responses": {
@@ -27996,6 +28334,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get user groups with permissions summary",
         "operationId": "rolesGetUserGroupsWithPermissionsSummary_2",
         "parameters": [
@@ -28075,6 +28414,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get current user permissions for group",
         "operationId": "rolesGetCurrentUserPermissionsForGroup",
         "parameters": [
@@ -28151,6 +28491,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get simplified permissions for group",
         "operationId": "rolesGetSimplifiedPermissionsForGroup_2",
         "parameters": [
@@ -28227,6 +28568,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: bulk permissions check",
         "operationId": "rolesBulkPermissionsCheck_2",
         "responses": {
@@ -28287,6 +28629,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get user roles and permissions via rbac",
         "operationId": "rolesGetUserRolesAndPermissionsViaRBAC_2",
         "responses": {
@@ -28322,6 +28665,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get user roles simplified",
         "operationId": "rolesGetUserRolesSimplified_2",
         "responses": {
@@ -28357,6 +28701,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: list summary",
         "operationId": "rolesListSummary",
         "parameters": [
@@ -28413,6 +28758,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get system role health",
         "operationId": "rolesGetSystemRoleHealth",
         "responses": {
@@ -28448,6 +28794,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get user roles and permissions detailed",
         "operationId": "rolesGetUserRolesAndPermissionsDetailed",
         "parameters": [
@@ -28537,6 +28884,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get enhanced user details",
         "operationId": "rolesGetEnhancedUserDetails",
         "parameters": [
@@ -28616,6 +28964,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get user group roles",
         "operationId": "rolesGetUserGroupRoles",
         "parameters": [
@@ -28705,6 +29054,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get user groups with permissions summary",
         "operationId": "rolesGetUserGroupsWithPermissionsSummary",
         "parameters": [
@@ -28794,6 +29144,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get user permissions for group",
         "operationId": "rolesGetUserPermissionsForGroup",
         "parameters": [
@@ -28880,6 +29231,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get simplified permissions for group",
         "operationId": "rolesGetSimplifiedPermissionsForGroup",
         "parameters": [
@@ -28966,6 +29318,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: bulk permissions check",
         "operationId": "rolesBulkPermissionsCheck",
         "parameters": [
@@ -29038,6 +29391,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get user permissions for group",
         "operationId": "rolesGetUserPermissionsForGroup_2",
         "parameters": [
@@ -29114,6 +29468,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: check user permissions for actions",
         "operationId": "rolesCheckUserPermissionsForActions",
         "parameters": [
@@ -29191,6 +29546,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get user roles and permissions via rbac",
         "operationId": "rolesGetUserRolesAndPermissionsViaRBAC",
         "parameters": [
@@ -29280,6 +29636,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get user role summary",
         "operationId": "rolesGetUserRoleSummary",
         "parameters": [
@@ -29370,6 +29727,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get user roles simplified",
         "operationId": "rolesGetUserRolesSimplified",
         "parameters": [
@@ -29459,6 +29817,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: get user roles by group",
         "operationId": "rolesGetUserRolesByGroup",
         "parameters": [
@@ -29548,6 +29907,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: update",
         "operationId": "rolesUpdate",
         "parameters": [
@@ -29635,6 +29995,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: delete",
         "operationId": "rolesDelete",
         "parameters": [
@@ -29680,6 +30041,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: list",
         "operationId": "rolesList_2",
         "parameters": [
@@ -29746,6 +30108,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: list available permissions for role",
         "operationId": "rolesListAvailablePermissionsForRole",
         "parameters": [
@@ -29812,6 +30175,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: list available users for role",
         "operationId": "rolesListAvailableUsersForRole",
         "parameters": [
@@ -29878,6 +30242,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: list permissions for role",
         "operationId": "rolesListPermissionsForRole",
         "parameters": [
@@ -29942,6 +30307,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: assign permission to role",
         "operationId": "rolesAssignPermissionToRole",
         "parameters": [
@@ -30011,6 +30377,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: un assign many permissions from role",
         "operationId": "rolesUnAssignManyPermissionsFromRole",
         "parameters": [
@@ -30080,6 +30447,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: update role permissions",
         "operationId": "rolesUpdateRolePermissions",
         "parameters": [
@@ -30151,6 +30519,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: un assign permission from role",
         "operationId": "rolesUnAssignPermissionFromRole",
         "parameters": [
@@ -30208,6 +30577,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: assign user to role",
         "operationId": "rolesAssignUserToRole",
         "parameters": [
@@ -30288,6 +30658,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: enhanced assign user to role",
         "operationId": "rolesEnhancedAssignUserToRole",
         "parameters": [
@@ -30372,6 +30743,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: assign user to role",
         "operationId": "rolesAssignUserToRole_2",
         "parameters": [
@@ -30427,6 +30799,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: un assign user from role",
         "operationId": "rolesUnAssignUserFromRole",
         "parameters": [
@@ -30484,6 +30857,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: enhanced assign user to role",
         "operationId": "rolesEnhancedAssignUserToRole_2",
         "parameters": [
@@ -30543,6 +30917,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: enhanced un assign user from role",
         "operationId": "rolesEnhancedUnAssignUserFromRole",
         "parameters": [
@@ -30604,6 +30979,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: list users with role",
         "operationId": "rolesListUsersWithRole",
         "parameters": [
@@ -30668,6 +31044,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: assign many users to role",
         "operationId": "rolesAssignManyUsersToRole",
         "parameters": [
@@ -30737,6 +31114,7 @@
         "tags": [
           "roles"
         ],
+        "x-apidog-folder": "auth-service/roles",
         "summary": "Roles: un assign many users from role",
         "operationId": "rolesUnAssignManyUsersFromRole",
         "parameters": [
@@ -30808,6 +31186,7 @@
         "tags": [
           "scope-rules"
         ],
+        "x-apidog-folder": "auth-service/scope-rules",
         "summary": "Scope rules: enhanced jwtauth",
         "operationId": "scopeRulesEnhancedJWTAuth_2",
         "parameters": [
@@ -30862,6 +31241,7 @@
         "tags": [
           "scope-rules"
         ],
+        "x-apidog-folder": "auth-service/scope-rules",
         "summary": "Scope rules: enhanced jwtauth",
         "operationId": "scopeRulesEnhancedJWTAuth_3",
         "responses": {
@@ -30931,6 +31311,7 @@
         "tags": [
           "scope-rules"
         ],
+        "x-apidog-folder": "auth-service/scope-rules",
         "summary": "Scope rules: enhanced jwtauth",
         "operationId": "scopeRulesEnhancedJWTAuth",
         "responses": {
@@ -30966,6 +31347,7 @@
         "tags": [
           "scope-rules"
         ],
+        "x-apidog-folder": "auth-service/scope-rules",
         "summary": "Scope rules: enhanced jwtauth",
         "operationId": "scopeRulesEnhancedJWTAuth_4",
         "description": "request body is empty",
@@ -31042,6 +31424,7 @@
         "tags": [
           "scope-rules"
         ],
+        "x-apidog-folder": "auth-service/scope-rules",
         "summary": "Scope rules: enhanced jwtauth",
         "operationId": "scopeRulesEnhancedJWTAuth_5",
         "parameters": [
@@ -31089,6 +31472,7 @@
         "tags": [
           "scopes"
         ],
+        "x-apidog-folder": "auth-service/scopes",
         "summary": "Scopes: enhanced jwtauth",
         "operationId": "scopesEnhancedJWTAuth_3",
         "parameters": [
@@ -31143,6 +31527,7 @@
         "tags": [
           "scopes"
         ],
+        "x-apidog-folder": "auth-service/scopes",
         "summary": "Scopes: enhanced jwtauth",
         "operationId": "scopesEnhancedJWTAuth_4",
         "responses": {
@@ -31244,6 +31629,7 @@
         "tags": [
           "scopes"
         ],
+        "x-apidog-folder": "auth-service/scopes",
         "summary": "Scopes: enhanced jwtauth",
         "operationId": "scopesEnhancedJWTAuth",
         "responses": {
@@ -31360,6 +31746,7 @@
         "tags": [
           "scopes"
         ],
+        "x-apidog-folder": "auth-service/scopes",
         "summary": "Scopes: enhanced jwtauth",
         "operationId": "scopesEnhancedJWTAuth_2",
         "responses": {
@@ -31395,6 +31782,7 @@
         "tags": [
           "scopes"
         ],
+        "x-apidog-folder": "auth-service/scopes",
         "summary": "Scopes: enhanced jwtauth",
         "operationId": "scopesEnhancedJWTAuth_5",
         "parameters": [
@@ -31458,6 +31846,7 @@
         "tags": [
           "scopes"
         ],
+        "x-apidog-folder": "auth-service/scopes",
         "summary": "Scopes: enhanced jwtauth",
         "operationId": "scopesEnhancedJWTAuth_6",
         "parameters": [
@@ -31501,6 +31890,7 @@
         "tags": [
           "scopes"
         ],
+        "x-apidog-folder": "auth-service/scopes",
         "summary": "Scopes: enhanced jwtauth",
         "operationId": "scopesEnhancedJWTAuth_7",
         "parameters": [
@@ -31565,6 +31955,7 @@
         "tags": [
           "searchHistory"
         ],
+        "x-apidog-folder": "auth-service/searchHistory",
         "summary": "Search history: list",
         "operationId": "searchHistoryList",
         "parameters": [
@@ -31625,6 +32016,7 @@
         "tags": [
           "searchHistory"
         ],
+        "x-apidog-folder": "auth-service/searchHistory",
         "summary": "Search history: create",
         "operationId": "searchHistoryCreate",
         "responses": {
@@ -31713,6 +32105,7 @@
         "tags": [
           "searchHistory"
         ],
+        "x-apidog-folder": "auth-service/searchHistory",
         "summary": "Search history: sync search history",
         "operationId": "searchHistorySyncSearchHistory",
         "parameters": [
@@ -31827,6 +32220,7 @@
         "tags": [
           "searchHistory"
         ],
+        "x-apidog-folder": "auth-service/searchHistory",
         "summary": "Search history: list",
         "operationId": "searchHistoryList_2",
         "parameters": [
@@ -31897,6 +32291,7 @@
         "tags": [
           "searchHistory"
         ],
+        "x-apidog-folder": "auth-service/searchHistory",
         "summary": "Search history: update",
         "operationId": "searchHistoryUpdate",
         "parameters": [
@@ -31986,6 +32381,7 @@
         "tags": [
           "searchHistory"
         ],
+        "x-apidog-folder": "auth-service/searchHistory",
         "summary": "Search history: delete",
         "operationId": "searchHistoryDelete",
         "parameters": [
@@ -32037,6 +32433,7 @@
         "tags": [
           "searchHistory"
         ],
+        "x-apidog-folder": "auth-service/searchHistory",
         "summary": "Search history: list",
         "operationId": "searchHistoryList_3",
         "parameters": [
@@ -32090,6 +32487,7 @@
         "tags": [
           "selfies"
         ],
+        "x-apidog-folder": "auth-service/selfies",
         "summary": "Selfies: create",
         "operationId": "selfiesCreate",
         "responses": {
@@ -32178,6 +32576,7 @@
         "tags": [
           "selfies"
         ],
+        "x-apidog-folder": "auth-service/selfies",
         "summary": "Selfies: list",
         "operationId": "selfiesList",
         "parameters": [
@@ -32249,6 +32648,7 @@
         "tags": [
           "selfies"
         ],
+        "x-apidog-folder": "auth-service/selfies",
         "summary": "Selfies: hide",
         "operationId": "selfiesHide",
         "parameters": [
@@ -32297,6 +32697,7 @@
         "tags": [
           "selfies"
         ],
+        "x-apidog-folder": "auth-service/selfies",
         "summary": "Selfies: delete",
         "operationId": "selfiesDelete",
         "parameters": [
@@ -32347,6 +32748,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: revoke own sessions",
         "operationId": "usersRevokeOwnSessions",
         "responses": {
@@ -32402,6 +32804,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: set password",
         "operationId": "usersSetPassword",
         "responses": {
@@ -32445,6 +32848,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "PUT /api/v2/users/setPassword",
         "operationId": "put__api_v2_users_setPassword",
         "responses": {
@@ -32465,6 +32869,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list statistics",
         "operationId": "usersListStatistics",
         "parameters": [
@@ -32525,6 +32930,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: get stats breakdown",
         "operationId": "usersGetStatsBreakdown",
         "parameters": [
@@ -32588,6 +32994,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: export stats segment",
         "operationId": "usersExportStatsSegment",
         "parameters": [
@@ -32670,6 +33077,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: subscribe to notifications",
         "operationId": "usersSubscribeToNotifications",
         "parameters": [
@@ -32757,6 +33165,7 @@
         "tags": [
           "surveys"
         ],
+        "x-apidog-folder": "auth-service/surveys",
         "summary": "Surveys: list",
         "operationId": "surveysList",
         "parameters": [
@@ -32817,6 +33226,7 @@
         "tags": [
           "surveys"
         ],
+        "x-apidog-folder": "auth-service/surveys",
         "summary": "Surveys: create",
         "operationId": "surveysCreate",
         "responses": {
@@ -32907,6 +33317,7 @@
         "tags": [
           "surveys"
         ],
+        "x-apidog-folder": "auth-service/surveys",
         "summary": "Surveys: list responses",
         "operationId": "surveysListResponses",
         "parameters": [
@@ -32996,6 +33407,7 @@
         "tags": [
           "surveys"
         ],
+        "x-apidog-folder": "auth-service/surveys",
         "summary": "Surveys: create response",
         "operationId": "surveysCreateResponse",
         "responses": {
@@ -33124,6 +33536,7 @@
         "tags": [
           "surveys"
         ],
+        "x-apidog-folder": "auth-service/surveys",
         "summary": "Surveys: get stats",
         "operationId": "surveysGetStats",
         "parameters": [
@@ -33172,6 +33585,7 @@
         "tags": [
           "surveys"
         ],
+        "x-apidog-folder": "auth-service/surveys",
         "summary": "Surveys: get by id",
         "operationId": "surveysGetById",
         "parameters": [
@@ -33223,6 +33637,7 @@
         "tags": [
           "surveys"
         ],
+        "x-apidog-folder": "auth-service/surveys",
         "summary": "Surveys: update",
         "operationId": "surveysUpdate",
         "parameters": [
@@ -33318,6 +33733,7 @@
         "tags": [
           "surveys"
         ],
+        "x-apidog-folder": "auth-service/surveys",
         "summary": "Surveys: delete",
         "operationId": "surveysDelete",
         "parameters": [
@@ -33368,6 +33784,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: sync analytics and mobile",
         "operationId": "usersSyncAnalyticsAndMobile",
         "responses": {
@@ -33476,6 +33893,7 @@
         "tags": [
           "tenant-settings"
         ],
+        "x-apidog-folder": "auth-service/tenant-settings",
         "summary": "Tenant settings: list",
         "operationId": "tenantSettingsList",
         "parameters": [
@@ -33533,6 +33951,7 @@
         "tags": [
           "tenant-settings"
         ],
+        "x-apidog-folder": "auth-service/tenant-settings",
         "summary": "Tenant settings: create",
         "operationId": "tenantSettingsCreate",
         "responses": {
@@ -33597,6 +34016,7 @@
         "tags": [
           "tenant-settings"
         ],
+        "x-apidog-folder": "auth-service/tenant-settings",
         "summary": "Tenant settings: update",
         "operationId": "tenantSettingsUpdate",
         "parameters": [
@@ -33667,6 +34087,7 @@
         "tags": [
           "tenant-settings"
         ],
+        "x-apidog-folder": "auth-service/tenant-settings",
         "summary": "Tenant settings: delete",
         "operationId": "tenantSettingsDelete",
         "parameters": [
@@ -33715,6 +34136,7 @@
         "tags": [
           "tenant-settings"
         ],
+        "x-apidog-folder": "auth-service/tenant-settings",
         "summary": "Tenant settings: list",
         "operationId": "tenantSettingsList_2",
         "parameters": [
@@ -33784,6 +34206,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update token strategy",
         "operationId": "usersUpdateTokenStrategy",
         "responses": {
@@ -33860,6 +34283,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: refresh token",
         "operationId": "usersRefreshToken",
         "responses": {
@@ -33897,6 +34321,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: list",
         "operationId": "tokensList",
         "responses": {
@@ -33928,6 +34353,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: create",
         "operationId": "tokensCreate",
         "responses": {
@@ -33961,6 +34387,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: black list ip",
         "operationId": "tokensBlackListIp",
         "responses": {
@@ -33992,6 +34419,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: list blacklisted ip",
         "operationId": "tokensListBlacklistedIp",
         "parameters": [
@@ -34046,6 +34474,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: black list ip prefix",
         "operationId": "tokensBlackListIpPrefix",
         "responses": {
@@ -34077,6 +34506,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: list blacklisted ip prefix",
         "operationId": "tokensListBlacklistedIpPrefix",
         "parameters": [
@@ -34131,6 +34561,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: bulk insert blacklist ip prefix",
         "operationId": "tokensBulkInsertBlacklistIpPrefix",
         "responses": {
@@ -34164,6 +34595,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: remove blacklisted ip prefix",
         "operationId": "tokensRemoveBlacklistedIpPrefix",
         "parameters": [
@@ -34207,6 +34639,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: black list ip range",
         "operationId": "tokensBlackListIpRange",
         "responses": {
@@ -34238,6 +34671,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: list blacklisted ip range",
         "operationId": "tokensListBlacklistedIpRange",
         "parameters": [
@@ -34292,6 +34726,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: bulk insert blacklist ip ranges",
         "operationId": "tokensBulkInsertBlacklistIpRanges",
         "responses": {
@@ -34325,6 +34760,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: remove blacklisted ip range",
         "operationId": "tokensRemoveBlacklistedIpRange",
         "parameters": [
@@ -34368,6 +34804,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: remove blacklisted ip",
         "operationId": "tokensRemoveBlacklistedIp",
         "parameters": [
@@ -34411,6 +34848,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: black list ips",
         "operationId": "tokensBlackListIps",
         "responses": {
@@ -34444,6 +34882,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: create blocked asn",
         "operationId": "tokensCreateBlockedASN",
         "responses": {
@@ -34514,6 +34953,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: list blocked asns",
         "operationId": "tokensListBlockedASNs",
         "parameters": [
@@ -34568,6 +35008,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: delete blocked asn",
         "operationId": "tokensDeleteBlockedASN",
         "parameters": [
@@ -34613,6 +35054,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: create blocked domain",
         "operationId": "tokensCreateBlockedDomain",
         "responses": {
@@ -34667,6 +35109,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: list blocked domains",
         "operationId": "tokensListBlockedDomains",
         "parameters": [
@@ -34721,6 +35164,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: remove blocked domain",
         "operationId": "tokensRemoveBlockedDomain",
         "parameters": [
@@ -34771,6 +35215,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: get bot like ipstats",
         "operationId": "tokensGetBotLikeIPStats",
         "parameters": [
@@ -34837,6 +35282,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: bulk white list ips",
         "operationId": "tokensBulkWhiteListIps",
         "responses": {
@@ -34873,6 +35319,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: list bypassed tokens",
         "operationId": "tokensListBypassedTokens",
         "responses": {
@@ -34968,6 +35415,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: list expired",
         "operationId": "tokensListExpired",
         "parameters": [
@@ -35022,6 +35470,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: list expiring",
         "operationId": "tokensListExpiring",
         "parameters": [
@@ -35076,6 +35525,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: list flagged tokens",
         "operationId": "tokensListFlaggedTokens",
         "parameters": [
@@ -35139,6 +35589,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: resolve flagged token",
         "operationId": "tokensResolveFlaggedToken",
         "parameters": [
@@ -35200,6 +35651,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: ip prefix",
         "operationId": "tokensIpPrefix",
         "responses": {
@@ -35231,6 +35683,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: list ip prefix",
         "operationId": "tokensListIpPrefix",
         "parameters": [
@@ -35285,6 +35738,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: bulk insert ip prefix",
         "operationId": "tokensBulkInsertIpPrefix",
         "responses": {
@@ -35318,6 +35772,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: remove ip prefix",
         "operationId": "tokensRemoveIpPrefix",
         "parameters": [
@@ -35361,6 +35816,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: search tokens",
         "operationId": "tokensSearchTokens",
         "parameters": [
@@ -35587,6 +36043,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: list unknown ips",
         "operationId": "tokensListUnknownIPs",
         "parameters": [
@@ -35646,6 +36103,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: white list ip",
         "operationId": "tokensWhiteListIp",
         "responses": {
@@ -35679,6 +36137,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: list whitelisted ip",
         "operationId": "tokensListWhitelistedIp",
         "parameters": [
@@ -35733,6 +36192,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: remove whitelisted ip",
         "operationId": "tokensRemoveWhitelistedIp",
         "parameters": [
@@ -35776,6 +36236,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: get whitelisted ipstats",
         "operationId": "tokensGetWhitelistedIPStats",
         "parameters": [
@@ -35833,6 +36294,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: update",
         "operationId": "tokensUpdate_2",
         "parameters": [
@@ -35874,6 +36336,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: delete",
         "operationId": "tokensDelete",
         "parameters": [
@@ -35921,6 +36384,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: list",
         "operationId": "tokensList_2",
         "parameters": [
@@ -35964,6 +36428,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: regenerate",
         "operationId": "tokensRegenerate",
         "parameters": [
@@ -36007,6 +36472,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: update",
         "operationId": "tokensUpdate",
         "parameters": [
@@ -36050,6 +36516,7 @@
         "tags": [
           "tokens"
         ],
+        "x-apidog-folder": "auth-service/tokens",
         "summary": "Tokens: verify",
         "operationId": "tokensVerify",
         "parameters": [
@@ -36080,6 +36547,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: cancel subscription",
         "operationId": "transactionsCancelSubscription",
         "responses": {
@@ -36116,6 +36584,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: change subscription tier",
         "operationId": "transactionsChangeSubscriptionTier",
         "responses": {
@@ -36159,6 +36628,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: create checkout session",
         "operationId": "transactionsCreateCheckoutSession",
         "responses": {
@@ -36228,6 +36698,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: create subscription transaction",
         "operationId": "transactionsCreateSubscriptionTransaction",
         "responses": {
@@ -36286,6 +36757,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: disable auto renewal",
         "operationId": "transactionsDisableAutoRenewal",
         "responses": {
@@ -36323,6 +36795,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: opt in for automatic renewal",
         "operationId": "transactionsOptInForAutomaticRenewal",
         "responses": {
@@ -36360,6 +36833,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: list transactions",
         "operationId": "transactionsListTransactions",
         "parameters": [
@@ -36418,6 +36892,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: generate dynamic price",
         "operationId": "transactionsGenerateDynamicPrice",
         "responses": {
@@ -36477,6 +36952,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: manual subscription renewal",
         "operationId": "transactionsManualSubscriptionRenewal",
         "responses": {
@@ -36513,6 +36989,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: generate financial report",
         "operationId": "transactionsGenerateFinancialReport",
         "responses": {
@@ -36549,6 +37026,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: get transaction stats",
         "operationId": "transactionsGetTransactionStats",
         "responses": {
@@ -36585,6 +37063,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: get subscription status",
         "operationId": "transactionsGetSubscriptionStatus",
         "responses": {
@@ -36605,6 +37084,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: get extended transaction history",
         "operationId": "transactionsGetExtendedTransactionHistory",
         "parameters": [
@@ -36696,6 +37176,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: get api usage stats",
         "operationId": "transactionsGetApiUsageStats",
         "responses": {
@@ -36729,6 +37210,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: handle webhook",
         "operationId": "transactionsHandleWebhook",
         "responses": {
@@ -36764,6 +37246,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: delete transaction",
         "operationId": "transactionsDeleteTransaction",
         "parameters": [
@@ -36812,6 +37295,7 @@
         "tags": [
           "transactions"
         ],
+        "x-apidog-folder": "auth-service/transactions",
         "summary": "Transactions: update transaction",
         "operationId": "transactionsUpdateTransaction",
         "parameters": [
@@ -36860,6 +37344,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: un subscribe from notifications",
         "operationId": "usersUnSubscribeFromNotifications",
         "parameters": [
@@ -36947,6 +37432,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update known password",
         "operationId": "usersUpdateKnownPassword",
         "responses": {
@@ -37014,6 +37500,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update forgotten password",
         "operationId": "usersUpdateForgottenPassword",
         "responses": {
@@ -37081,6 +37568,7 @@
         "tags": [
           "usage"
         ],
+        "x-apidog-folder": "auth-service/usage",
         "summary": "Usage: enhanced jwtauth",
         "operationId": "usageEnhancedJWTAuth_10",
         "parameters": [
@@ -37218,6 +37706,7 @@
         "tags": [
           "usage"
         ],
+        "x-apidog-folder": "auth-service/usage",
         "summary": "Usage: enhanced jwtauth",
         "operationId": "usageEnhancedJWTAuth_11",
         "parameters": [
@@ -37326,6 +37815,7 @@
         "tags": [
           "usage"
         ],
+        "x-apidog-folder": "auth-service/usage",
         "summary": "Usage: enhanced jwtauth",
         "operationId": "usageEnhancedJWTAuth_12",
         "parameters": [
@@ -37392,6 +37882,7 @@
         "tags": [
           "usage"
         ],
+        "x-apidog-folder": "auth-service/usage",
         "summary": "Usage: record events",
         "operationId": "usageRecordEvents",
         "responses": {
@@ -37488,6 +37979,7 @@
         "tags": [
           "usage"
         ],
+        "x-apidog-folder": "auth-service/usage",
         "summary": "Usage: enhanced jwtauth",
         "operationId": "usageEnhancedJWTAuth_6",
         "parameters": [
@@ -37544,6 +38036,7 @@
         "tags": [
           "usage"
         ],
+        "x-apidog-folder": "auth-service/usage",
         "summary": "Usage: enhanced jwtauth",
         "operationId": "usageEnhancedJWTAuth_7",
         "parameters": [
@@ -37624,6 +38117,7 @@
         "tags": [
           "usage"
         ],
+        "x-apidog-folder": "auth-service/usage",
         "summary": "Usage: enhanced jwtauth",
         "operationId": "usageEnhancedJWTAuth_9",
         "parameters": [
@@ -37682,6 +38176,7 @@
         "tags": [
           "usage"
         ],
+        "x-apidog-folder": "auth-service/usage",
         "summary": "Usage: enhanced jwtauth",
         "operationId": "usageEnhancedJWTAuth_8",
         "parameters": [
@@ -37811,6 +38306,7 @@
         "tags": [
           "usage"
         ],
+        "x-apidog-folder": "auth-service/usage",
         "summary": "Usage: enhanced jwtauth",
         "operationId": "usageEnhancedJWTAuth_3",
         "parameters": [
@@ -37892,6 +38388,7 @@
         "tags": [
           "usage"
         ],
+        "x-apidog-folder": "auth-service/usage",
         "summary": "Usage: enhanced jwtauth",
         "operationId": "usageEnhancedJWTAuth",
         "parameters": [
@@ -37993,6 +38490,7 @@
         "tags": [
           "usage"
         ],
+        "x-apidog-folder": "auth-service/usage",
         "summary": "Usage: enhanced jwtauth",
         "operationId": "usageEnhancedJWTAuth_5",
         "parameters": [
@@ -38083,6 +38581,7 @@
         "tags": [
           "usage"
         ],
+        "x-apidog-folder": "auth-service/usage",
         "summary": "Usage: enhanced jwtauth",
         "operationId": "usageEnhancedJWTAuth_2",
         "parameters": [
@@ -38150,6 +38649,7 @@
         "tags": [
           "usage"
         ],
+        "x-apidog-folder": "auth-service/usage",
         "summary": "Usage: enhanced jwtauth",
         "operationId": "usageEnhancedJWTAuth_4",
         "parameters": [
@@ -38217,6 +38717,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: verify",
         "operationId": "usersVerify",
         "responses": {
@@ -38237,6 +38738,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: verify mobile email",
         "operationId": "usersVerifyMobileEmail",
         "parameters": [
@@ -38306,6 +38808,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: verify email",
         "operationId": "usersVerifyEmail",
         "parameters": [
@@ -38365,6 +38868,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update",
         "operationId": "usersUpdate_2",
         "parameters": [
@@ -38464,6 +38968,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: delete",
         "operationId": "usersDelete_2",
         "parameters": [
@@ -38515,6 +39020,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list",
         "operationId": "usersList_2",
         "parameters": [
@@ -38590,6 +39096,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list cohorts",
         "operationId": "usersListCohorts",
         "parameters": [
@@ -38660,6 +39167,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: assign cohorts",
         "operationId": "usersAssignCohorts",
         "parameters": [
@@ -38736,6 +39244,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: get enhanced profile for user",
         "operationId": "usersGetEnhancedProfileForUser",
         "parameters": [
@@ -38787,6 +39296,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list",
         "operationId": "v3UsersList",
         "responses": {
@@ -38829,6 +39339,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: create",
         "operationId": "v3UsersCreate",
         "responses": {
@@ -38939,6 +39450,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update",
         "operationId": "v3UsersUpdate",
         "parameters": [
@@ -39038,6 +39550,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: delete",
         "operationId": "v3UsersDelete",
         "parameters": [
@@ -39091,6 +39604,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: cleanup",
         "operationId": "v3UsersCleanup",
         "responses": {
@@ -39155,6 +39669,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: enhanced jwtauth",
         "operationId": "v3UsersEnhancedJWTAuth_3",
         "responses": {
@@ -39175,6 +39690,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: analyze token strategies",
         "operationId": "v3UsersAnalyzeTokenStrategies",
         "parameters": [
@@ -39226,6 +39742,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login",
         "operationId": "v3UsersLogin_3",
         "responses": {
@@ -39272,6 +39789,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: google callback",
         "operationId": "v3UsersGoogleCallback",
         "responses": {
@@ -39292,6 +39810,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list cache",
         "operationId": "v3UsersListCache",
         "responses": {
@@ -39336,6 +39855,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: check email",
         "operationId": "v3UsersCheckEmail",
         "responses": {
@@ -39388,6 +39908,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list users and access requests",
         "operationId": "v3UsersListUsersAndAccessRequests",
         "responses": {
@@ -39427,6 +39948,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: complete email login",
         "operationId": "v3UsersCompleteEmailLogin",
         "responses": {
@@ -39507,6 +40029,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: get context permissions",
         "operationId": "v3UsersGetContextPermissions",
         "parameters": [
@@ -39580,6 +40103,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: enhanced jwtauth",
         "operationId": "v3UsersEnhancedJWTAuth_2",
         "parameters": [
@@ -39612,6 +40136,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: delete mobile user data",
         "operationId": "v3UsersDeleteMobileUserData",
         "parameters": [
@@ -39669,6 +40194,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list email queue",
         "operationId": "v3UsersListEmailQueue",
         "parameters": [
@@ -39767,6 +40293,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: email auth",
         "operationId": "v3UsersEmailAuth",
         "parameters": [
@@ -39836,6 +40363,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login in via email",
         "operationId": "v3UsersLoginInViaEmail",
         "responses": {
@@ -39895,6 +40423,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: email report",
         "operationId": "v3UsersEmailReport",
         "responses": {
@@ -39961,6 +40490,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: send feedback",
         "operationId": "v3UsersSendFeedback",
         "responses": {
@@ -39981,6 +40511,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: create firebase user",
         "operationId": "v3UsersCreateFirebaseUser",
         "responses": {
@@ -40056,6 +40587,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login with firebase",
         "operationId": "v3UsersLoginWithFirebase",
         "responses": {
@@ -40129,6 +40661,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: look up firebase user",
         "operationId": "v3UsersLookUpFirebaseUser",
         "responses": {
@@ -40204,6 +40737,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: sign up with firebase",
         "operationId": "v3UsersSignUpWithFirebase",
         "responses": {
@@ -40279,6 +40813,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: verify firebase custom token",
         "operationId": "v3UsersVerifyFirebaseCustomToken",
         "responses": {
@@ -40358,6 +40893,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: forgot",
         "operationId": "v3UsersForgot",
         "responses": {
@@ -40425,6 +40961,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: generate optimized token",
         "operationId": "v3UsersGenerateOptimizedToken",
         "responses": {
@@ -40505,6 +41042,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list",
         "operationId": "v3GroupsList",
         "parameters": [
@@ -40581,6 +41119,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: create",
         "operationId": "v3GroupsCreate",
         "responses": {
@@ -40677,6 +41216,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: discover",
         "operationId": "v3GroupsDiscover",
         "responses": {
@@ -40718,6 +41258,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: redeem join link",
         "operationId": "v3GroupsRedeemJoinLink",
         "parameters": [
@@ -40766,6 +41307,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: populate slugs",
         "operationId": "v3GroupsPopulateSlugs",
         "parameters": [
@@ -40824,6 +41366,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: remove unique constraint",
         "operationId": "v3GroupsRemoveUniqueConstraint",
         "responses": {
@@ -40860,6 +41403,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list summary",
         "operationId": "v3GroupsListSummary",
         "responses": {
@@ -40901,6 +41445,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: get dashboard",
         "operationId": "v3GroupsGetDashboard",
         "parameters": [
@@ -40947,6 +41492,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: get settings",
         "operationId": "v3GroupsGetSettings",
         "parameters": [
@@ -40991,6 +41537,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: update settings",
         "operationId": "v3GroupsUpdateSettings",
         "parameters": [
@@ -41037,6 +41584,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list",
         "operationId": "v3GroupsList_2",
         "parameters": [
@@ -41082,6 +41630,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: update",
         "operationId": "v3GroupsUpdate",
         "parameters": [
@@ -41177,6 +41726,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: delete",
         "operationId": "v3GroupsDelete",
         "parameters": [
@@ -41225,6 +41775,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: manage access requests",
         "operationId": "v3GroupsManageAccessRequests",
         "parameters": [
@@ -41323,6 +41874,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: manage access requests",
         "operationId": "v3GroupsManageAccessRequests_2",
         "parameters": [
@@ -41471,6 +42023,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: get group activity log",
         "operationId": "v3GroupsGetGroupActivityLog",
         "parameters": [
@@ -41642,6 +42195,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list all group users",
         "operationId": "v3GroupsListAllGroupUsers",
         "parameters": [
@@ -41690,6 +42244,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: get group analytics",
         "operationId": "v3GroupsGetGroupAnalytics",
         "parameters": [
@@ -41803,6 +42358,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: assign one user",
         "operationId": "v3GroupsAssignOneUser",
         "parameters": [
@@ -41861,6 +42417,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: assign users",
         "operationId": "v3GroupsAssignUsers",
         "parameters": [
@@ -41933,6 +42490,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list assigned users",
         "operationId": "v3GroupsListAssignedUsers",
         "parameters": [
@@ -41981,6 +42539,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list available users",
         "operationId": "v3GroupsListAvailableUsers",
         "parameters": [
@@ -42029,6 +42588,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: bulk member management",
         "operationId": "v3GroupsBulkMemberManagement",
         "parameters": [
@@ -42143,6 +42703,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list group cohorts",
         "operationId": "v3GroupsListGroupCohorts",
         "parameters": [
@@ -42191,6 +42752,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: assign cohorts to group",
         "operationId": "v3GroupsAssignCohortsToGroup",
         "parameters": [
@@ -42264,6 +42826,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: unassign cohorts from group",
         "operationId": "v3GroupsUnassignCohortsFromGroup",
         "parameters": [
@@ -42337,6 +42900,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: update email domains",
         "operationId": "v3GroupsUpdateEmailDomains",
         "parameters": [
@@ -42409,6 +42973,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: enhanced set manager",
         "operationId": "v3GroupsEnhancedSetManager_2",
         "parameters": [
@@ -42501,6 +43066,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: export group data",
         "operationId": "v3GroupsExportGroupData",
         "parameters": [
@@ -42709,6 +43275,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: get group health",
         "operationId": "v3GroupsGetGroupHealth",
         "parameters": [
@@ -42755,6 +43322,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: send group invitations",
         "operationId": "v3GroupsSendGroupInvitations",
         "parameters": [
@@ -42883,6 +43451,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list group invitations",
         "operationId": "v3GroupsListGroupInvitations",
         "parameters": [
@@ -42929,6 +43498,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: create join link",
         "operationId": "v3GroupsCreateJoinLink",
         "parameters": [
@@ -43006,6 +43576,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list join links",
         "operationId": "v3GroupsListJoinLinks",
         "parameters": [
@@ -43054,6 +43625,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: revoke join link",
         "operationId": "v3GroupsRevokeJoinLink",
         "parameters": [
@@ -43112,6 +43684,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: leave group",
         "operationId": "v3GroupsLeaveGroup",
         "parameters": [
@@ -43163,6 +43736,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: get manager dashboard",
         "operationId": "v3GroupsGetManagerDashboard",
         "parameters": [
@@ -43209,6 +43783,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: get members",
         "operationId": "v3GroupsGetMembers",
         "parameters": [
@@ -43255,6 +43830,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: search group members",
         "operationId": "v3GroupsSearchGroupMembers",
         "parameters": [
@@ -43466,6 +44042,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: assign member role",
         "operationId": "v3GroupsAssignMemberRole",
         "parameters": [
@@ -43567,6 +44144,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: update onboarding",
         "operationId": "v3GroupsUpdateOnboarding",
         "parameters": [
@@ -43643,6 +44221,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: enhanced jwtauth",
         "operationId": "v3UsersEnhancedJWTAuth",
         "parameters": [
@@ -43673,6 +44252,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list roles for group",
         "operationId": "v3GroupsListRolesForGroup",
         "parameters": [
@@ -43721,6 +44301,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: enhanced set manager",
         "operationId": "v3GroupsEnhancedSetManager",
         "parameters": [
@@ -43779,6 +44360,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: update slug",
         "operationId": "v3GroupsUpdateSlug",
         "description": "Either slug or regenerate flag must be provided",
@@ -43852,6 +44434,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: update group status",
         "operationId": "v3GroupsUpdateGroupStatus",
         "parameters": [
@@ -43957,6 +44540,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: list",
         "operationId": "v3GroupsList_3",
         "parameters": [
@@ -44004,6 +44588,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: un assign many users",
         "operationId": "v3GroupsUnAssignManyUsers",
         "parameters": [
@@ -44076,6 +44661,7 @@
         "tags": [
           "groups"
         ],
+        "x-apidog-folder": "auth-service/groups",
         "summary": "Groups: un assign user",
         "operationId": "v3GroupsUnAssignUser",
         "parameters": [
@@ -44134,6 +44720,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: guest",
         "operationId": "v3UsersGuest",
         "responses": {
@@ -44167,6 +44754,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: set guest token",
         "operationId": "v3UsersSetGuestToken",
         "responses": {
@@ -44187,6 +44775,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list known devices",
         "operationId": "v3UsersListKnownDevices",
         "responses": {
@@ -44226,6 +44815,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login",
         "operationId": "v3UsersLogin_2",
         "responses": {
@@ -44294,6 +44884,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login enhanced",
         "operationId": "v3UsersLoginEnhanced",
         "responses": {
@@ -44377,6 +44968,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login legacy compatible",
         "operationId": "v3UsersLoginLegacyCompatible",
         "responses": {
@@ -44439,6 +45031,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login with details",
         "operationId": "v3UsersLoginWithDetails",
         "responses": {
@@ -44495,6 +45088,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: login",
         "operationId": "v3UsersLogin",
         "responses": {
@@ -44563,6 +45157,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: logout",
         "operationId": "v3UsersLogout",
         "responses": {
@@ -44583,6 +45178,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list logs",
         "operationId": "v3UsersListLogs",
         "responses": {
@@ -44622,6 +45218,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: re subscribe to news letter",
         "operationId": "v3UsersReSubscribeToNewsLetter",
         "responses": {
@@ -44677,6 +45274,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: subscribe to news letter",
         "operationId": "v3UsersSubscribeToNewsLetter",
         "responses": {
@@ -44759,6 +45357,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: un subscribe from news letter",
         "operationId": "v3UsersUnSubscribeFromNewsLetter",
         "responses": {
@@ -44814,6 +45413,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: check notification status",
         "operationId": "v3UsersCheckNotificationStatus",
         "parameters": [
@@ -44901,6 +45501,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: create",
         "operationId": "v3OrgRequestsCreate",
         "responses": {
@@ -45004,6 +45605,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: list",
         "operationId": "v3OrgRequestsList",
         "parameters": [
@@ -45055,6 +45657,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: complete onboarding",
         "operationId": "v3OrgRequestsCompleteOnboarding",
         "responses": {
@@ -45118,6 +45721,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: validate onboarding token",
         "operationId": "v3OrgRequestsValidateOnboardingToken",
         "parameters": [
@@ -45167,6 +45771,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: check slug availability",
         "operationId": "v3OrgRequestsCheckSlugAvailability",
         "parameters": [
@@ -45215,6 +45820,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: get by id",
         "operationId": "v3OrgRequestsGetById",
         "parameters": [
@@ -45262,6 +45868,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: approve",
         "operationId": "v3OrgRequestsApprove",
         "parameters": [
@@ -45340,6 +45947,7 @@
         "tags": [
           "org-requests"
         ],
+        "x-apidog-folder": "auth-service/org-requests",
         "summary": "Org requests: reject",
         "operationId": "v3OrgRequestsReject",
         "parameters": [
@@ -45405,6 +46013,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: get organization by slug",
         "operationId": "v3UsersGetOrganizationBySlug",
         "parameters": [
@@ -45452,6 +46061,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: get enhanced profile",
         "operationId": "v3UsersGetEnhancedProfile",
         "responses": {
@@ -45491,6 +46101,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: refresh permissions",
         "operationId": "v3UsersRefreshPermissions",
         "responses": {
@@ -45564,6 +46175,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: register mobile user",
         "operationId": "v3UsersRegisterMobileUser",
         "responses": {
@@ -45671,6 +46283,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: register via org slug",
         "operationId": "v3UsersRegisterViaOrgSlug",
         "parameters": [
@@ -45773,6 +46386,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: register",
         "operationId": "v3UsersRegister",
         "responses": {
@@ -45895,6 +46509,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: reset password request",
         "operationId": "v3UsersResetPasswordRequest",
         "responses": {
@@ -45949,6 +46564,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: reset password",
         "operationId": "v3UsersResetPassword",
         "parameters": [
@@ -46025,6 +46641,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list statistics",
         "operationId": "v3UsersListStatistics",
         "responses": {
@@ -46064,6 +46681,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: subscribe to notifications",
         "operationId": "v3UsersSubscribeToNotifications",
         "parameters": [
@@ -46151,6 +46769,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: sync analytics and mobile",
         "operationId": "v3UsersSyncAnalyticsAndMobile",
         "responses": {
@@ -46259,6 +46878,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update token strategy",
         "operationId": "v3UsersUpdateTokenStrategy",
         "responses": {
@@ -46335,6 +46955,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: un subscribe from notifications",
         "operationId": "v3UsersUnSubscribeFromNotifications",
         "parameters": [
@@ -46422,6 +47043,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update known password",
         "operationId": "v3UsersUpdateKnownPassword",
         "responses": {
@@ -46489,6 +47111,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update forgotten password",
         "operationId": "v3UsersUpdateForgottenPassword",
         "responses": {
@@ -46556,6 +47179,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: verify",
         "operationId": "v3UsersVerify",
         "responses": {
@@ -46576,6 +47200,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: verify mobile email",
         "operationId": "v3UsersVerifyMobileEmail",
         "parameters": [
@@ -46645,6 +47270,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: verify email",
         "operationId": "v3UsersVerifyEmail",
         "parameters": [
@@ -46704,6 +47330,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: update",
         "operationId": "v3UsersUpdate_2",
         "parameters": [
@@ -46803,6 +47430,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: delete",
         "operationId": "v3UsersDelete_2",
         "parameters": [
@@ -46854,6 +47482,7 @@
         "tags": [
           "users"
         ],
+        "x-apidog-folder": "auth-service/users",
         "summary": "Users: list",
         "operationId": "v3UsersList_2",
         "parameters": [
