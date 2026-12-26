@@ -97,7 +97,18 @@ jobs:
         env:
           APIDOG_ACCESS_TOKEN: ${{ secrets.APIDOG_ACCESS_TOKEN }}
           API_URL: ${{ vars.APIDOG_API_URL || 'https://api.apidog.com' }}
+          MAX_ATTEMPTS: 12
+          RETRY_SECONDS: 15
         run: |
+          is_latest() {
+            [ "$GITHUB_EVENT_NAME" != "push" ] && return 0
+            if ! git fetch --no-tags --depth=1 origin "$GITHUB_REF"; then
+              echo "::error::Not synced: could not check for a newer push."
+              exit 1
+            fi
+            git diff --quiet HEAD FETCH_HEAD -- "src/$SERVICE"
+          }
+
           SPEC="src/$SERVICE/docs/openapi.json"
           if ! jq -e --arg folder "$SERVICE/" '
             [.paths[][] | objects | select(has("responses"))]
@@ -119,28 +130,48 @@ jobs:
           }' "$SPEC" > "$RUNNER_TEMP/import.json"
 
           RESPONSE="$RUNNER_TEMP/response.json"
-          STATUS=$(curl -sS --max-time 240 --retry 2 -o "$RESPONSE" -w '%{http_code}' \
-            -X POST "$API_URL/v1/projects/$PROJECT_ID/import-openapi?locale=en-US" \
-            -H "Authorization: Bearer $APIDOG_ACCESS_TOKEN" \
-            -H "X-Apidog-Api-Version: 2024-03-28" \
-            -H "Content-Type: application/json" \
-            --data-binary "@$RUNNER_TEMP/import.json") || STATUS="no answer"
+          for ATTEMPT in $(seq 1 "$MAX_ATTEMPTS"); do
+            STATUS=$(curl -sS --max-time 240 --retry 2 -o "$RESPONSE" -w '%{http_code}' \
+              -X POST "$API_URL/v1/projects/$PROJECT_ID/import-openapi?locale=en-US" \
+              -H "Authorization: Bearer $APIDOG_ACCESS_TOKEN" \
+              -H "X-Apidog-Api-Version: 2024-03-28" \
+              -H "Content-Type: application/json" \
+              --data-binary "@$RUNNER_TEMP/import.json") || STATUS="no answer"
 
-          if [ "$STATUS" != "200" ] || ! jq -e '.data.counters' "$RESPONSE" > /dev/null 2>&1; then
-            echo "::error::Apidog did not import the spec (HTTP $STATUS)."
-            head -c 1000 "$RESPONSE" 2>/dev/null || true
-            exit 1
+            if [ "$STATUS" != "200" ] || ! jq -e '.data.counters' "$RESPONSE" > /dev/null 2>&1; then
+              echo "::error::Apidog did not import the spec (HTTP $STATUS)."
+              head -c 1000 "$RESPONSE" 2>/dev/null || true
+              exit 1
+            fi
+
+            # Apidog runs one import per project at a time, and refuses others
+            # with this code in an otherwise successful answer.
+            if ! jq -e '.data.errors // [] | any((.code | tostring) == "403")' "$RESPONSE" > /dev/null \
+              || [ "$ATTEMPT" = "$MAX_ATTEMPTS" ]; then
+              break
+            fi
+            echo "Refused, probably because another import is running. Trying again shortly ($ATTEMPT/$MAX_ATTEMPTS)."
+            sleep $((RETRY_SECONDS + RANDOM % (RETRY_SECONDS + 1)))
+            if ! is_latest; then
+              echo "::notice::Not synced: a newer push changed $SERVICE."
+              exit 0
+            fi
+          done
+
+          if jq -e '.data | (.counters | [.endpointFailed, .schemaFailed, .endpointFolderFailed] | map(. // 0) | add == 0)
+            and ((.errors // []) | length == 0)' "$RESPONSE" > /dev/null; then
+            RESULT="synced to Apidog"
+          else
+            RESULT="not fully synced to Apidog"
           fi
-
           {
-            echo "### $SERVICE synced to Apidog"
+            echo "### $SERVICE $RESULT"
             jq -r '.data.counters | "| | Created | Updated | Unchanged | Failed |\n|---|---|---|---|---|\n"
               + "| Endpoints | \(.endpointCreated) | \(.endpointUpdated) | \(.endpointIgnored) | \(.endpointFailed) |\n"
               + "| Schemas | \(.schemaCreated) | \(.schemaUpdated) | \(.schemaIgnored) | \(.schemaFailed) |"' "$RESPONSE"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-          if ! jq -e '.data | (.counters | [.endpointFailed, .schemaFailed, .endpointFolderFailed] | map(. // 0) | add == 0)
-            and ((.errors // []) | length == 0)' "$RESPONSE" > /dev/null; then
+          if [ "$RESULT" != "synced to Apidog" ]; then
             echo "::error::Apidog could not import everything."
             jq -c '.data.errors // []' "$RESPONSE" | head -c 2000
             exit 1
