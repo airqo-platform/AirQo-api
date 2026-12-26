@@ -1,6 +1,7 @@
 const httpStatus = require("http-status");
 const constants = require("@config/constants");
 const ClientExemptionModel = require("@models/ClientExemption");
+const SecurityEventTallyModel = require("@models/SecurityEventTally");
 const ClientModel = require("@models/Client");
 const UserModel = require("@models/User");
 const ApiKeyUsageDailyModel = require("@models/ApiKeyUsageDaily");
@@ -25,7 +26,17 @@ const BYPASS_ADMIN_ONLY_FIELDS = BYPASS_BOOLEAN_FIELDS.reduce(
   [],
 );
 
-const ALERT_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+// Events counted for the weekly admin report.
+const SECURITY_EVENT_LABELS = {
+  exempt_activity:
+    "Activity that would have suspended a token, had its client not been exempt",
+  suspended_token_replaced:
+    "Suspended token replaced with a new, unsuspended one",
+  exemptions_ended_owner_change:
+    "Exemptions ended because the client changed owner",
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 // The API-key usage recorder keeps at most this many IPs per client per day.
 const USAGE_MAX_IPS_PER_DAY = 50;
 
@@ -68,33 +79,51 @@ const isClientExempt = async (clientId, field) => {
 };
 
 /**
- * Tells admins (Slack) about activity that would have suspended a token had
- * its client not been exempt. At most one alert per client per week, claimed
- * atomically so concurrent requests and pods cannot repeat it. Never throws.
+ * Counts a security event for the weekly admin report instead of alerting on
+ * each one. Types are the keys of SECURITY_EVENT_LABELS. Never throws.
  */
-const alertExemptActivity = async (clientId, detail) => {
+const recordSecurityEvent = async (type, clientId, detail = "") => {
   try {
     const now = new Date();
-    const claimed = await ClientExemptionModel("airqo").findOneAndUpdate(
+    await SecurityEventTallyModel("airqo").updateOne(
+      { type, client_id: clientId },
       {
-        client_id: clientId,
-        $or: [
-          { last_alert_at: null },
-          { last_alert_at: { $lte: new Date(now.getTime() - ALERT_COOLDOWN_MS) } },
-        ],
+        $inc: { count: 1 },
+        $set: { last_at: now, last_detail: String(detail).slice(0, 300) },
+        $setOnInsert: { first_at: now },
       },
-      { $set: { last_alert_at: now } },
+      { upsert: true },
     );
-    if (!claimed) return false;
-    securityAuditLogger.warn(
-      `[${constants.ENVIRONMENT}] ⚠️ Unusual activity on an exempt API client — not suspended. ` +
-        `clientId=${clientId} ${detail}. If this is unexpected, revoke the exemption ` +
-        `or suspend the token. Next alert for this client in 7 days at the earliest.`,
-    );
-    return true;
   } catch (error) {
-    logger.error(`Non-critical: exempt-activity alert failed: ${error.message}`);
-    return false;
+    logger.warn(`Non-critical: could not record ${type}: ${error.message}`);
+  }
+};
+
+/** Recorded events for the weekly report, busiest first, with client names. */
+const listSecurityEvents = async (tenant = "airqo") => {
+  const events = await SecurityEventTallyModel(tenant)
+    .find({})
+    .sort({ count: -1 })
+    .lean();
+  const clients = await ClientModel(tenant)
+    .find({ _id: { $in: events.map((e) => e.client_id) } })
+    .select("name")
+    .lean();
+  const names = new Map(clients.map((c) => [String(c._id), c.name]));
+  return events.map((e) => ({
+    ...e,
+    label: SECURITY_EVENT_LABELS[e.type] || e.type,
+    client_name: names.get(String(e.client_id)) || String(e.client_id),
+  }));
+};
+
+/**
+ * Clears events once reported. One that was counted again in the meantime no
+ * longer matches, so it is kept for the next report.
+ */
+const clearSecurityEvents = async (events, tenant = "airqo") => {
+  for (const { _id, count } of events) {
+    await SecurityEventTallyModel(tenant).deleteOne({ _id, count });
   }
 };
 
@@ -145,18 +174,17 @@ const listExemptClients = async (tenant) => {
 
 /**
  * With the IP-blacklist exemption, requests from flagged IPs are let through
- * and never reach compromise detection, so this daily check covers those
- * clients using the per-key usage counters. It looks back over the last three
- * full UTC days, so a missed run is caught up; the alert cooldown prevents
- * repeats.
+ * and never reach compromise detection. For the weekly report, this reads the
+ * per-key usage counters of the last seven full UTC days and returns the
+ * clients that were used from unusually many IPs.
  */
-const alertOnIpSpread = async (tenant = "airqo") => {
-  const exempt = (await listExemptClients(tenant)).filter((c) =>
+const listIpSpread = async (exemptClients, tenant = "airqo") => {
+  const exempt = exemptClients.filter((c) =>
     c.bypasses.some((b) => b.type === "bypass_ip_blacklist"),
   );
-  if (exempt.length === 0) return;
-  const days = [1, 2, 3].map((n) =>
-    new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+  if (exempt.length === 0) return [];
+  const days = Array.from({ length: 7 }, (_, i) =>
+    new Date(Date.now() - (i + 1) * DAY_MS).toISOString().slice(0, 10),
   );
   const threshold = Math.min(
     constants.COMPROMISE_SUSPEND_THRESHOLD,
@@ -168,22 +196,29 @@ const alertOnIpSpread = async (tenant = "airqo") => {
       day: { $in: days },
       client_id: { $in: exempt.map((c) => c.client_id) },
     })
-    .select("client_id day ips calls")
-    .sort({ day: -1 })
+    .select("client_id ips calls")
     .lean();
+
+  const totals = new Map();
   for (const row of usage) {
     const ipCount = Object.keys(row.ips || {}).filter(
       (k) => k !== "(other)",
     ).length;
     if (ipCount < threshold) continue;
-    const client = exempt.find(
-      (c) => String(c.client_id) === String(row.client_id),
-    );
-    await alertExemptActivity(
-      row.client_id,
-      `client="${client.client_name}" used from at least ${ipCount} IPs on ${row.day} (${row.calls} calls)`,
-    );
+    const key = String(row.client_id);
+    const total = totals.get(key) || { days: 0, max_ips: 0, calls: 0 };
+    total.days += 1;
+    total.max_ips = Math.max(total.max_ips, ipCount);
+    total.calls += row.calls || 0;
+    totals.set(key, total);
   }
+  return exempt
+    .filter((c) => totals.has(String(c.client_id)))
+    .map((c) => ({
+      client_id: c.client_id,
+      client_name: c.client_name,
+      ...totals.get(String(c.client_id)),
+    }));
 };
 
 /**
@@ -204,10 +239,7 @@ const revokeOnOwnerChange = async (clientId, tenant) => {
     },
   );
   if (doc) {
-    securityAuditLogger.warn(
-      `[${constants.ENVIRONMENT}] ⚠️ Client exemptions revoked because the client is changing owner — ` +
-        `clientId=${clientId}. Grant them again if the new owner still needs them.`,
-    );
+    await recordSecurityEvent("exemptions_ended_owner_change", clientId);
   }
 };
 
@@ -304,8 +336,10 @@ module.exports = {
   activeBypasses,
   isAllowlistedAdmin,
   isClientExempt,
-  alertExemptActivity,
-  alertOnIpSpread,
+  recordSecurityEvent,
+  listSecurityEvents,
+  clearSecurityEvents,
+  listIpSpread,
   listExemptClients,
   revokeOnOwnerChange,
   updateClientExemption,

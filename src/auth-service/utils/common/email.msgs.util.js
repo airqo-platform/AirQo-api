@@ -933,7 +933,13 @@ module.exports = {
     return constants.EMAIL_BODY({ email, content, name });
   },
 
-  bypassReportDigest: ({ recipients, bypasses = [], exemptClients = [] } = {}) => {
+  bypassReportDigest: ({
+    recipients,
+    bypasses = [],
+    exemptClients = [],
+    events = [],
+    ipSpread = [],
+  } = {}) => {
     const today = new Date().toLocaleDateString("en-US", {
       weekday: "long",
       year: "numeric",
@@ -950,6 +956,49 @@ module.exports = {
           return `${escapeHtml(b.type)} (expires: ${expiry})`;
         })
         .join("; ");
+
+    // Statistics per event type: totals first, then the busiest clients.
+    const MAX_CLIENTS_PER_EVENT = 10;
+    const eventsByLabel = (events || []).reduce((acc, event) => {
+      (acc[event.label] = acc[event.label] || []).push(event);
+      return acc;
+    }, {});
+    const eventRows = Object.entries(eventsByLabel)
+      .map(([label, list]) => {
+        const total = list.reduce((sum, e) => sum + e.count, 0);
+        const top = list
+          .slice(0, MAX_CLIENTS_PER_EVENT)
+          .map(
+            (e) =>
+              `<li>${escapeHtml(e.client_name)}: ${e.count}, last on ${new Date(e.last_at).toUTCString()}${e.last_detail ? ` (${escapeHtml(e.last_detail)})` : ""}</li>`,
+          )
+          .join("");
+        const more = list.length - MAX_CLIENTS_PER_EVENT;
+        return `
+    <li style="margin-bottom: 8px;">
+      ${escapeHtml(label)}: <strong>${total}</strong> time(s) across ${list.length} client(s)
+      <ul>${top}${more > 0 ? `<li>and ${more} more client(s)</li>` : ""}</ul>
+    </li>`;
+      })
+      .join("");
+    const spreadRows = (ipSpread || [])
+      .map(
+        (e) => `
+    <li style="margin-bottom: 8px;">
+      Exempt client <strong>${escapeHtml(e.client_name)}</strong> was used from many IPs on ${e.days} of the
+      last 7 days: at least ${e.max_ips} IPs on the busiest day, ${e.calls} calls on those days
+    </li>`,
+      )
+      .join("");
+    const activitySection =
+      (eventRows || spreadRows
+        ? `
+        <p>Security activity since the last report:</p>
+        <ul>${eventRows}${spreadRows}</ul>`
+        : "") +
+      (events === null || ipSpread === null
+        ? "<p><strong>Some activity statistics could not be loaded.</strong></p>"
+        : "");
 
     const clientRows = (exemptClients || [])
       .map(
@@ -994,7 +1043,7 @@ module.exports = {
           security-detection bypass (anomaly detection, high-compromise auto-suspension, or
           IP-blacklist blocking). Review below and revoke any exemption that is no longer needed.
         </p>
-        <ul>${rows}</ul>${clientSection}
+        <ul>${rows}</ul>${clientSection}${activitySection}
       </td>
     </tr>
     `;

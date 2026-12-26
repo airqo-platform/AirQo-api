@@ -528,6 +528,16 @@ describe("email.msgs", () => {
       expect(result).to.include("Reason: Rotating IPs");
     });
 
+    it("shows event totals and lists only the busiest clients", () => {
+      const events = Array.from({ length: 12 }, (_, i) => ({
+        label: "Token replaced", client_name: `<c${i}>`, count: 2, last_at: new Date(), last_detail: "<x>",
+      }));
+      const result = msgs.bypassReportDigest({ events });
+      expect(result).to.include("<strong>24</strong> time(s) across 12 client(s)");
+      expect(result).to.include("and 2 more client(s)").and.include("&lt;c9&gt;").and.not.include("c10");
+      expect(result).to.not.include("<x>");
+    });
+
     it("says so when they couldn't be loaded", () => {
       expect(msgs.bypassReportDigest({ exemptClients: null })).to.include("report is incomplete");
     });

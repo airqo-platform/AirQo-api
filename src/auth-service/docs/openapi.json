@@ -392,10 +392,6 @@
             "type": "string",
             "format": "date-time"
           },
-          "last_alert_at": {
-            "type": "string",
-            "format": "date-time"
-          },
           "pending_expiry_notices": {
             "type": "array",
             "items": {

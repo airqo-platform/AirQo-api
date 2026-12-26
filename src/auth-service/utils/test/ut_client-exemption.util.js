@@ -12,6 +12,7 @@ const AccessTokenModel = require("@models/AccessToken");
 const ClientExemptionModel = require("@models/ClientExemption");
 const BlacklistedIPModel = require("@models/BlacklistedIP");
 const ApiKeyUsageDailyModel = require("@models/ApiKeyUsageDaily");
+const SecurityEventTallyModel = require("@models/SecurityEventTally");
 
 const ADMIN = "exemption-admin@example.com";
 const BLOCKED_IP = "203.0.113.50";
@@ -45,6 +46,7 @@ describe("client-level security exemptions", function () {
       { headers: { "x-client-ip": ip, "x-original-uri": "/api/v2/devices/readings/recent" }, params: { token }, query: {} },
       next,
     );
+  const tally = (type) => SecurityEventTallyModel("airqo").findOne({ type, client_id: client._id }).lean();
   const asOwner = () => ({ _id: owner._id, email: owner.email });
 
   // The database connects in the background while the suite loads.
@@ -75,7 +77,7 @@ describe("client-level security exemptions", function () {
     tokenUtil.__set__("securityAuditLogger", audit);
     tokenUtil.__set__("postProcessing", sinon.stub().resolves());
     tokenUtil.__set__("_loadBlockedAsnCidrs", sinon.stub().resolves([]));
-    for (const name of ["isClientExempt", "alertExemptActivity", "listExemptClients"]) {
+    for (const name of ["isClientExempt", "recordSecurityEvent", "listExemptClients"]) {
       tokenUtil.__set__(name, exemption[name]);
     }
 
@@ -93,6 +95,7 @@ describe("client-level security exemptions", function () {
       ClientModel("airqo").deleteMany({}),
       AccessTokenModel("airqo").deleteMany({}),
       ClientExemptionModel("airqo").deleteMany({}),
+      SecurityEventTallyModel("airqo").deleteMany({}),
       BlacklistedIPModel("airqo").deleteMany({ ip: BLOCKED_IP }),
       ApiKeyUsageDailyModel("airqo").deleteMany({}),
     ]);
@@ -159,17 +162,19 @@ describe("client-level security exemptions", function () {
       await until(() => mailer.autoSuspendedToken.calledOnce);
     });
 
-    it("alerts admins once instead of suspending an exempt client's token", async () => {
+    it("counts the activity for the weekly report instead of suspending an exempt client's token", async () => {
       await grant({ bypass_compromise_detection: true });
       await createToken(asOwner());
       await trip();
-      await until(() => audit.warn.called);
       await verify((await tokenDoc()).token);
-      await new Promise((r) => setTimeout(r, 150));
-      expect(audit.warn.callCount).to.equal(1);
-      expect(audit.warn.firstCall.args[0]).to.include(String(client._id));
+      const event = await until(async () => {
+        const doc = await tally("exempt_activity");
+        return doc && doc.count === 2 && doc;
+      });
+      expect(event.last_detail).to.include("flagged IPs");
       expect((await tokenDoc()).request_pattern.auto_suspended).to.not.equal(true);
       expect(mailer.autoSuspendedToken.called).to.equal(false);
+      expect(audit.warn.called).to.equal(false);
     });
   });
 
@@ -193,13 +198,13 @@ describe("client-level security exemptions", function () {
       expect((await track()).auto_suspended).to.equal(true);
     });
 
-    it("alerts and restarts the score for an exempt client", async () => {
+    it("counts it and restarts the score for an exempt client", async () => {
       await grant({ bypass_anomaly_detection: true });
       await createToken(asOwner());
       const pattern = await track();
       expect(pattern.auto_suspended).to.not.equal(true);
       expect(pattern.anomaly_score).to.equal(0);
-      expect(audit.warn.calledOnce).to.equal(true);
+      expect((await tally("exempt_activity")).count).to.equal(1);
     });
   });
 
@@ -253,17 +258,19 @@ describe("client-level security exemptions", function () {
       expect(await tokenDoc()).to.not.equal(null);
     });
 
-    it("alerts admins when a suspended token is replaced, and only then", async () => {
+    it("counts a suspended token being replaced, and only that", async () => {
       await createToken(asOwner());
       await createToken(asOwner());
-      expect(audit.warn.called).to.equal(false);
+      expect(await tally("suspended_token_replaced")).to.equal(null);
       await AccessTokenModel("airqo").updateOne(
         { client_id: client._id },
         { $set: { "request_pattern.auto_suspended": true, "request_pattern.suspension_reason": "spike" } },
       );
       expect((await createToken(asOwner())).success).to.equal(true);
-      expect(audit.warn.calledOnce).to.equal(true);
-      expect(audit.warn.firstCall.args[0]).to.include("spike");
+      const event = await tally("suspended_token_replaced");
+      expect(event.count).to.equal(1);
+      expect(event.last_detail).to.include("spike");
+      expect(audit.warn.called).to.equal(false);
     });
   });
 
@@ -449,39 +456,53 @@ describe("client-level security exemptions", function () {
       expect(mailer.bypassExpired.callCount).to.equal(1);
     });
 
-    it("still checks a day that an earlier run missed", async () => {
-      await grant({ bypass_ip_blacklist: true });
-      const day = new Date(Date.now() - 3 * DAY).toISOString().slice(0, 10);
-      await ApiKeyUsageDailyModel("airqo").updateOne(
-        { tenant: "airqo", client_id: client._id, day },
-        { $set: { ips: { a: 1, b: 1, c: 1 }, calls: 3, expireAt: new Date(Date.now() + DAY) } },
-        { upsert: true },
-      );
-      await exemption.alertOnIpSpread("airqo");
-      expect(audit.warn.callCount).to.equal(1);
-    });
+    describe("weekly report", () => {
+      beforeEach(() => {
+        constants.SUPER_ADMIN_EMAIL_ALLOWLIST = [ADMIN];
+        mailer.bypassReportDigest = sinon.stub().resolves({ success: true });
+      });
+      const sent = () => mailer.bypassReportDigest.lastCall.args[0];
 
-    it("alerts once a week when an IP-exempt client is used from many IPs", async () => {
-      await grant({ bypass_ip_blacklist: true });
-      const day = new Date(Date.now() - DAY).toISOString().slice(0, 10);
-      const usage = (ips) =>
-        ApiKeyUsageDailyModel("airqo").updateOne(
-          { tenant: "airqo", client_id: client._id, day },
-          { $set: { ips, calls: 10, expireAt: new Date(Date.now() + DAY) } },
-          { upsert: true },
+      it("sends nothing when there is nothing to report", async () => {
+        await job.sendWeeklyBypassDigest("airqo");
+        expect(mailer.bypassReportDigest.called).to.equal(false);
+      });
+
+      it("reports many events as one total, then starts counting again", async () => {
+        await Promise.all(Array.from({ length: 5 }, () => exemption.recordSecurityEvent("suspended_token_replaced", client._id, "x")));
+        await job.sendWeeklyBypassDigest("airqo");
+        expect(sent().events).to.have.length(1);
+        expect(sent().events[0]).to.include({ count: 5, client_name: "Partner" });
+        await job.sendWeeklyBypassDigest("airqo");
+        expect(mailer.bypassReportDigest.callCount).to.equal(1);
+      });
+
+      it("keeps the events when sending fails, and those counted while it is sent", async () => {
+        await exemption.recordSecurityEvent("exempt_activity", client._id);
+        mailer.bypassReportDigest.onCall(0).resolves({ success: false });
+        await job.sendWeeklyBypassDigest("airqo");
+        expect((await tally("exempt_activity")).count).to.equal(1);
+        mailer.bypassReportDigest.onCall(1).callsFake(async () => {
+          await exemption.recordSecurityEvent("exempt_activity", client._id);
+          return { success: true };
+        });
+        await job.sendWeeklyBypassDigest("airqo");
+        expect((await tally("exempt_activity")).count).to.equal(2);
+      });
+
+      it("summarises a week of use from many IPs per exempt client", async () => {
+        await grant({ bypass_ip_blacklist: true });
+        const usage = [[1, { a: 1, b: 1, c: 1 }], [4, { a: 1, b: 1, c: 1, d: 1 }], [5, { a: 9 }], [9, { a: 1, b: 1, c: 1 }]];
+        await ApiKeyUsageDailyModel("airqo").insertMany(
+          usage.map(([ago, ips]) => ({
+            tenant: "airqo", client_id: client._id, ips, calls: 10,
+            day: new Date(Date.now() - ago * DAY).toISOString().slice(0, 10), expireAt: new Date(Date.now() + DAY),
+          })),
         );
-      await usage({ a: 5, b: 5 });
-      await exemption.alertOnIpSpread("airqo");
-      expect(audit.warn.called).to.equal(false);
-
-      await usage({ a: 4, b: 3, c: 3 });
-      await exemption.alertOnIpSpread("airqo");
-      await exemption.alertOnIpSpread("airqo");
-      expect(audit.warn.callCount).to.equal(1);
-
-      await ClientExemptionModel("airqo").updateOne({ client_id: client._id }, { $set: { last_alert_at: new Date(Date.now() - 8 * DAY) } });
-      await exemption.alertOnIpSpread("airqo");
-      expect(audit.warn.callCount).to.equal(2);
+        await job.sendWeeklyBypassDigest("airqo");
+        expect(sent().ipSpread).to.have.length(1);
+        expect(sent().ipSpread[0]).to.include({ client_name: "Partner", days: 2, max_ips: 4, calls: 20 });
+      });
     });
   });
 });

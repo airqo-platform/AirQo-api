@@ -32,8 +32,6 @@ const ClientExemptionSchema = new Schema(
     // Exemptions that ended but whose owner hasn't been emailed yet. Kept until
     // the mailer accepts the notice, so a failed run is retried.
     pending_expiry_notices: [{ type: String }],
-    // When admins were last alerted about unusual activity on this client.
-    last_alert_at: { type: Date },
   },
   { timestamps: true },
 );

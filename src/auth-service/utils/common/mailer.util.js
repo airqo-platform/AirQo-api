@@ -2893,6 +2893,8 @@ const mailer = {
         recipients: params.recipients,
         bypasses: params.bypasses,
         exemptClients: params.exemptClients,
+        events: params.events,
+        ipSpread: params.ipSpread,
       }),
     {
       maxAlertsPerDay: 1,

@@ -26,7 +26,7 @@ const {
   activeBypasses,
   isAllowlistedAdmin,
   isClientExempt,
-  alertExemptActivity,
+  recordSecurityEvent,
   listExemptClients,
 } = require("@utils/client-exemption.util");
 const {
@@ -703,13 +703,14 @@ const postProcessing = async ({
   ipPrefixQueue.push({ prefix, day });
 };
 
-// Client-level IP-blacklist exemption. A failed lookup counts as "not exempt",
+// Client-level IP-blacklist exemption. Logged at warn, not error: errors go to
+// Slack and this can run on every request from a flagged IP. A failed lookup counts as "not exempt",
 // so a database error can never open the gate.
 const _clientIpExempt = async (clientId) => {
   try {
     return await isClientExempt(clientId, "bypass_ip_blacklist");
   } catch (error) {
-    logger.error(`Client exemption lookup failed: ${error.message}`);
+    logger.warn(`Client exemption lookup failed: ${error.message}`);
     return false;
   }
 };
@@ -1025,7 +1026,8 @@ const isIPBlacklistedHelper = async (
               if (recentCount < effectiveThreshold) return;
 
               if (await isClientExempt(client_id, "bypass_compromise_detection")) {
-                await alertExemptActivity(
+                await recordSecurityEvent(
+                  "exempt_activity",
                   client_id,
                   `token=...${token.slice(-4)} hit from at least ${recentCount} flagged IPs in 24 hours`,
                 );
@@ -1238,7 +1240,7 @@ const _trackBehaviouralAnomaly = async ({ accessToken, token: rawToken, ip, user
               accessToken.client_id,
               "bypass_anomaly_detection",
             ).catch((e) => {
-              logger.error(
+              logger.warn(
                 `Suspension deferred: client exemption lookup failed for client=${accessToken.client_id}: ${e.message}`,
               );
               return null;
@@ -1247,7 +1249,8 @@ const _trackBehaviouralAnomaly = async ({ accessToken, token: rawToken, ip, user
         // Start the score again, so the token isn't suspended the moment the
         // client's exemption ends.
         updates["request_pattern.anomaly_score"] = 0;
-        await alertExemptActivity(
+        await recordSecurityEvent(
+          "exempt_activity",
           accessToken.client_id,
           `token=...${String(rawToken).slice(-4)} anomaly score=${newScore} reason="${suspensionReason}"`,
         );
@@ -2337,7 +2340,7 @@ const token = {
       const expires = tokenCreationBody.expires || Date.now() + API_TOKEN_TTL_MS;
 
       // Replacing a suspended token clears its suspension; noted here so
-      // admins can be told once the replacement succeeds.
+      // the weekly report can count it once the replacement succeeds.
       let previousToken = null;
       try {
         previousToken = await tokenModel
@@ -2348,7 +2351,7 @@ const token = {
           .select("token request_pattern")
           .lean();
       } catch (lookupError) {
-        logger.error(
+        logger.warn(
           `Non-critical: could not check the previous token of client ${client_id}: ${lookupError.message}`,
         );
       }
@@ -2428,11 +2431,10 @@ const token = {
 
       if (previousToken) {
         const suspension = previousToken.request_pattern || {};
-        securityAuditLogger.warn(
-          `[${constants.ENVIRONMENT}] ⚠️ Suspended token replaced with a new, unsuspended one — ` +
-            `caller=${(request.user && request.user.email) || "unknown"} clientId=${client_id} ` +
-            `client="${client.name || ""}" old=...${String(previousToken.token || "").slice(-4)} ` +
-            `reason="${suspension.suspension_reason || ""}"`,
+        await recordSecurityEvent(
+          "suspended_token_replaced",
+          client._id,
+          `old=...${String(previousToken.token || "").slice(-4)} reason="${suspension.suspension_reason || ""}"`,
         );
       }
 

@@ -161,7 +161,7 @@ const _emailExemptionOwner = async (tenant, doc, field, send, extra) => {
     ...extra,
   });
   if (result && result.success !== false) return true;
-  logger.error(
+  logger.warn(
     `Failed to email the owner of client ${doc.client_id} about its exemption: ${(result && result.message) || "unknown error"}`,
   );
   return false;
@@ -172,6 +172,7 @@ const _emailExemptionOwner = async (tenant, doc, field, send, extra) => {
 // stays pending until the mailer accepts it, so later runs retry it.
 const maintainClientExemptions = async (tenant = "airqo") => {
   const model = ClientExemptionModel(tenant);
+  let failures = 0;
   const now = new Date();
   const windowEnd = new Date(
     now.getTime() +
@@ -207,26 +208,37 @@ const maintainClientExemptions = async (tenant = "airqo") => {
               { _id: doc._id },
               { $pull: { pending_expiry_notices: field } },
             );
+          } else {
+            failures += 1;
           }
         } else {
           const expiresAt = new Date(doc[expiresField]);
           const day = expiresAt.toISOString().slice(0, 10);
-          await _emailExemptionOwner(
+          const accepted = await _emailExemptionOwner(
             tenant, doc, field, mailer.bypassExpiryReminder,
             { expiresAt, cooldownKey: `client:${doc.client_id}:${field}:${day}` },
           );
+          if (!accepted) failures += 1;
         }
       } catch (error) {
-        logger.error(
+        failures += 1;
+        logger.warn(
           `Failed to maintain the exemption of client ${doc.client_id}: ${error.message}`,
         );
       }
     }
   }
+  // One total per run: errors are forwarded to Slack.
+  if (failures > 0) {
+    logger.error(
+      `${failures} client exemption email(s) failed; expiry notices are retried tomorrow. Details are in the app log.`,
+    );
+  }
 };
 
-// Weekly, internal-only digest of every token with an active bypass right
-// now. Deliberately low cadence (weekly, not daily) and skipped entirely when
+// Weekly, internal-only digest of every token and client with an active bypass
+// right now, plus statistics on the security events counted since the last one
+// (sent here instead of one alert per event). Deliberately low cadence (weekly, not daily) and skipped entirely when
 // there is nothing to report, so admins are not nagged with empty summaries.
 const sendWeeklyBypassDigest = async (tenant = "airqo") => {
   const bypasses = (await tokenUtil.listActiveBypasses(tenant)) || [];
@@ -237,7 +249,21 @@ const sendWeeklyBypassDigest = async (tenant = "airqo") => {
       logger.error(`Could not list exempt clients: ${error.message}`);
       return null;
     });
-  if (bypasses.length === 0 && exemptClients && exemptClients.length === 0) {
+  const unavailable = (what) => (error) => {
+    logger.error(`Could not load ${what} for the weekly digest: ${error.message}`);
+    return null;
+  };
+  const events = await clientExemptionUtil
+    .listSecurityEvents(tenant)
+    .catch(unavailable("security events"));
+  const ipSpread = await clientExemptionUtil
+    .listIpSpread(exemptClients || [], tenant)
+    .catch(unavailable("IP usage"));
+  if (
+    bypasses.length === 0 &&
+    exemptClients && exemptClients.length === 0 &&
+    events && events.length === 0
+  ) {
     logText("No active security bypasses this week — skipping digest email.");
     return;
   }
@@ -252,12 +278,17 @@ const sendWeeklyBypassDigest = async (tenant = "airqo") => {
     recipients,
     bypasses,
     exemptClients,
+    events,
+    ipSpread,
   });
-  if (result && result.success === false) {
+  if (!result || result.success === false) {
+    // The events stay recorded, so the next report includes them.
     logger.error(
-      `Failed to send weekly bypass digest: ${result.message || "unknown error"}`,
+      `Failed to send weekly bypass digest: ${(result && result.message) || "unknown error"}`,
     );
+    return;
   }
+  await clientExemptionUtil.clearSecurityEvents(events || [], tenant);
 };
 
 const runDailyBypassMaintenance = async (tenant = "airqo") => {
@@ -274,7 +305,6 @@ const runDailyBypassMaintenance = async (tenant = "airqo") => {
     revokeExpiredBypasses,
     sendUpcomingExpiryReminders,
     maintainClientExemptions,
-    clientExemptionUtil.alertOnIpSpread,
   ]) {
     try {
       await step(tenant);
