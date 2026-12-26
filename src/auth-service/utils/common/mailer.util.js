@@ -2890,6 +2890,7 @@ const mailer = {
       msgs.bypassReportDigest({
         recipients: params.recipients,
         bypasses: params.bypasses,
+        exemptClients: params.exemptClients,
       }),
     {
       maxAlertsPerDay: 1,

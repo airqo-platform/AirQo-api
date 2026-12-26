@@ -8,6 +8,7 @@ const WhitelistedIPModel = require("@models/WhitelistedIP");
 const IPRequestLogModel = require("@models/IPRequestLog");
 const BlacklistedIPRangeModel = require("@models/BlacklistedIPRange");
 const ClientModel = require("@models/Client");
+const ClientExemptionModel = require("@models/ClientExemption");
 const AccessTokenModel = require("@models/AccessToken");
 const CompromisedTokenLogModel = require("@models/CompromisedTokenLog");
 const VerifyTokenModel = require("@models/VerifyToken");
@@ -18,6 +19,16 @@ const BlockedASNModel = require("@models/BlockedASN");
 const FlaggedTokenModel = require("@models/FlaggedToken");
 const { AbstractTokenFactory } = require("@services/atf.service");
 const RBACService = require("@services/rbac.service");
+const {
+  BYPASS_BOOLEAN_FIELDS,
+  BYPASS_ADMIN_ONLY_FIELDS,
+  isBypassActive: _isBypassActive,
+  activeBypasses,
+  isAllowlistedAdmin,
+  isClientExempt,
+  alertExemptActivity,
+  listExemptClients,
+} = require("@utils/client-exemption.util");
 const {
   redisGetAsync,
   redisSetAsync,
@@ -692,6 +703,17 @@ const postProcessing = async ({
   ipPrefixQueue.push({ prefix, day });
 };
 
+// Client-level IP-blacklist exemption. A failed lookup counts as "not exempt",
+// so a database error can never open the gate.
+const _clientIpExempt = async (clientId) => {
+  try {
+    return await isClientExempt(clientId, "bypass_ip_blacklist");
+  } catch (error) {
+    logger.error(`Client exemption lookup failed: ${error.message}`);
+    return false;
+  }
+};
+
 // Resolves to false when the request may proceed, or to a truthy reason code
 // ("TOKEN_EXPIRED" | "IP_BLOCKED" | "VERIFICATION_ERROR") when it must be
 // rejected. Callers that only test truthiness keep working unchanged.
@@ -883,9 +905,13 @@ const isIPBlacklistedHelper = async (
       return "IP_BLOCKED";
     } else if (blacklistedIpPrefixes.includes(ipPrefix)) {
       return "IP_BLOCKED";
-    } else if (blacklistedIP && _isBypassActive(bypass_ip_blacklist, bypass_ip_blacklist_expires_at)) {
-      // Token is admin-exempted from the IP-blacklist block itself (not just
-      // suspension) — e.g. serverless/dynamic-egress integrations that
+    } else if (
+      blacklistedIP &&
+      (_isBypassActive(bypass_ip_blacklist, bypass_ip_blacklist_expires_at) ||
+        (await _clientIpExempt(client_id)))
+    ) {
+      // Token (or its client) is admin-exempted from the IP-blacklist block
+      // itself (not just suspension) — e.g. serverless/dynamic-egress integrations that
       // legitimately rotate through IP ranges that have been flagged.
       // Skip blocking and skip logging this hit as a compromise event, since
       // that log feeds the daily compromise-summary email this exemption is
@@ -997,6 +1023,14 @@ const isIPBlacklistedHelper = async (
               ]);
               const recentCount = countResult?.n ?? 0;
               if (recentCount < effectiveThreshold) return;
+
+              if (await isClientExempt(client_id, "bypass_compromise_detection")) {
+                await alertExemptActivity(
+                  client_id,
+                  `token=...${token.slice(-4)} hit from at least ${recentCount} flagged IPs in 24 hours`,
+                );
+                return;
+              }
 
               const suspensionReason =
                 priorSuspensions > 0
@@ -1195,7 +1229,18 @@ const _trackBehaviouralAnomaly = async ({ accessToken, token: rawToken, ip, user
       updates["request_pattern.anomaly_score"] = newScore;
       updates["request_pattern.avg_hourly_rate"] = curCount || 0;
 
-      if (newScore >= ANOMALY_SUSPEND_THRESHOLD) {
+      if (
+        newScore >= ANOMALY_SUSPEND_THRESHOLD &&
+        (await isClientExempt(accessToken.client_id, "bypass_anomaly_detection"))
+      ) {
+        // Start the score again, so the token isn't suspended the moment the
+        // client's exemption ends.
+        updates["request_pattern.anomaly_score"] = 0;
+        await alertExemptActivity(
+          accessToken.client_id,
+          `token=...${String(rawToken).slice(-4)} anomaly score=${newScore} reason="${suspensionReason}"`,
+        );
+      } else if (newScore >= ANOMALY_SUSPEND_THRESHOLD) {
         const suspendedAt = new Date();
         updates["request_pattern.auto_suspended"]     = true;
         updates["request_pattern.suspension_reason"]  = suspensionReason;
@@ -1300,29 +1345,6 @@ const _trackBehaviouralAnomaly = async ({ accessToken, token: rawToken, ip, user
   } catch (err) {
     logger.error(`Non-critical: _trackBehaviouralAnomaly error: ${err.message}`);
   }
-};
-
-// The three admin-only security-bypass booleans and their matching optional
-// expiry fields. Shared by updateAccessToken (strip/audit) and the enforcement
-// helper below so the list only needs to be maintained in one place.
-const BYPASS_BOOLEAN_FIELDS = [
-  "bypass_anomaly_detection",
-  "bypass_compromise_detection",
-  "bypass_ip_blacklist",
-];
-const BYPASS_ADMIN_ONLY_FIELDS = BYPASS_BOOLEAN_FIELDS.reduce(
-  (acc, f) => acc.concat([f, `${f}_expires_at`]),
-  []
-);
-
-// A bypass flag is only "active" if it is true AND (no expiry is set OR the
-// expiry is still in the future). This is checked live at every enforcement
-// site rather than relying solely on the daily cleanup job, so there is never
-// a window where an expired bypass is still honoured.
-const _isBypassActive = (flag, expiresAt) => {
-  if (!flag) return false;
-  if (!expiresAt) return true;
-  return new Date(expiresAt).getTime() > Date.now();
 };
 
 // Issues a session JWT (same mechanism as login/OAuth) so the frontend can
@@ -2204,6 +2226,26 @@ const token = {
         );
         return;
       }
+
+      // Creating a token replaces the client's current one and inherits the
+      // client's exemptions, so only the client's owner or an admin may do it.
+      const callerIsAdmin = isAllowlistedAdmin(request.user);
+      if (!callerIsAdmin) {
+        const callerId = request.user && (request.user._id || request.user.id);
+        const allowed =
+          !!callerId &&
+          (String(callerId) === String(client.user_id) ||
+            (await RBACService.getInstance(tenant).isSystemSuperAdmin(callerId)));
+        if (!allowed) {
+          next(
+            new HttpError("Forbidden", httpStatus.FORBIDDEN, {
+              message: "You do not have permission to create a token for this client",
+            }),
+          );
+          return;
+        }
+      }
+
       const token = accessCodeGenerator
         .generate(
           constants.RANDOM_PASSWORD_CONFIGURATION(constants.TOKEN_LENGTH),
@@ -2237,6 +2279,13 @@ const token = {
         { token, client_id: ObjectId(client_id) },
         request.body,
       );
+      // Security state is never the caller's to set. Ignored rather than
+      // rejected, so existing callers keep getting a token.
+      if (!callerIsAdmin) {
+        for (const field of [...BYPASS_ADMIN_ONLY_FIELDS, "request_pattern"]) {
+          delete tokenCreationBody[field];
+        }
+      }
       tokenCreationBody.category = "api";
       tokenCreationBody.tier   = tokenTier;
       tokenCreationBody.scopes = tokenScopes;
@@ -2246,6 +2295,23 @@ const token = {
       // failed register() would leave the user with no token at all.
       const tokenModel = AccessTokenModel(tenant.toLowerCase());
       const expires = tokenCreationBody.expires || Date.now() + API_TOKEN_TTL_MS;
+
+      // Replacing a suspended token clears its suspension; noted here so
+      // admins can be told once the replacement succeeds.
+      let previousToken = null;
+      try {
+        previousToken = await tokenModel
+          .findOne({
+            client_id: ObjectId(client_id),
+            "request_pattern.auto_suspended": true,
+          })
+          .select("token request_pattern")
+          .lean();
+      } catch (lookupError) {
+        logger.error(
+          `Non-critical: could not check the previous token of client ${client_id}: ${lookupError.message}`,
+        );
+      }
 
       const _attemptReplace = async (body) =>
         tokenModel.findOneAndReplace(
@@ -2318,6 +2384,16 @@ const token = {
           status: httpStatus.INTERNAL_SERVER_ERROR,
           errors: { message: "findOneAndReplace returned null" },
         };
+      }
+
+      if (previousToken) {
+        const suspension = previousToken.request_pattern || {};
+        securityAuditLogger.warn(
+          `[${constants.ENVIRONMENT}] ⚠️ Suspended token replaced with a new, unsuspended one — ` +
+            `caller=${(request.user && request.user.email) || "unknown"} clientId=${client_id} ` +
+            `client="${client.name || ""}" old=...${String(previousToken.token || "").slice(-4)} ` +
+            `reason="${suspension.suspension_reason || ""}"`,
+        );
       }
 
       return {
@@ -4127,9 +4203,13 @@ token.listActiveBypasses = async (tenant = "airqo") => {
 token.listBypassedTokens = async (request, next) => {
   try {
     const { tenant } = { ...request.query };
-    const data = await token.listActiveBypasses(tenant);
+    const [data, exemptClients] = await Promise.all([
+      token.listActiveBypasses(tenant),
+      listExemptClients(tenant),
+    ]);
     return {
       success: true,
+      exemptClients,
       message: isEmpty(data)
         ? "No tokens currently have an active security bypass."
         : "Successfully retrieved tokens with active security bypasses.",
@@ -4235,11 +4315,19 @@ token.searchTokens = async (request, next) => {
     const clientIds = [
       ...new Set(docs.filter((d) => d.client_id).map((d) => d.client_id.toString())),
     ];
-    const clients = await ClientModel(dbTenant)
-      .find({ _id: { $in: clientIds } })
-      .select("name user_id")
-      .lean();
+    const [clients, exemptions] = await Promise.all([
+      ClientModel(dbTenant)
+        .find({ _id: { $in: clientIds } })
+        .select("name user_id")
+        .lean(),
+      ClientExemptionModel(dbTenant)
+        .find({ client_id: { $in: clientIds } })
+        .lean(),
+    ]);
     const clientMap = new Map(clients.map((c) => [c._id.toString(), c]));
+    const exemptionMap = new Map(
+      exemptions.map((e) => [e.client_id.toString(), e]),
+    );
 
     const userIds = [
       ...new Set(clients.filter((c) => c.user_id).map((c) => c.user_id.toString())),
@@ -4278,6 +4366,10 @@ token.searchTokens = async (request, next) => {
         bypasses: BYPASS_BOOLEAN_FIELDS.filter((f) =>
           _isBypassActive(doc[f], doc[`${f}_expires_at`])
         ).map((f) => ({ type: f, expires_at: doc[`${f}_expires_at`] || null })),
+        // Exemptions held by the client, which apply to this token as well.
+        client_bypasses: activeBypasses(
+          doc.client_id && exemptionMap.get(doc.client_id.toString()),
+        ),
       };
     });
 

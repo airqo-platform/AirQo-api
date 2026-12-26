@@ -511,6 +511,28 @@ describe("email.msgs", () => {
     });
   });
 
+  describe("bypassReportDigest with exempt clients", () => {
+    const exemptClients = [
+      {
+        client_id: "c1",
+        client_name: "<b>Partner</b>",
+        owner_email: "owner@example.com",
+        reason: "Rotating IPs",
+        bypasses: [{ type: "bypass_ip_blacklist", expires_at: null }],
+      },
+    ];
+
+    it("lists them, escaped", () => {
+      const result = msgs.bypassReportDigest({ exemptClients });
+      expect(result).to.include("&lt;b&gt;Partner");
+      expect(result).to.include("Reason: Rotating IPs");
+    });
+
+    it("adds nothing when there are none", () => {
+      expect(msgs.bypassReportDigest({ bypasses: [] })).to.not.include("API client(s)");
+    });
+  });
+
   describe("bypassReportDigest", () => {
     const baseArgs = {
       recipients: ["admin@airqo.net"],

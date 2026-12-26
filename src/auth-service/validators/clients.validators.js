@@ -4,6 +4,11 @@ const mongoose = require("mongoose");
 const ObjectId = mongoose.Types.ObjectId;
 const constants = require("@config/constants");
 const ClientModel = require("@models/Client");
+const { validateTokenUpdate } = require("@validators/token.validators");
+const {
+  BYPASS_BOOLEAN_FIELDS,
+  BYPASS_ADMIN_ONLY_FIELDS,
+} = require("@utils/client-exemption.util");
 
 const validateTenant = oneOf([
   query("tenant")
@@ -207,6 +212,34 @@ const declineClientActivation = [
   ],
 ];
 
+const updateExemptions = [
+  validateClientIdParam,
+  [
+    body("reason")
+      .optional()
+      .isString()
+      .withMessage("reason must be a string")
+      .bail()
+      .custom((value) => value.trim() !== "" && value.trim().length <= 500)
+      .withMessage("reason must be between 1 and 500 characters"),
+    body().custom((value) => {
+      const fields = BYPASS_ADMIN_ONLY_FIELDS.filter((f) => f in (value || {}));
+      if (fields.length === 0) {
+        throw new Error(
+          `provide at least one of: ${BYPASS_BOOLEAN_FIELDS.join(", ")}`,
+        );
+      }
+      // Same type and date rules as the token-level flags.
+      const invalid = validateTokenUpdate(fields.map((f) => ({ [f]: value[f] })));
+      if (invalid) throw new Error(invalid.msg);
+      if (BYPASS_BOOLEAN_FIELDS.some((f) => value[f] === true) && !value.reason) {
+        throw new Error("a reason is required when granting an exemption");
+      }
+      return true;
+    }),
+  ],
+];
+
 const deleteClient = [validateTenant, validateClientIdParam];
 
 const getClientById = [validateTenant, validateClientIdParam];
@@ -221,6 +254,7 @@ module.exports = {
   activateClient,
   activateClientRequest,
   declineClientActivation,
+  updateExemptions,
   deleteClient,
   getClientById,
 };

@@ -923,7 +923,7 @@ module.exports = {
     return constants.EMAIL_BODY({ email, content, name });
   },
 
-  bypassReportDigest: ({ recipients, bypasses = [] } = {}) => {
+  bypassReportDigest: ({ recipients, bypasses = [], exemptClients = [] } = {}) => {
     const today = new Date().toLocaleDateString("en-US", {
       weekday: "long",
       year: "numeric",
@@ -931,16 +931,38 @@ module.exports = {
       day: "numeric",
     });
 
+    const describeBypasses = (list) =>
+      list
+        .map((b) => {
+          const expiry = b.expires_at
+            ? new Date(b.expires_at).toDateString()
+            : "no expiry set";
+          return `${escapeHtml(b.type)} (expires: ${expiry})`;
+        })
+        .join("; ");
+
+    const clientRows = exemptClients
+      .map(
+        (entry) => `
+    <li style="margin-bottom: 8px;">
+      Client <strong>${escapeHtml(entry.client_name || String(entry.client_id))}</strong>
+      owned by <strong>${escapeHtml(entry.owner_email || "unknown user")}</strong>
+      — ${describeBypasses(entry.bypasses)}${entry.reason ? `. Reason: ${escapeHtml(entry.reason)}` : ""}
+    </li>`,
+      )
+      .join("");
+    const clientSection = clientRows
+      ? `
+        <p>
+          <strong>${exemptClients.length}</strong> API client(s) are exempt. These exemptions apply to
+          every token the client has or creates.
+        </p>
+        <ul>${clientRows}</ul>`
+      : "";
+
     const rows = bypasses
       .map((entry) => {
-        const bypassList = entry.bypasses
-          .map((b) => {
-            const expiry = b.expires_at
-              ? new Date(b.expires_at).toDateString()
-              : "no expiry set";
-            return `${escapeHtml(b.type)} (expires: ${expiry})`;
-          })
-          .join("; ");
+        const bypassList = describeBypasses(entry.bypasses);
         return `
     <li style="margin-bottom: 8px;">
       Token ending in <strong>...${escapeHtml(entry.token_suffix || "XXXX")}</strong>
@@ -960,7 +982,7 @@ module.exports = {
           security-detection bypass (anomaly detection, high-compromise auto-suspension, or
           IP-blacklist blocking). Review below and revoke any exemption that is no longer needed.
         </p>
-        <ul>${rows}</ul>
+        <ul>${rows}</ul>${clientSection}
       </td>
     </tr>
     `;

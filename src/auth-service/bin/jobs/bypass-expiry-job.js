@@ -8,7 +8,9 @@ const cron = require("node-cron");
 const AccessTokenModel = require("@models/AccessToken");
 const ClientModel = require("@models/Client");
 const UserModel = require("@models/User");
+const ClientExemptionModel = require("@models/ClientExemption");
 const tokenUtil = require("@utils/token.util");
+const clientExemptionUtil = require("@utils/client-exemption.util");
 const { mailer } = require("@utils/common");
 const { logText } = require("@utils/shared");
 const { acquireCronLock } = require("@utils/common/cron-lock.util");
@@ -142,12 +144,92 @@ const sendUpcomingExpiryReminders = async (tenant = "airqo") => {
   }
 };
 
+// What the emails need to know about a client-level exemption. The email shows
+// the client's current token when it has one, otherwise the client's name.
+const _getExemptionContact = async (tenant, clientId) => {
+  const [owner, client, currentToken] = await Promise.all([
+    _getOwner(tenant, clientId),
+    ClientModel(tenant).findById(clientId).select("name").lean(),
+    AccessTokenModel(tenant)
+      .findOne({ client_id: clientId })
+      .select("name token")
+      .lean(),
+  ]);
+  if (!owner || !owner.email) return null;
+  return {
+    email: owner.email,
+    firstName: owner.firstName || "",
+    lastName: owner.lastName || "",
+    token: (currentToken && currentToken.token) || "",
+    tokenName:
+      (currentToken && currentToken.name) || (client && client.name) || "",
+  };
+};
+
+// Client-level counterpart of the two functions above: clears exemptions that
+// have ended and reminds owners of those ending soon, with the same emails.
+const maintainClientExemptions = async (tenant = "airqo") => {
+  const now = new Date();
+  const windowEnd = new Date(
+    now.getTime() +
+      constants.BYPASS_EXPIRY_REMINDER_LEAD_DAYS * 24 * 60 * 60 * 1000,
+  );
+  for (const field of tokenUtil.BYPASS_BOOLEAN_FIELDS) {
+    const expiresField = `${field}_expires_at`;
+    const docs = await ClientExemptionModel(tenant)
+      .find({ [field]: true, [expiresField]: { $lte: windowEnd } })
+      .lean();
+    for (const doc of docs) {
+      try {
+        const expiresAt = new Date(doc[expiresField]);
+        const ended = expiresAt <= now;
+        if (ended) {
+          // Same predicate in the write, so only one run clears it and emails.
+          const result = await ClientExemptionModel(tenant).updateOne(
+            { _id: doc._id, [field]: true, [expiresField]: { $lte: now } },
+            { $set: { [field]: false }, $unset: { [expiresField]: "" } },
+          );
+          if ((result.modifiedCount ?? result.nModified ?? 0) !== 1) continue;
+          logger.info(
+            `Client exemption expired and cleared — clientId=${doc.client_id} field=${field}`,
+          );
+        }
+        const contact = await _getExemptionContact(tenant, doc.client_id);
+        if (!contact) continue;
+        const params = { ...contact, bypassLabel: BYPASS_LABELS[field] || field };
+        const result = ended
+          ? await mailer.bypassExpired({
+              ...params,
+              cooldownKey: `client:${doc.client_id}:${field}`,
+            })
+          : await mailer.bypassExpiryReminder({
+              ...params,
+              expiresAt,
+              cooldownKey: `client:${doc.client_id}:${field}:${expiresAt
+                .toISOString()
+                .slice(0, 10)}`,
+            });
+        if (result && result.success === false) {
+          logger.error(
+            `Failed to email the owner of client ${doc.client_id} about its exemption: ${result.message || "unknown error"}`,
+          );
+        }
+      } catch (error) {
+        logger.error(
+          `Failed to maintain the exemption of client ${doc.client_id}: ${error.message}`,
+        );
+      }
+    }
+  }
+};
+
 // Weekly, internal-only digest of every token with an active bypass right
 // now. Deliberately low cadence (weekly, not daily) and skipped entirely when
 // there is nothing to report, so admins are not nagged with empty summaries.
 const sendWeeklyBypassDigest = async (tenant = "airqo") => {
-  const bypasses = await tokenUtil.listActiveBypasses(tenant);
-  if (!bypasses || bypasses.length === 0) {
+  const bypasses = (await tokenUtil.listActiveBypasses(tenant)) || [];
+  const exemptClients = await clientExemptionUtil.listExemptClients(tenant);
+  if (bypasses.length === 0 && exemptClients.length === 0) {
     logText("No active security bypasses this week — skipping digest email.");
     return;
   }
@@ -158,7 +240,11 @@ const sendWeeklyBypassDigest = async (tenant = "airqo") => {
     );
     return;
   }
-  const result = await mailer.bypassReportDigest({ recipients, bypasses });
+  const result = await mailer.bypassReportDigest({
+    recipients,
+    bypasses,
+    exemptClients,
+  });
   if (result && result.success === false) {
     logger.error(
       `Failed to send weekly bypass digest: ${result.message || "unknown error"}`,
@@ -173,6 +259,8 @@ const runDailyBypassMaintenance = async (tenant = "airqo") => {
     if (!gotLock) return;
     await revokeExpiredBypasses(tenant);
     await sendUpcomingExpiryReminders(tenant);
+    await maintainClientExemptions(tenant);
+    await clientExemptionUtil.alertOnIpSpread(tenant);
   } catch (error) {
     logger.error(`bypass-expiry-job daily run failed: ${error.message}`);
   }
@@ -209,6 +297,7 @@ if (constants.ENVIRONMENT === "PRODUCTION ENVIRONMENT") {
 module.exports = {
   revokeExpiredBypasses,
   sendUpcomingExpiryReminders,
+  maintainClientExemptions,
   sendWeeklyBypassDigest,
   runDailyBypassMaintenance,
   runWeeklyBypassDigest,
