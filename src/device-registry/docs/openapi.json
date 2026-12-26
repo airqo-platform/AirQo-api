@@ -3045,6 +3045,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list",
         "operationId": "devicesList",
         "parameters": [
@@ -3256,6 +3257,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: create",
         "operationId": "devicesCreate",
         "responses": {
@@ -3458,6 +3460,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: delete",
         "operationId": "devicesDelete",
         "parameters": [
@@ -3527,6 +3530,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: update",
         "operationId": "devicesUpdate",
         "parameters": [
@@ -3763,6 +3767,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: list",
         "operationId": "activitiesList",
         "parameters": [
@@ -3918,6 +3923,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: update",
         "operationId": "activitiesUpdate",
         "parameters": [
@@ -3970,6 +3976,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: delete",
         "operationId": "activitiesDelete",
         "parameters": [
@@ -4018,6 +4025,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: backfill device ids",
         "operationId": "activitiesBackfillDeviceIds",
         "responses": {
@@ -4076,6 +4084,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: bulk update",
         "operationId": "activitiesBulkUpdate",
         "parameters": [
@@ -4104,6 +4113,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: bulk add",
         "operationId": "activitiesBulkAdd",
         "parameters": [
@@ -4134,6 +4144,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: decommission",
         "operationId": "activitiesDecommission",
         "parameters": [
@@ -4228,6 +4239,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: deploy",
         "operationId": "activitiesDeploy",
         "parameters": [
@@ -4367,6 +4379,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: deploy owned device",
         "operationId": "activitiesDeployOwnedDevice",
         "parameters": [
@@ -4507,6 +4520,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: batch deploy with coordinates",
         "operationId": "activitiesBatchDeployWithCoordinates",
         "description": "Request body must be an array of deployment items",
@@ -4646,6 +4660,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: deploy mobile",
         "operationId": "activitiesDeployMobile",
         "parameters": [
@@ -4785,6 +4800,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: deploy static",
         "operationId": "activitiesDeployStatic",
         "parameters": [
@@ -4924,6 +4940,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: get deployment stats",
         "operationId": "activitiesGetDeploymentStats",
         "responses": {
@@ -4960,6 +4977,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: get devices by deployment type",
         "operationId": "activitiesGetDevicesByDeploymentType",
         "parameters": [
@@ -5027,6 +5045,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: maintain",
         "operationId": "activitiesMaintain",
         "parameters": [
@@ -5134,6 +5153,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: recalculate next maintenance",
         "operationId": "activitiesRecalculateNextMaintenance",
         "responses": {
@@ -5186,6 +5206,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: recall",
         "operationId": "activitiesRecall",
         "parameters": [
@@ -5280,6 +5301,7 @@
         "tags": [
           "activities"
         ],
+        "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: refresh caches",
         "operationId": "activitiesRefreshCaches",
         "responses": {
@@ -5342,6 +5364,7 @@
         "tags": [
           "aqi"
         ],
+        "x-apidog-folder": "device-registry/aqi",
         "summary": "Aqi: list ranges",
         "operationId": "aqiListRanges",
         "parameters": [
@@ -5391,6 +5414,7 @@
         "tags": [
           "aqi"
         ],
+        "x-apidog-folder": "device-registry/aqi",
         "summary": "Aqi: update ranges",
         "operationId": "aqiUpdateRanges",
         "parameters": [
@@ -5470,6 +5494,7 @@
         "tags": [
           "aqi"
         ],
+        "x-apidog-folder": "device-registry/aqi",
         "summary": "Aqi: delete ranges",
         "operationId": "aqiDeleteRanges",
         "parameters": [
@@ -5537,6 +5562,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list bam",
         "operationId": "devicesListBam",
         "parameters": [
@@ -5750,6 +5776,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: update many devices on platform",
         "operationId": "devicesUpdateManyDevicesOnPlatform",
         "responses": {
@@ -5970,6 +5997,7 @@
         "tags": [
           "device-bulk-update-jobs"
         ],
+        "x-apidog-folder": "device-registry/device-bulk-update-jobs",
         "summary": "Device bulk update jobs: create bulk update job",
         "operationId": "deviceBulkUpdateJobsCreateBulkUpdateJob",
         "responses": {
@@ -6052,6 +6080,7 @@
         "tags": [
           "device-bulk-update-jobs"
         ],
+        "x-apidog-folder": "device-registry/device-bulk-update-jobs",
         "summary": "Device bulk update jobs: list bulk update jobs",
         "operationId": "deviceBulkUpdateJobsListBulkUpdateJobs",
         "parameters": [
@@ -6133,6 +6162,7 @@
         "tags": [
           "device-bulk-update-jobs"
         ],
+        "x-apidog-folder": "device-registry/device-bulk-update-jobs",
         "summary": "Device bulk update jobs: get bulk update job",
         "operationId": "deviceBulkUpdateJobsGetBulkUpdateJob",
         "parameters": [
@@ -6181,6 +6211,7 @@
         "tags": [
           "device-bulk-update-jobs"
         ],
+        "x-apidog-folder": "device-registry/device-bulk-update-jobs",
         "summary": "Device bulk update jobs: update bulk update job",
         "operationId": "deviceBulkUpdateJobsUpdateBulkUpdateJob",
         "parameters": [
@@ -6262,6 +6293,7 @@
         "tags": [
           "device-bulk-update-jobs"
         ],
+        "x-apidog-folder": "device-registry/device-bulk-update-jobs",
         "summary": "Device bulk update jobs: delete bulk update job",
         "operationId": "deviceBulkUpdateJobsDeleteBulkUpdateJob",
         "parameters": [
@@ -6312,6 +6344,7 @@
         "tags": [
           "device-bulk-update-jobs"
         ],
+        "x-apidog-folder": "device-registry/device-bulk-update-jobs",
         "summary": "Device bulk update jobs: trigger bulk update job",
         "operationId": "deviceBulkUpdateJobsTriggerBulkUpdateJob",
         "parameters": [
@@ -6362,6 +6395,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list all by nearest coordinates",
         "operationId": "devicesListAllByNearestCoordinates",
         "parameters": [
@@ -6403,6 +6437,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: check device availability",
         "operationId": "devicesCheckDeviceAvailability",
         "parameters": [
@@ -6453,6 +6488,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: claim device",
         "operationId": "devicesClaimDevice",
         "responses": {
@@ -6523,6 +6559,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: bulk claim device",
         "operationId": "devicesBulkClaimDevice",
         "responses": {
@@ -6606,6 +6643,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: create",
         "operationId": "cohortsCreate",
         "responses": {
@@ -6698,6 +6736,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list",
         "operationId": "cohortsList",
         "parameters": [
@@ -6803,6 +6842,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list cached devices by cohort",
         "operationId": "cohortsListCachedDevicesByCohort",
         "parameters": [
@@ -7103,6 +7143,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list cached sites by cohort",
         "operationId": "cohortsListCachedSitesByCohort",
         "parameters": [
@@ -7414,6 +7455,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: check slug",
         "operationId": "cohortsCheckSlug",
         "parameters": [
@@ -7477,6 +7519,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list dashboard",
         "operationId": "cohortsListDashboard",
         "parameters": [
@@ -7552,6 +7595,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list devices by cohort",
         "operationId": "cohortsListDevicesByCohort",
         "parameters": [
@@ -7852,6 +7896,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: filter out private devices",
         "operationId": "cohortsFilterOutPrivateDevices",
         "responses": {
@@ -7934,6 +7979,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: create from cohorts",
         "operationId": "cohortsCreateFromCohorts",
         "responses": {
@@ -8017,6 +8063,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: create network",
         "operationId": "cohortsCreateNetwork",
         "responses": {
@@ -8096,6 +8143,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list networks",
         "operationId": "cohortsListNetworks",
         "parameters": [
@@ -8161,6 +8209,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: update network",
         "operationId": "cohortsUpdateNetwork",
         "parameters": [
@@ -8212,6 +8261,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: delete network",
         "operationId": "cohortsDeleteNetwork",
         "parameters": [
@@ -8263,6 +8313,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list networks",
         "operationId": "cohortsListNetworks_2",
         "parameters": [
@@ -8338,6 +8389,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: promote cohorts",
         "operationId": "cohortsPromoteCohorts",
         "responses": {
@@ -8406,6 +8458,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: get public cohort config",
         "operationId": "cohortsGetPublicCohortConfig",
         "responses": {
@@ -8443,6 +8496,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: update public cohort config",
         "operationId": "cohortsUpdatePublicCohortConfig",
         "description": "provide at least one of devices_per_grid or max_offline_hours",
@@ -8518,6 +8572,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: refresh public cohort",
         "operationId": "cohortsRefreshPublicCohort",
         "responses": {
@@ -8576,6 +8631,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list sites by cohort",
         "operationId": "cohortsListSitesByCohort",
         "parameters": [
@@ -8887,6 +8943,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list summary",
         "operationId": "cohortsListSummary",
         "parameters": [
@@ -8970,6 +9027,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list user cohorts",
         "operationId": "cohortsListUserCohorts",
         "parameters": [
@@ -9056,6 +9114,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: verify",
         "operationId": "cohortsVerify",
         "parameters": [
@@ -9124,6 +9183,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: delete",
         "operationId": "cohortsDelete",
         "parameters": [
@@ -9173,6 +9233,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: update",
         "operationId": "cohortsUpdate",
         "parameters": [
@@ -9260,6 +9321,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list",
         "operationId": "cohortsList_2",
         "parameters": [
@@ -9333,6 +9395,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: assign one device to cohort",
         "operationId": "cohortsAssignOneDeviceToCohort",
         "parameters": [
@@ -9392,6 +9455,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: assign many devices to cohort",
         "operationId": "cohortsAssignManyDevicesToCohort",
         "parameters": [
@@ -9467,6 +9531,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list assigned devices",
         "operationId": "cohortsListAssignedDevices",
         "parameters": [
@@ -9535,6 +9600,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list available devices",
         "operationId": "cohortsListAvailableDevices",
         "parameters": [
@@ -9603,6 +9669,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: get site and device ids",
         "operationId": "cohortsGetSiteAndDeviceIds",
         "parameters": [
@@ -9671,6 +9738,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: update name",
         "operationId": "cohortsUpdateName",
         "parameters": [
@@ -9753,6 +9821,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: find original",
         "operationId": "cohortsFindOriginal",
         "parameters": [
@@ -9802,6 +9871,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: un assign one device from cohort",
         "operationId": "cohortsUnAssignOneDeviceFromCohort",
         "parameters": [
@@ -9861,6 +9931,7 @@
         "tags": [
           "cohorts"
         ],
+        "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: un assign many devices from cohort",
         "operationId": "cohortsUnAssignManyDevicesFromCohort",
         "parameters": [
@@ -9934,6 +10005,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get devices count",
         "operationId": "devicesGetDevicesCount",
         "parameters": [
@@ -9999,6 +10071,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: decrypt key",
         "operationId": "devicesDecryptKey",
         "responses": {
@@ -10050,6 +10123,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: decrypt many keys",
         "operationId": "devicesDecryptManyKeys",
         "responses": {
@@ -10108,6 +10182,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: encrypt keys",
         "operationId": "devicesEncryptKeys",
         "parameters": [
@@ -10197,6 +10272,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: delete",
         "operationId": "eventsDelete",
         "parameters": [
@@ -10304,6 +10380,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: add values",
         "operationId": "eventsAddValues",
         "responses": {
@@ -10406,6 +10483,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: list",
         "operationId": "eventsList",
         "parameters": [
@@ -10632,6 +10710,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: list events for all devices",
         "operationId": "eventsListEventsForAllDevices",
         "parameters": [
@@ -10866,6 +10945,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: get deployment stats",
         "operationId": "eventsGetDeploymentStats",
         "responses": {
@@ -10903,6 +10983,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: list by deployment type",
         "operationId": "eventsListByDeploymentType",
         "parameters": [
@@ -11122,6 +11203,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: list good",
         "operationId": "eventsListGood",
         "parameters": [
@@ -11348,6 +11430,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: list hazardous",
         "operationId": "eventsListHazardous",
         "parameters": [
@@ -11574,6 +11657,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: list recent",
         "operationId": "eventsListRecent",
         "parameters": [
@@ -11800,6 +11884,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: list moderate",
         "operationId": "eventsListModerate",
         "parameters": [
@@ -12026,6 +12111,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: list running devices",
         "operationId": "eventsListRunningDevices",
         "parameters": [
@@ -12257,6 +12343,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: transform",
         "operationId": "eventsTransform",
         "responses": {
@@ -12340,6 +12427,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: bulk transmit multiple sensor values",
         "operationId": "eventsBulkTransmitMultipleSensorValues",
         "parameters": [
@@ -12481,6 +12569,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: transmit multiple sensor values",
         "operationId": "eventsTransmitMultipleSensorValues",
         "parameters": [
@@ -12620,6 +12709,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: list u4sg",
         "operationId": "eventsListU4sg",
         "parameters": [
@@ -12846,6 +12936,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: list unhealthy",
         "operationId": "eventsListUnhealthy",
         "parameters": [
@@ -13072,6 +13163,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: validate device context",
         "operationId": "eventsValidateDeviceContext",
         "parameters": [
@@ -13139,6 +13231,7 @@
         "tags": [
           "events"
         ],
+        "x-apidog-folder": "device-registry/events",
         "summary": "Events: list very unhealthy",
         "operationId": "eventsListVeryUnhealthy",
         "parameters": [
@@ -13365,6 +13458,7 @@
         "tags": [
           "feeds"
         ],
+        "x-apidog-folder": "device-registry/feeds",
         "summary": "Feeds: get last feed",
         "operationId": "feedsGetLastFeed",
         "parameters": [
@@ -13414,6 +13508,7 @@
         "tags": [
           "feeds"
         ],
+        "x-apidog-folder": "device-registry/feeds",
         "summary": "Feeds: generate descriptive last entry",
         "operationId": "feedsGenerateDescriptiveLastEntry",
         "parameters": [
@@ -13495,6 +13590,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: fix metadata conflicts",
         "operationId": "devicesFixMetadataConflicts",
         "responses": {
@@ -13532,6 +13628,7 @@
         "tags": [
           "forecasts"
         ],
+        "x-apidog-folder": "device-registry/forecasts",
         "summary": "Forecasts: create",
         "operationId": "forecastsCreate",
         "responses": {
@@ -13661,6 +13758,7 @@
         "tags": [
           "forecasts"
         ],
+        "x-apidog-folder": "device-registry/forecasts",
         "summary": "Forecasts: list by device",
         "operationId": "forecastsListByDevice",
         "parameters": [
@@ -13751,6 +13849,7 @@
         "tags": [
           "forecasts"
         ],
+        "x-apidog-folder": "device-registry/forecasts",
         "summary": "Forecasts: list by site",
         "operationId": "forecastsListBySite",
         "parameters": [
@@ -13841,6 +13940,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list gas",
         "operationId": "devicesListGas",
         "parameters": [
@@ -14054,6 +14154,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: generate shipping labels",
         "operationId": "devicesGenerateShippingLabels",
         "responses": {
@@ -14112,6 +14213,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: create",
         "operationId": "gridsCreate",
         "responses": {
@@ -14217,6 +14319,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list",
         "operationId": "gridsList",
         "parameters": [
@@ -14340,6 +14443,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list countries",
         "operationId": "gridsListCountries",
         "parameters": [
@@ -14390,6 +14494,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: filter out private sites",
         "operationId": "gridsFilterOutPrivateSites",
         "responses": {
@@ -14472,6 +14577,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: create admin level",
         "operationId": "gridsCreateAdminLevel",
         "responses": {
@@ -14536,6 +14642,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list admin levels",
         "operationId": "gridsListAdminLevels",
         "parameters": [
@@ -14601,6 +14708,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: update admin level",
         "operationId": "gridsUpdateAdminLevel",
         "parameters": [
@@ -14670,6 +14778,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: delete admin level",
         "operationId": "gridsDeleteAdminLevel",
         "parameters": [
@@ -14724,6 +14833,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list admin levels",
         "operationId": "gridsListAdminLevels_2",
         "parameters": [
@@ -14799,6 +14909,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: find grid using gpscoordinates",
         "operationId": "gridsFindGridUsingGPSCoordinates",
         "responses": {
@@ -14868,6 +14979,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: find nearest country",
         "operationId": "gridsFindNearestCountry",
         "parameters": [
@@ -14948,6 +15060,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: refresh",
         "operationId": "gridsRefresh",
         "parameters": [
@@ -14999,6 +15112,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list summary",
         "operationId": "gridsListSummary",
         "parameters": [
@@ -15101,6 +15215,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: create grid from shapefile",
         "operationId": "gridsCreateGridFromShapefile",
         "responses": {
@@ -15140,6 +15255,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: delete",
         "operationId": "gridsDelete",
         "parameters": [
@@ -15191,6 +15307,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: update",
         "operationId": "gridsUpdate",
         "parameters": [
@@ -15290,6 +15407,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list",
         "operationId": "gridsList_2",
         "parameters": [
@@ -15365,6 +15483,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list assigned sites",
         "operationId": "gridsListAssignedSites",
         "parameters": [
@@ -15435,6 +15554,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list available sites",
         "operationId": "gridsListAvailableSites",
         "parameters": [
@@ -15505,6 +15625,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: get site and device ids",
         "operationId": "gridsGetSiteAndDeviceIds",
         "parameters": [
@@ -15575,6 +15696,7 @@
         "tags": [
           "grids"
         ],
+        "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: update shape",
         "operationId": "gridsUpdateShape",
         "parameters": [
@@ -15676,6 +15798,7 @@
         "tags": [
           "health"
         ],
+        "x-apidog-folder": "device-registry/health",
         "summary": "Health: check",
         "operationId": "healthCheck",
         "responses": {
@@ -15696,6 +15819,7 @@
         "tags": [
           "health"
         ],
+        "x-apidog-folder": "device-registry/health",
         "summary": "Health: ready",
         "operationId": "healthReady",
         "responses": {
@@ -15716,6 +15840,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list lessons",
         "operationId": "kyaListLessons",
         "parameters": [
@@ -15789,6 +15914,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: create lesson",
         "operationId": "kyaCreateLesson",
         "responses": {
@@ -15853,6 +15979,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list lessons",
         "operationId": "kyaListLessons_2",
         "parameters": [
@@ -15926,6 +16053,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: update lesson",
         "operationId": "kyaUpdateLesson",
         "parameters": [
@@ -15995,6 +16123,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: delete lesson",
         "operationId": "kyaDeleteLesson",
         "parameters": [
@@ -16041,6 +16170,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list lessons",
         "operationId": "kyaListLessons_3",
         "parameters": [
@@ -16108,6 +16238,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: assign task to lesson",
         "operationId": "kyaAssignTaskToLesson",
         "parameters": [
@@ -16166,6 +16297,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: assign many tasks to lesson",
         "operationId": "kyaAssignManyTasksToLesson",
         "parameters": [
@@ -16238,6 +16370,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list assigned tasks",
         "operationId": "kyaListAssignedTasks",
         "parameters": [
@@ -16305,6 +16438,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list available tasks",
         "operationId": "kyaListAvailableTasks",
         "parameters": [
@@ -16380,6 +16514,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: remove many tasks from lesson",
         "operationId": "kyaRemoveManyTasksFromLesson",
         "parameters": [
@@ -16452,6 +16587,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: remove task from lesson",
         "operationId": "kyaRemoveTaskFromLesson",
         "parameters": [
@@ -16510,6 +16646,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: create user lesson progress",
         "operationId": "kyaCreateUserLessonProgress",
         "responses": {
@@ -16589,6 +16726,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list user lesson progress",
         "operationId": "kyaListUserLessonProgress_2",
         "parameters": [
@@ -16664,6 +16802,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: sync user lesson progress",
         "operationId": "kyaSyncUserLessonProgress",
         "parameters": [
@@ -16758,6 +16897,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: delete user lesson progress",
         "operationId": "kyaDeleteUserLessonProgress",
         "parameters": [
@@ -16804,6 +16944,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: update user lesson progress",
         "operationId": "kyaUpdateUserLessonProgress",
         "parameters": [
@@ -16895,6 +17036,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list user lesson progress",
         "operationId": "kyaListUserLessonProgress",
         "parameters": [
@@ -16960,6 +17102,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list quizzes",
         "operationId": "kyaListQuizzes",
         "parameters": [
@@ -17033,6 +17176,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: create quiz",
         "operationId": "kyaCreateQuiz",
         "responses": {
@@ -17101,6 +17245,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list answers",
         "operationId": "kyaListAnswers",
         "parameters": [
@@ -17166,6 +17311,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: create answer",
         "operationId": "kyaCreateAnswer",
         "responses": {
@@ -17226,6 +17372,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: update answer",
         "operationId": "kyaUpdateAnswer",
         "parameters": [
@@ -17295,6 +17442,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: delete answer",
         "operationId": "kyaDeleteAnswer",
         "parameters": [
@@ -17341,6 +17489,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list answers",
         "operationId": "kyaListAnswers_2",
         "parameters": [
@@ -17408,6 +17557,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: create user quiz progress",
         "operationId": "kyaCreateUserQuizProgress",
         "responses": {
@@ -17483,6 +17633,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: sync user quiz progress",
         "operationId": "kyaSyncUserQuizProgress",
         "parameters": [
@@ -17577,6 +17728,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: delete user quiz progress",
         "operationId": "kyaDeleteUserQuizProgress",
         "parameters": [
@@ -17623,6 +17775,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: update user quiz progress",
         "operationId": "kyaUpdateUserQuizProgress",
         "parameters": [
@@ -17710,6 +17863,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list user quiz progress",
         "operationId": "kyaListUserQuizProgress",
         "parameters": [
@@ -17775,6 +17929,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list questions",
         "operationId": "kyaListQuestions",
         "parameters": [
@@ -17840,6 +17995,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: create question",
         "operationId": "kyaCreateQuestion",
         "responses": {
@@ -17903,6 +18059,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: update question",
         "operationId": "kyaUpdateQuestion",
         "parameters": [
@@ -17971,6 +18128,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: delete question",
         "operationId": "kyaDeleteQuestion",
         "parameters": [
@@ -18017,6 +18175,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list questions",
         "operationId": "kyaListQuestions_2",
         "parameters": [
@@ -18084,6 +18243,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list quizzes",
         "operationId": "kyaListQuizzes_2",
         "parameters": [
@@ -18157,6 +18317,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: assign many answers to question",
         "operationId": "kyaAssignManyAnswersToQuestion",
         "parameters": [
@@ -18229,6 +18390,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: remove many answers from question",
         "operationId": "kyaRemoveManyAnswersFromQuestion",
         "parameters": [
@@ -18301,6 +18463,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: update quiz",
         "operationId": "kyaUpdateQuiz",
         "parameters": [
@@ -18373,6 +18536,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: delete quiz",
         "operationId": "kyaDeleteQuiz",
         "parameters": [
@@ -18419,6 +18583,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list quizzes",
         "operationId": "kyaListQuizzes_3",
         "parameters": [
@@ -18486,6 +18651,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: assign many questions to quiz",
         "operationId": "kyaAssignManyQuestionsToQuiz",
         "parameters": [
@@ -18558,6 +18724,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: remove many questions from quiz",
         "operationId": "kyaRemoveManyQuestionsFromQuiz",
         "parameters": [
@@ -18630,6 +18797,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list task",
         "operationId": "kyaListTask",
         "parameters": [
@@ -18695,6 +18863,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: create task",
         "operationId": "kyaCreateTask",
         "responses": {
@@ -18764,6 +18933,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: update task",
         "operationId": "kyaUpdateTask",
         "parameters": [
@@ -18837,6 +19007,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: delete task",
         "operationId": "kyaDeleteTask",
         "parameters": [
@@ -18883,6 +19054,7 @@
         "tags": [
           "kya"
         ],
+        "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list task",
         "operationId": "kyaListTask_2",
         "parameters": [
@@ -18950,6 +19122,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: update activity",
         "operationId": "learnUpdateActivity",
         "parameters": [
@@ -19026,6 +19199,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: delete activity",
         "operationId": "learnDeleteActivity",
         "parameters": [
@@ -19073,6 +19247,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: list courses",
         "operationId": "learnListCourses",
         "responses": {
@@ -19104,6 +19279,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: create course",
         "operationId": "learnCreateCourse",
         "responses": {
@@ -19176,6 +19352,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: get course",
         "operationId": "learnGetCourse",
         "parameters": [
@@ -19219,6 +19396,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: update course",
         "operationId": "learnUpdateCourse",
         "parameters": [
@@ -19288,6 +19466,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: delete course",
         "operationId": "learnDeleteCourse",
         "parameters": [
@@ -19335,6 +19514,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: add unit",
         "operationId": "learnAddUnit",
         "parameters": [
@@ -19410,6 +19590,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: clear leaderboard",
         "operationId": "learnClearLeaderboard",
         "parameters": [
@@ -19484,6 +19665,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: delete guest progress",
         "operationId": "learnDeleteGuestProgress",
         "parameters": [
@@ -19531,6 +19713,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: update lesson",
         "operationId": "learnUpdateLesson",
         "parameters": [
@@ -19607,6 +19790,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: delete lesson",
         "operationId": "learnDeleteLesson",
         "parameters": [
@@ -19654,6 +19838,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: add activity",
         "operationId": "learnAddActivity",
         "parameters": [
@@ -19737,6 +19922,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: update unit",
         "operationId": "learnUpdateUnit",
         "parameters": [
@@ -19805,6 +19991,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: delete unit",
         "operationId": "learnDeleteUnit",
         "parameters": [
@@ -19852,6 +20039,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: add lesson",
         "operationId": "learnAddLesson",
         "parameters": [
@@ -19935,6 +20123,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: get catalog",
         "operationId": "learnGetCatalog",
         "parameters": [
@@ -19981,6 +20170,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: list certificates",
         "operationId": "learnListCertificates",
         "responses": {
@@ -20014,6 +20204,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: issue certificate",
         "operationId": "learnIssueCertificate",
         "responses": {
@@ -20086,6 +20277,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: verify certificate",
         "operationId": "learnVerifyCertificate",
         "parameters": [
@@ -20129,6 +20321,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: get leaderboard",
         "operationId": "learnGetLeaderboard",
         "parameters": [
@@ -20185,6 +20378,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: get lesson",
         "operationId": "learnGetLesson",
         "parameters": [
@@ -20230,6 +20424,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: get progress",
         "operationId": "learnGetProgress",
         "responses": {
@@ -20262,6 +20457,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: get course progress",
         "operationId": "learnGetCourseProgress",
         "responses": {
@@ -20295,6 +20491,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: update lesson progress",
         "operationId": "learnUpdateLessonProgress",
         "parameters": [
@@ -20410,6 +20607,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: link guest progress",
         "operationId": "learnLinkGuestProgress",
         "responses": {
@@ -20468,6 +20666,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: sync progress",
         "operationId": "learnSyncProgress",
         "responses": {
@@ -20542,6 +20741,7 @@
         "tags": [
           "learn"
         ],
+        "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: create anonymous session",
         "operationId": "learnCreateAnonymousSession",
         "responses": {
@@ -20624,6 +20824,7 @@
         "tags": [
           "locations"
         ],
+        "x-apidog-folder": "device-registry/locations",
         "summary": "Locations: register",
         "operationId": "locationsRegister",
         "responses": {
@@ -20734,6 +20935,7 @@
         "tags": [
           "locations"
         ],
+        "x-apidog-folder": "device-registry/locations",
         "summary": "Locations: list",
         "operationId": "locationsList",
         "parameters": [
@@ -20832,6 +21034,7 @@
         "tags": [
           "locations"
         ],
+        "x-apidog-folder": "device-registry/locations",
         "summary": "Locations: update",
         "operationId": "locationsUpdate",
         "parameters": [
@@ -20948,6 +21151,7 @@
         "tags": [
           "locations"
         ],
+        "x-apidog-folder": "device-registry/locations",
         "summary": "Locations: delete",
         "operationId": "locationsDelete",
         "parameters": [
@@ -20998,6 +21202,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list low cost",
         "operationId": "devicesListLowCost",
         "parameters": [
@@ -21211,6 +21416,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list",
         "operationId": "measurementsList",
         "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
@@ -21446,6 +21652,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list by cohort",
         "operationId": "measurementsListByCohort_2",
         "parameters": [
@@ -21619,6 +21826,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list by cohort historical",
         "operationId": "measurementsListByCohortHistorical",
         "parameters": [
@@ -21792,6 +22000,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list by cohort",
         "operationId": "measurementsListByCohort",
         "parameters": [
@@ -21965,6 +22174,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list",
         "operationId": "measurementsList_3",
         "parameters": [
@@ -22140,6 +22350,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list historical",
         "operationId": "measurementsListHistorical_3",
         "parameters": [
@@ -22315,6 +22526,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list recent",
         "operationId": "measurementsListRecent_4",
         "parameters": [
@@ -22490,6 +22702,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list by grid",
         "operationId": "measurementsListByGrid_2",
         "parameters": [
@@ -22665,6 +22878,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list by grid historical",
         "operationId": "measurementsListByGridHistorical",
         "parameters": [
@@ -22840,6 +23054,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list by grid",
         "operationId": "measurementsListByGrid",
         "parameters": [
@@ -23015,6 +23230,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list historical",
         "operationId": "measurementsListHistorical",
         "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
@@ -23250,6 +23466,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list recent",
         "operationId": "measurementsListRecent_2",
         "parameters": [
@@ -23452,6 +23669,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list by lat long",
         "operationId": "measurementsListByLatLong",
         "parameters": [
@@ -23639,6 +23857,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list recent",
         "operationId": "measurementsListRecent",
         "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
@@ -23874,6 +24093,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list",
         "operationId": "measurementsList_2",
         "parameters": [
@@ -24049,6 +24269,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list averages",
         "operationId": "measurementsListAverages",
         "parameters": [
@@ -24221,6 +24442,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list historical",
         "operationId": "measurementsListHistorical_2",
         "parameters": [
@@ -24396,6 +24618,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list recent",
         "operationId": "measurementsListRecent_3",
         "parameters": [
@@ -24571,6 +24794,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list averages v2",
         "operationId": "measurementsListAveragesV2",
         "parameters": [
@@ -24743,6 +24967,7 @@
         "tags": [
           "measurements"
         ],
+        "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list averages v3",
         "operationId": "measurementsListAveragesV3",
         "parameters": [
@@ -24915,6 +25140,7 @@
         "tags": [
           "metadata"
         ],
+        "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList_3",
         "parameters": [
@@ -24980,6 +25206,7 @@
         "tags": [
           "metadata"
         ],
+        "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList_7",
         "parameters": [
@@ -25053,6 +25280,7 @@
         "tags": [
           "metadata"
         ],
+        "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList_4",
         "parameters": [
@@ -25118,6 +25346,7 @@
         "tags": [
           "metadata"
         ],
+        "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList_8",
         "parameters": [
@@ -25193,6 +25422,7 @@
         "tags": [
           "metadata"
         ],
+        "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList_2",
         "parameters": [
@@ -25258,6 +25488,7 @@
         "tags": [
           "metadata"
         ],
+        "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList_6",
         "parameters": [
@@ -25333,6 +25564,7 @@
         "tags": [
           "metadata"
         ],
+        "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: find route directions",
         "operationId": "metadataFindRouteDirections",
         "responses": {
@@ -25408,6 +25640,7 @@
         "tags": [
           "metadata"
         ],
+        "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: find nearest locations",
         "operationId": "metadataFindNearestLocations",
         "responses": {
@@ -25493,6 +25726,7 @@
         "tags": [
           "metadata"
         ],
+        "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList",
         "parameters": [
@@ -25558,6 +25792,7 @@
         "tags": [
           "metadata"
         ],
+        "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList_5",
         "parameters": [
@@ -25633,6 +25868,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: migrate devices for claiming",
         "operationId": "devicesMigrateDevicesForClaiming",
         "responses": {
@@ -25679,6 +25915,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list mobile",
         "operationId": "devicesListMobile",
         "parameters": [
@@ -25892,6 +26129,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get mobile devices metadata analysis",
         "operationId": "devicesGetMobileDevicesMetadataAnalysis",
         "parameters": [
@@ -25951,6 +26189,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get my devices",
         "operationId": "devicesGetMyDevices",
         "parameters": [
@@ -26058,6 +26297,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get my impact",
         "operationId": "devicesGetMyImpact",
         "parameters": [
@@ -26115,6 +26355,7 @@
         "tags": [
           "network-coverage"
         ],
+        "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: list",
         "operationId": "networkCoverageList",
         "parameters": [
@@ -26208,6 +26449,7 @@
         "tags": [
           "network-coverage"
         ],
+        "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: list cities",
         "operationId": "networkCoverageListCities",
         "parameters": [
@@ -26255,6 +26497,7 @@
         "tags": [
           "network-coverage"
         ],
+        "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: upsert city",
         "operationId": "networkCoverageUpsertCity",
         "responses": {
@@ -26342,6 +26585,7 @@
         "tags": [
           "network-coverage"
         ],
+        "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: delete city",
         "operationId": "networkCoverageDeleteCity",
         "parameters": [
@@ -26391,6 +26635,7 @@
         "tags": [
           "network-coverage"
         ],
+        "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: get country monitors",
         "operationId": "networkCoverageGetCountryMonitors",
         "parameters": [
@@ -26484,6 +26729,7 @@
         "tags": [
           "network-coverage"
         ],
+        "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: export csv",
         "operationId": "networkCoverageExportCsv",
         "parameters": [
@@ -26574,6 +26820,7 @@
         "tags": [
           "network-coverage"
         ],
+        "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: export pdf",
         "operationId": "networkCoverageExportPdf",
         "parameters": [
@@ -26664,6 +26911,7 @@
         "tags": [
           "network-coverage"
         ],
+        "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: impact",
         "operationId": "networkCoverageImpact",
         "parameters": [
@@ -26744,6 +26992,7 @@
         "tags": [
           "network-coverage"
         ],
+        "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: get monitor",
         "operationId": "networkCoverageGetMonitor",
         "parameters": [
@@ -26806,6 +27055,7 @@
         "tags": [
           "network-coverage"
         ],
+        "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: upsert registry",
         "operationId": "networkCoverageUpsertRegistry",
         "responses": {
@@ -26973,6 +27223,7 @@
         "tags": [
           "network-coverage"
         ],
+        "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: delete registry",
         "operationId": "networkCoverageDeleteRegistry",
         "parameters": [
@@ -27022,6 +27273,7 @@
         "tags": [
           "network-coverage"
         ],
+        "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: soft delete registry",
         "operationId": "networkCoverageSoftDeleteRegistry",
         "parameters": [
@@ -27071,6 +27323,7 @@
         "tags": [
           "network-creation-requests"
         ],
+        "x-apidog-folder": "device-registry/network-creation-requests",
         "summary": "Network creation requests: create request",
         "operationId": "networkCreationRequestsCreateRequest",
         "responses": {
@@ -27158,6 +27411,7 @@
         "tags": [
           "network-creation-requests"
         ],
+        "x-apidog-folder": "device-registry/network-creation-requests",
         "summary": "Network creation requests: list requests",
         "operationId": "networkCreationRequestsListRequests",
         "parameters": [
@@ -27257,6 +27511,7 @@
         "tags": [
           "network-creation-requests"
         ],
+        "x-apidog-folder": "device-registry/network-creation-requests",
         "summary": "Network creation requests: get request",
         "operationId": "networkCreationRequestsGetRequest",
         "parameters": [
@@ -27319,6 +27574,7 @@
         "tags": [
           "network-creation-requests"
         ],
+        "x-apidog-folder": "device-registry/network-creation-requests",
         "summary": "Network creation requests: approve request",
         "operationId": "networkCreationRequestsApproveRequest",
         "parameters": [
@@ -27395,6 +27651,7 @@
         "tags": [
           "network-creation-requests"
         ],
+        "x-apidog-folder": "device-registry/network-creation-requests",
         "summary": "Network creation requests: deny request",
         "operationId": "networkCreationRequestsDenyRequest",
         "parameters": [
@@ -27471,6 +27728,7 @@
         "tags": [
           "network-creation-requests"
         ],
+        "x-apidog-folder": "device-registry/network-creation-requests",
         "summary": "Network creation requests: review request",
         "operationId": "networkCreationRequestsReviewRequest",
         "parameters": [
@@ -27547,6 +27805,7 @@
         "tags": [
           "network-status"
         ],
+        "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: create",
         "operationId": "networkStatusCreate",
         "responses": {
@@ -27644,6 +27903,7 @@
         "tags": [
           "network-status"
         ],
+        "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: list",
         "operationId": "networkStatusList",
         "parameters": [
@@ -27768,6 +28028,7 @@
         "tags": [
           "network-status"
         ],
+        "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: get network breakdown",
         "operationId": "networkStatusGetNetworkBreakdown",
         "parameters": [
@@ -27829,6 +28090,7 @@
         "tags": [
           "network-status"
         ],
+        "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: get cohort breakdown",
         "operationId": "networkStatusGetCohortBreakdown",
         "parameters": [
@@ -27890,6 +28152,7 @@
         "tags": [
           "network-status"
         ],
+        "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: get recent alerts",
         "operationId": "networkStatusGetRecentAlerts",
         "parameters": [
@@ -27959,6 +28222,7 @@
         "tags": [
           "network-status"
         ],
+        "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: get statistics",
         "operationId": "networkStatusGetStatistics",
         "parameters": [
@@ -28037,6 +28301,7 @@
         "tags": [
           "network-status"
         ],
+        "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: get hourly trends",
         "operationId": "networkStatusGetHourlyTrends",
         "parameters": [
@@ -28115,6 +28380,7 @@
         "tags": [
           "network-status"
         ],
+        "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: get uptime summary",
         "operationId": "networkStatusGetUptimeSummary",
         "parameters": [
@@ -28184,6 +28450,7 @@
         "tags": [
           "networks"
         ],
+        "x-apidog-folder": "device-registry/networks",
         "summary": "Networks: create network",
         "operationId": "networksCreateNetwork",
         "responses": {
@@ -28263,6 +28530,7 @@
         "tags": [
           "networks"
         ],
+        "x-apidog-folder": "device-registry/networks",
         "summary": "Networks: list networks",
         "operationId": "networksListNetworks",
         "parameters": [
@@ -28328,6 +28596,7 @@
         "tags": [
           "networks"
         ],
+        "x-apidog-folder": "device-registry/networks",
         "summary": "Networks: get network directory",
         "operationId": "networksGetNetworkDirectory",
         "parameters": [
@@ -28397,6 +28666,7 @@
         "tags": [
           "networks"
         ],
+        "x-apidog-folder": "device-registry/networks",
         "summary": "Networks: get network",
         "operationId": "networksGetNetwork",
         "parameters": [
@@ -28448,6 +28718,7 @@
         "tags": [
           "networks"
         ],
+        "x-apidog-folder": "device-registry/networks",
         "summary": "Networks: update network",
         "operationId": "networksUpdateNetwork",
         "parameters": [
@@ -28499,6 +28770,7 @@
         "tags": [
           "networks"
         ],
+        "x-apidog-folder": "device-registry/networks",
         "summary": "Networks: delete network",
         "operationId": "networksDeleteNetwork",
         "parameters": [
@@ -28552,6 +28824,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list orphaned devices",
         "operationId": "devicesListOrphanedDevices",
         "parameters": [
@@ -28608,6 +28881,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: prepare bulk devices for shipping",
         "operationId": "devicesPrepareBulkDevicesForShipping",
         "responses": {
@@ -28661,6 +28935,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: prepare device for shipping",
         "operationId": "devicesPrepareDeviceForShipping",
         "responses": {
@@ -28726,6 +29001,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: generate claim qrcode",
         "operationId": "devicesGenerateClaimQRCode",
         "parameters": [
@@ -28801,6 +29077,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: generate qrcode",
         "operationId": "devicesGenerateQRCode",
         "parameters": [
@@ -28892,6 +29169,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/best-air-quality",
         "operationId": "get__api_v2_devices_readings_best_air_quality",
         "parameters": [
@@ -28987,6 +29265,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/cohorts/{cohort_id}/representative",
         "operationId": "get__api_v2_devices_readings_cohorts_cohort_id_representative",
         "parameters": [
@@ -29036,6 +29315,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "POST /api/v2/devices/readings/comparisons",
         "operationId": "post__api_v2_devices_readings_comparisons",
         "responses": {
@@ -29103,6 +29383,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/fetchAndStoreData",
         "operationId": "get__api_v2_devices_readings_fetchAndStoreData",
         "parameters": [
@@ -29159,6 +29440,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/grids/{grid_id}/representative",
         "operationId": "get__api_v2_devices_readings_grids_grid_id_representative",
         "parameters": [
@@ -29208,6 +29490,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/map",
         "operationId": "get__api_v2_devices_readings_map",
         "parameters": [
@@ -29254,6 +29537,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/map/test",
         "operationId": "get__api_v2_devices_readings_map_test",
         "parameters": [
@@ -29303,6 +29587,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/nearest",
         "operationId": "get__api_v2_devices_readings_nearest",
         "parameters": [
@@ -29397,6 +29682,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/rankings",
         "operationId": "get__api_v2_devices_readings_rankings",
         "parameters": [
@@ -29481,6 +29767,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/rankings/countries",
         "operationId": "get__api_v2_devices_readings_rankings_countries",
         "responses": {
@@ -29517,6 +29804,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/rankings/history",
         "operationId": "get__api_v2_devices_readings_rankings_history",
         "parameters": [
@@ -29599,6 +29887,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/recent",
         "operationId": "get__api_v2_devices_readings_recent",
         "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
@@ -29836,6 +30125,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "POST /api/v2/devices/readings/recent",
         "operationId": "post__api_v2_devices_readings_recent",
         "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
@@ -30100,6 +30390,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/sites/{site_id}/averages",
         "operationId": "get__api_v2_devices_readings_sites_site_id_averages",
         "parameters": [
@@ -30269,6 +30560,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/sites/{site_id}/hourly",
         "operationId": "get__api_v2_devices_readings_sites_site_id_hourly",
         "parameters": [
@@ -30325,6 +30617,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/worst/devices",
         "operationId": "get__api_v2_devices_readings_worst_devices",
         "description": "At least one of cohort_id or device_id is required. You cannot provide both cohort_id and device_id",
@@ -30380,6 +30673,7 @@
         "tags": [
           "readings"
         ],
+        "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/worst/sites",
         "operationId": "get__api_v2_devices_readings_worst_sites",
         "description": "At least one of grid_id or site_id is required. You cannot provide both grid_id and site_id",
@@ -30435,6 +30729,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: refresh",
         "operationId": "devicesRefresh",
         "parameters": [
@@ -30504,6 +30799,7 @@
         "tags": [
           "sdg-pm-annual"
         ],
+        "x-apidog-folder": "device-registry/sdg-pm-annual",
         "summary": "Sdg pm annual: create city",
         "operationId": "sdgPmAnnualCreateCity",
         "responses": {
@@ -30610,6 +30906,7 @@
         "tags": [
           "sdg-pm-annual"
         ],
+        "x-apidog-folder": "device-registry/sdg-pm-annual",
         "summary": "Sdg pm annual: list cities",
         "operationId": "sdgPmAnnualListCities",
         "parameters": [
@@ -30696,6 +30993,7 @@
         "tags": [
           "sdg-pm-annual"
         ],
+        "x-apidog-folder": "device-registry/sdg-pm-annual",
         "summary": "Sdg pm annual: upload cities",
         "operationId": "sdgPmAnnualUploadCities",
         "parameters": [
@@ -30759,6 +31057,7 @@
         "tags": [
           "sdg-pm-annual"
         ],
+        "x-apidog-folder": "device-registry/sdg-pm-annual",
         "summary": "Sdg pm annual: list city sites",
         "operationId": "sdgPmAnnualListCitySites",
         "parameters": [
@@ -30837,6 +31136,7 @@
         "tags": [
           "sdg-pm-annual"
         ],
+        "x-apidog-folder": "device-registry/sdg-pm-annual",
         "summary": "Sdg pm annual: list population weights",
         "operationId": "sdgPmAnnualListPopulationWeights",
         "parameters": [
@@ -30912,6 +31212,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: create shipping batch",
         "operationId": "devicesCreateShippingBatch",
         "responses": {
@@ -30981,6 +31282,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list shipping batches",
         "operationId": "devicesListShippingBatches",
         "parameters": [
@@ -31022,6 +31324,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get shipping batch details",
         "operationId": "devicesGetShippingBatchDetails",
         "parameters": [
@@ -31073,6 +31376,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: remove devices from shipping batch",
         "operationId": "devicesRemoveDevicesFromShippingBatch",
         "parameters": [
@@ -31143,6 +31447,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get shipping preparation status",
         "operationId": "devicesGetShippingPreparationStatus",
         "parameters": [
@@ -31173,6 +31478,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list",
         "operationId": "sitesList",
         "parameters": [
@@ -31363,6 +31669,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: register",
         "operationId": "sitesRegister",
         "responses": {
@@ -31459,6 +31766,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: update",
         "operationId": "sitesUpdate",
         "parameters": [
@@ -31575,6 +31883,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: delete",
         "operationId": "sitesDelete",
         "parameters": [
@@ -31644,6 +31953,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: create approximate coordinates",
         "operationId": "sitesCreateApproximateCoordinates",
         "responses": {
@@ -31706,6 +32016,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: create approximate coordinates",
         "operationId": "sitesCreateApproximateCoordinates_2",
         "parameters": [
@@ -31785,6 +32096,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: update many sites",
         "operationId": "sitesUpdateManySites",
         "responses": {
@@ -31883,6 +32195,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: generate metadata",
         "operationId": "sitesGenerateMetadata",
         "responses": {
@@ -31947,6 +32260,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: get my sites",
         "operationId": "sitesGetMySites",
         "parameters": [
@@ -32023,6 +32337,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: find nearest site",
         "operationId": "sitesFindNearestSite",
         "parameters": [
@@ -32153,6 +32468,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list for comparison picker",
         "operationId": "sitesListForComparisonPicker",
         "parameters": [
@@ -32266,6 +32582,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: refresh",
         "operationId": "sitesRefresh",
         "parameters": [
@@ -32335,6 +32652,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list data available sites",
         "operationId": "sitesListDataAvailableSites",
         "parameters": [
@@ -32527,6 +32845,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list not transmitting sites",
         "operationId": "sitesListNotTransmittingSites",
         "parameters": [
@@ -32719,6 +33038,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list operational sites",
         "operationId": "sitesListOperationalSites",
         "parameters": [
@@ -32911,6 +33231,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list transmitting sites",
         "operationId": "sitesListTransmittingSites",
         "parameters": [
@@ -33103,6 +33424,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list summary",
         "operationId": "sitesListSummary",
         "parameters": [
@@ -33295,6 +33617,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: get site count summary",
         "operationId": "sitesGetSiteCountSummary",
         "parameters": [
@@ -33363,6 +33686,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list weather stations",
         "operationId": "sitesListWeatherStations",
         "parameters": [
@@ -33420,6 +33744,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list nearest weather station",
         "operationId": "sitesListNearestWeatherStation",
         "parameters": [
@@ -33506,6 +33831,7 @@
         "tags": [
           "sites"
         ],
+        "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: get site details by id",
         "operationId": "sitesGetSiteDetailsById",
         "parameters": [
@@ -33557,6 +33883,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: create on platform",
         "operationId": "devicesCreateOnPlatform",
         "responses": {
@@ -33759,6 +34086,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: delete on platform",
         "operationId": "devicesDeleteOnPlatform",
         "parameters": [
@@ -33828,6 +34156,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: update on platform",
         "operationId": "devicesUpdateOnPlatform",
         "parameters": [
@@ -34064,6 +34393,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: bulk create on platform",
         "operationId": "devicesBulkCreateOnPlatform",
         "responses": {
@@ -34201,6 +34531,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list static",
         "operationId": "devicesListStatic",
         "parameters": [
@@ -34414,6 +34745,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list data available devices",
         "operationId": "devicesListDataAvailableDevices",
         "parameters": [
@@ -34627,6 +34959,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list not transmitting devices",
         "operationId": "devicesListNotTransmittingDevices",
         "parameters": [
@@ -34840,6 +35173,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list operational devices",
         "operationId": "devicesListOperationalDevices",
         "parameters": [
@@ -35053,6 +35387,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list transmitting devices",
         "operationId": "devicesListTransmittingDevices",
         "parameters": [
@@ -35266,6 +35601,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list summary",
         "operationId": "devicesListSummary",
         "parameters": [
@@ -35479,6 +35815,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get device count summary",
         "operationId": "devicesGetDeviceCountSummary",
         "parameters": [
@@ -35544,6 +35881,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: switch organization context",
         "operationId": "devicesSwitchOrganizationContext",
         "parameters": [
@@ -35596,6 +35934,7 @@
         "tags": [
           "tips"
         ],
+        "x-apidog-folder": "device-registry/tips",
         "summary": "Tips: list",
         "operationId": "tipsList",
         "parameters": [
@@ -35693,6 +36032,7 @@
         "tags": [
           "tips"
         ],
+        "x-apidog-folder": "device-registry/tips",
         "summary": "Tips: create",
         "operationId": "tipsCreate",
         "responses": {
@@ -35776,6 +36116,7 @@
         "tags": [
           "tips"
         ],
+        "x-apidog-folder": "device-registry/tips",
         "summary": "Tips: update",
         "operationId": "tipsUpdate",
         "parameters": [
@@ -35860,6 +36201,7 @@
         "tags": [
           "tips"
         ],
+        "x-apidog-folder": "device-registry/tips",
         "summary": "Tips: delete",
         "operationId": "tipsDelete",
         "parameters": [
@@ -35908,6 +36250,7 @@
         "tags": [
           "tips"
         ],
+        "x-apidog-folder": "device-registry/tips",
         "summary": "Tips: bulk update",
         "operationId": "tipsBulkUpdate",
         "responses": {
@@ -36018,6 +36361,7 @@
         "tags": [
           "tips"
         ],
+        "x-apidog-folder": "device-registry/tips",
         "summary": "Tips: remove invalid tips",
         "operationId": "tipsRemoveInvalidTips",
         "responses": {
@@ -36056,6 +36400,7 @@
         "tags": [
           "tips"
         ],
+        "x-apidog-folder": "device-registry/tips",
         "summary": "Tips: migrate tag lines",
         "operationId": "tipsMigrateTagLines",
         "responses": {
@@ -36092,6 +36437,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: transfer device",
         "operationId": "devicesTransferDevice",
         "responses": {
@@ -36166,6 +36512,7 @@
         "tags": [
           "uptime"
         ],
+        "x-apidog-folder": "device-registry/uptime",
         "summary": "Uptime: get device battery",
         "operationId": "uptimeGetDeviceBattery",
         "parameters": [
@@ -36267,6 +36614,7 @@
         "tags": [
           "uptime"
         ],
+        "x-apidog-folder": "device-registry/uptime",
         "summary": "Uptime: get device uptime",
         "operationId": "uptimeGetDeviceUptime",
         "parameters": [
@@ -36365,6 +36713,7 @@
         "tags": [
           "uptime"
         ],
+        "x-apidog-folder": "device-registry/uptime",
         "summary": "Uptime: get device uptime diagnostics",
         "operationId": "uptimeGetDeviceUptimeDiagnostics",
         "responses": {
@@ -36404,6 +36753,7 @@
         "tags": [
           "uptime"
         ],
+        "x-apidog-folder": "device-registry/uptime",
         "summary": "GET /api/v2/devices/uptime/health",
         "operationId": "get__api_v2_devices_uptime_health",
         "parameters": [
@@ -36445,6 +36795,7 @@
         "tags": [
           "uptime"
         ],
+        "x-apidog-folder": "device-registry/uptime",
         "summary": "Uptime: get device uptime leaderboard",
         "operationId": "uptimeGetDeviceUptimeLeaderboard",
         "parameters": [
@@ -36543,6 +36894,7 @@
         "tags": [
           "uptime"
         ],
+        "x-apidog-folder": "device-registry/uptime",
         "summary": "Uptime: get network uptime leaderboard",
         "operationId": "uptimeGetNetworkUptimeLeaderboard",
         "parameters": [
@@ -36641,6 +36993,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get user organizations",
         "operationId": "devicesGetUserOrganizations",
         "parameters": [
@@ -36673,6 +37026,7 @@
         "tags": [
           "devices"
         ],
+        "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get device details by id",
         "operationId": "devicesGetDeviceDetailsById",
         "parameters": [

@@ -59,6 +59,7 @@ require("module-alias")(SERVICE_ROOT);
 const OUTPUT = path.join(SERVICE_ROOT, "docs", "openapi.json");
 const OVERRIDES = path.join(SERVICE_ROOT, "docs", "openapi.overrides.json");
 const BASE_PATH = "/api/v2/devices";
+const SERVICE_NAME = "device-registry";
 const CHECK_MODE = process.argv.includes("--check");
 
 // Fields that must never appear in generated docs (tenant is optional and
@@ -906,6 +907,9 @@ function buildSpec(analyzer) {
 
           const operation = {
             tags: [entry.name],
+            // Apidog's folder for the endpoint on import. Led by the service
+            // name, because services share tag names within one project.
+            "x-apidog-folder": `${SERVICE_NAME}/${entry.name}`,
             summary: controllerName
               ? `${humanize(entry.name)}: ${humanize(controllerName).toLowerCase()}`
               : `${method.toUpperCase()} ${fullPath}`,

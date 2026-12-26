@@ -5,25 +5,20 @@ const logger = log4js.getLogger(
 );
 const deviceUtil = require("@utils/device.util");
 const networkStatusUtil = require("@utils/network-status.util");
-const NetworkStatusAlertModel = require("@models/NetworkStatusAlert");
 const { getSchedule, LogThrottleManager } = require("@utils/common");
 const cron = require("node-cron");
 const { logObject, logText } = require("@utils/shared");
-const moment = require("moment-timezone");
 
 const TIMEZONE = constants.TIMEZONE || "Africa/Kampala";
 const UPTIME_THRESHOLD = 35;
 const CRITICAL_THRESHOLD = 50; // New threshold for critical status
 
-// Job identification - SEPARATE NAMES FOR EACH JOB
+// Job identification. Statistics on these checks are in the weekly Slack
+// summary (weekly-slack-summary-job).
 const MAIN_JOB_NAME = "network-status-check-job";
-const SUMMARY_JOB_NAME = "network-status-summary-job";
 const MAIN_JOB_SCHEDULE = getSchedule("37 */2 * * *", constants.ENVIRONMENT); // At minute 37 (or offset) of every 2nd hour (staggered off :30, shared by several other every-2h jobs and the every-hour precompute-activities-job)
-const SUMMARY_JOB_SCHEDULE = getSchedule("16 8 * * *", constants.ENVIRONMENT); // At 8:16 AM (or offset) every day (staggered off :00, shared by daily-activity-summary-job and update-grid-flags-job's 08:00 run)
 let currentMainJobPromise = null;
-let currentSummaryJobPromise = null;
 const MAIN_JOB_LOG_TYPE = "network-status-check";
-const SUMMARY_JOB_LOG_TYPE = "network-status-summary";
 
 const logThrottleManager = new LogThrottleManager();
 
@@ -210,81 +205,6 @@ const checkNetworkStatus = async () => {
   }
 };
 
-// Function to get network status summary for the day
-const dailyNetworkStatusSummary = async () => {
-  // Restrict job to run only in production
-  if (constants.ENVIRONMENT !== "PRODUCTION ENVIRONMENT") {
-    return;
-  }
-
-  try {
-    // Check if job should stop (for graceful shutdown)
-    if (global.isShuttingDown) {
-      logText(`${SUMMARY_JOB_NAME} stopping due to application shutdown`);
-      return;
-    }
-
-    const yesterday = moment.tz(TIMEZONE).subtract(1, "day").startOf("day").toDate();
-    const today = moment.tz(TIMEZONE).startOf("day").toDate();
-
-    const filter = {
-      checked_at: {
-        $gte: yesterday,
-        $lt: today,
-      },
-    };
-
-    const statistics = await NetworkStatusAlertModel("airqo").getStatistics({
-      filter,
-    });
-
-    if (statistics.success && statistics.data.length > 0) {
-      const stats = statistics.data[0];
-      const avgOp = Math.round(stats.avg_operational_count || 0);
-      const avgTx = Math.round(stats.avg_transmitting_count || 0);
-      const avgDa = Math.round(stats.avg_data_available_count || 0);
-
-      let perNetworkSection = "";
-      try {
-        const networkStats = await NetworkStatusAlertModel("airqo").getStatisticsByNetwork({ filter });
-        if (networkStats && networkStats.success && networkStats.data.length > 0) {
-          const networkLines = networkStats.data.map((n) => {
-            const name = (n._id || "unknown").toUpperCase();
-            const avgNtPct = (n.avg_not_transmitting_percentage || 0).toFixed(2);
-            const maxNtPct = (n.max_not_transmitting_percentage || 0).toFixed(2);
-            const minNtPct = (n.min_not_transmitting_percentage || 0).toFixed(2);
-            const avgOpN = Math.round(n.avg_operational_count || 0);
-            const avgTxN = Math.round(n.avg_transmitting_count || 0);
-            const avgTotal = Math.round(n.avg_total_monitors || 0);
-            return `  • ${name}: Total ~${avgTotal} | Avg Not Tx: ${avgNtPct}% (Max: ${maxNtPct}%, Min: ${minNtPct}%) | Avg Op: ${avgOpN} | Avg Tx: ${avgTxN}`;
-          });
-          perNetworkSection = `\n📡 Per-Network Breakdown:\n${networkLines.join("\n")}`;
-        }
-      } catch (networkStatsError) {
-        logger.warn(`Could not fetch per-network statistics: ${networkStatsError.message}`);
-      }
-
-      const summaryMessage = `
-📊 Daily Network Status Summary (${moment(yesterday).format("YYYY-MM-DD")})
-Total Checks: ${stats.totalAlerts}
-Avg Operational: ${avgOp} | Avg Transmitting: ${avgTx} | Avg Data Available: ${avgDa}
-Avg Not Transmitting %: ${stats.avg_not_transmitting_percentage.toFixed(2)}%
-Max Not Transmitting %: ${stats.max_not_transmitting_percentage.toFixed(2)}%
-Min Not Transmitting %: ${stats.min_not_transmitting_percentage.toFixed(2)}%
-Warning Checks: ${stats.warningCount} | Critical Checks: ${stats.criticalCount}${perNetworkSection}
-      `;
-
-      logText(summaryMessage);
-      logger.warn(summaryMessage);
-    }
-  } catch (error) {
-    logger.error(
-      `🐛🐛 ${SUMMARY_JOB_NAME} Error generating daily summary: ${error.message}`,
-    );
-    logger.error(`🐛🐛 Stack trace: ${error.stack}`);
-  }
-};
-
 // Wrapper functions to handle promises for graceful shutdown
 const mainJobWrapper = async () => {
   try {
@@ -313,58 +233,19 @@ const mainJobWrapper = async () => {
   }
 };
 
-const summaryJobWrapper = async () => {
-  try {
-    const shouldRun = await logThrottleManager.shouldAllowLog(
-      SUMMARY_JOB_LOG_TYPE,
-    );
-    if (!shouldRun) {
-      logText(`Skipping ${SUMMARY_JOB_NAME} execution to prevent duplicates.`);
-      return;
-    }
-  } catch (error) {
-    logger.warn(
-      `Distributed lock check failed for ${SUMMARY_JOB_NAME}: ${error.message}. Proceeding with execution.`,
-    );
-  }
-
-  currentSummaryJobPromise = dailyNetworkStatusSummary();
-  try {
-    await currentSummaryJobPromise;
-  } catch (error) {
-    logger.error(
-      `🐛🐛 Error during ${SUMMARY_JOB_NAME} execution: ${error.message}`,
-    );
-  } finally {
-    currentSummaryJobPromise = null;
-  }
-};
-
-// Create and start BOTH cron jobs
+// Create and start the cron job
 const startNetworkStatusJobs = () => {
   try {
-    // CREATE FIRST JOB - Main network status check
     const mainJobInstance = cron.schedule(MAIN_JOB_SCHEDULE, mainJobWrapper, {
       scheduled: true,
       timezone: TIMEZONE,
     });
-
-    // CREATE SECOND JOB - Daily summary
-    const summaryJobInstance = cron.schedule(
-      SUMMARY_JOB_SCHEDULE,
-      summaryJobWrapper,
-      {
-        scheduled: true,
-        timezone: TIMEZONE,
-      },
-    );
 
     // Initialize global cronJobs if it doesn't exist
     if (!global.cronJobs) {
       global.cronJobs = {};
     }
 
-    // REGISTER FIRST JOB
     global.cronJobs[MAIN_JOB_NAME] = {
       job: mainJobInstance,
       name: MAIN_JOB_NAME,
@@ -394,49 +275,13 @@ const startNetworkStatusJobs = () => {
       },
     };
 
-    // REGISTER SECOND JOB
-    global.cronJobs[SUMMARY_JOB_NAME] = {
-      job: summaryJobInstance,
-      name: SUMMARY_JOB_NAME,
-      schedule: SUMMARY_JOB_SCHEDULE,
-      stop: async () => {
-        logText(`🛑 Stopping ${SUMMARY_JOB_NAME}...`);
-
-        try {
-          // Stop the cron schedule
-          summaryJobInstance.stop();
-          logText(`📅 ${SUMMARY_JOB_NAME} schedule stopped`);
-
-          // Wait for current execution to finish if running
-          if (currentSummaryJobPromise) {
-            logText(
-              `⏳ Waiting for current ${SUMMARY_JOB_NAME} execution to finish...`,
-            );
-            await currentSummaryJobPromise;
-            logText(`✅ Current ${SUMMARY_JOB_NAME} execution completed`);
-          }
-
-          // Remove from global registry
-          delete global.cronJobs[SUMMARY_JOB_NAME];
-        } catch (error) {
-          logger.error(
-            `❌ Error stopping ${SUMMARY_JOB_NAME}: ${error.message}`,
-          );
-        }
-      },
-    };
-
     logText(
       `✅ ${MAIN_JOB_NAME} registered and started (${MAIN_JOB_SCHEDULE})`,
-    );
-    logText(
-      `✅ ${SUMMARY_JOB_NAME} registered and started (${SUMMARY_JOB_SCHEDULE})`,
     );
     logText("Network status job is now running.....");
 
     return {
       mainJob: global.cronJobs[MAIN_JOB_NAME],
-      summaryJob: global.cronJobs[SUMMARY_JOB_NAME],
     };
   } catch (error) {
     logger.error(`❌ Failed to start network status jobs: ${error.message}`);
@@ -448,13 +293,8 @@ const startNetworkStatusJobs = () => {
 const handleShutdown = async (signal) => {
   logText(`📨 Network status jobs received ${signal} signal`);
 
-  // Stop both jobs
   if (global.cronJobs && global.cronJobs[MAIN_JOB_NAME]) {
     await global.cronJobs[MAIN_JOB_NAME].stop();
-  }
-
-  if (global.cronJobs && global.cronJobs[SUMMARY_JOB_NAME]) {
-    await global.cronJobs[SUMMARY_JOB_NAME].stop();
   }
 
   logText(`👋 Network status jobs shutdown complete`);
@@ -484,7 +324,6 @@ process.on("unhandledRejection", (reason, promise) => {
   );
 });
 
-// Start both jobs
 try {
   startNetworkStatusJobs();
   logText(`🎉 Network status jobs initialization complete`);
@@ -496,18 +335,12 @@ try {
 // Export for testing or manual control
 module.exports = {
   MAIN_JOB_NAME,
-  SUMMARY_JOB_NAME,
   MAIN_JOB_SCHEDULE,
-  SUMMARY_JOB_SCHEDULE,
   startNetworkStatusJobs,
   checkNetworkStatus,
-  dailyNetworkStatusSummary,
   stopJobs: async () => {
     if (global.cronJobs && global.cronJobs[MAIN_JOB_NAME]) {
       await global.cronJobs[MAIN_JOB_NAME].stop();
-    }
-    if (global.cronJobs && global.cronJobs[SUMMARY_JOB_NAME]) {
-      await global.cronJobs[SUMMARY_JOB_NAME].stop();
     }
   },
 };
