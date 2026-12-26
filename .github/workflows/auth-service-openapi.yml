@@ -29,8 +29,11 @@ on:
 permissions:
   contents: read
 
+# Only a newer push to the same PR cancels a run. Every staging push gets a run
+# of its own: the next one may not touch auth-service, and so wouldn't upload
+# the spec that a cancelled run was about to.
 concurrency:
-  group: auth-service-openapi-${{ github.event.pull_request.number || github.ref }}
+  group: auth-service-openapi-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -92,14 +95,6 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         run: npm run openapi:generate
 
-      - name: Upload the spec for the API client sync
-        if: steps.changes.outputs.run == 'true' && github.event_name == 'push'
-        uses: actions/upload-artifact@v4
-        with:
-          name: auth-service-openapi
-          path: src/auth-service/docs/openapi.json
-          if-no-files-found: error
-
       # Fails when a new endpoint can't be documented from its code (no
       # validators, or no readable success response) and has no override.
       # --no-config: these tests only read docs/openapi.json, so skip the
@@ -107,6 +102,14 @@ jobs:
       - name: Check documentation coverage
         if: steps.changes.outputs.run == 'true'
         run: npx mocha --no-config scripts/test/ut_generate-openapi.js
+
+      - name: Upload the spec for the API client sync
+        if: steps.changes.outputs.run == 'true' && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: auth-service-openapi
+          path: src/auth-service/docs/openapi.json
+          if-no-files-found: error
 
       - name: Push the regenerated spec, or explain how to update it
         if: steps.changes.outputs.run == 'true'

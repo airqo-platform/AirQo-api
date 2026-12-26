@@ -14,6 +14,7 @@ const TIMEZONE = constants.TIMEZONE || "Africa/Kampala";
 const JOB_NAME = "weekly-slack-summary-job";
 const JOB_SCHEDULE = "0 8 * * 1"; // 8:00 AM every Monday
 const MAX_LISTED = 15;
+// Longer than config/slack-alert-gate.js retries a batch (BATCH_RETRY_MS).
 const BATCH_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Posted directly rather than through a logger, which can't tell whether Slack
@@ -32,23 +33,23 @@ const postToSlack = (text) =>
   });
 
 // Subtracts what was reported, so occurrences counted meanwhile are kept, and
-// drops the batch IDs of pods that no longer exist.
-const subtractReported = ({ _id, suppressed, batches }) => {
-  const old = Object.entries(batches || {}).filter(
-    ([, batch]) => Date.now() - batch.at > BATCH_KEPT_MS,
-  );
-  return {
+// drops the batch IDs of pods long gone, unless replaced since they were read.
+const subtractReported = ({ _id, suppressed, batches }) => [
+  {
     updateOne: {
       filter: { _id, suppressed: { $gte: suppressed } },
-      update: {
-        $inc: { suppressed: -suppressed },
-        ...(old.length > 0 && {
-          $unset: Object.fromEntries(old.map(([id]) => [`batches.${id}`, 1])),
-        }),
-      },
+      update: { $inc: { suppressed: -suppressed } },
     },
-  };
-};
+  },
+  ...Object.entries(batches || {})
+    .filter(([, batch]) => Date.now() - batch.at > BATCH_KEPT_MS)
+    .map(([gateId, { id }]) => ({
+      updateOne: {
+        filter: { _id, [`batches.${gateId}.id`]: id },
+        update: { $unset: { [`batches.${gateId}`]: 1 } },
+      },
+    })),
+];
 
 // Moves records from the first version over to the current expiry rule: its
 // index expired unreported counts, and it left the count out when it was zero.
@@ -103,7 +104,7 @@ const sendWeeklySlackSummary = async (tenant = "airqo") => {
         `${total} more time(s) without being posted here. Full details are in the logs.\n${lines.join("\n")}`,
     );
 
-    await model.bulkWrite(alerts.map(subtractReported));
+    await model.bulkWrite(alerts.flatMap(subtractReported));
   } catch (error) {
     logger.error(`${JOB_NAME} failed: ${error.message}`);
   }

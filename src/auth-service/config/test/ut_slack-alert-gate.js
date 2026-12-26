@@ -193,6 +193,43 @@ describe("Alerts are sent once, then summarised weekly", function () {
     expect((await tallies())[0].suppressed).to.equal(3);
   });
 
+  it("saves counts on shutdown even if Slack doesn't answer", async () => {
+    let posting = false;
+    const gate = pod({ post: () => { posting = true; return new Promise(() => {}); } });
+    gate.handle(event("slow"));
+    while (!posting) await new Promise((r) => setTimeout(r, 5));
+    gate.handle(event("slow"));
+    const drained = gate.drain();
+    await new Promise((r) => setTimeout(r, 300)); // well before the send is given up
+    expect((await tallies())[0].suppressed).to.equal(1);
+    gate.handle(event("slow"));
+    const keepAlive = setTimeout(() => {}, 3000);
+    await drained;
+    clearTimeout(keepAlive);
+    expect((await tallies())[0].suppressed).to.equal(2);
+  });
+
+  it("gives up on a batch before its ID may be removed", async () => {
+    let failing = true;
+    const real = SlackAlertTallyModel("airqo");
+    const gate = pod({
+      getModel: () => ({
+        updateOne: (...args) => real.updateOne(...args),
+        bulkWrite: async (ops, options) => {
+          await real.bulkWrite(ops, options);
+          if (failing && ops[0].updateOne.update.$inc) throw new Error("connection lost after the write");
+        },
+      }),
+    });
+    for (let i = 0; i < 3; i++) await gate.handle(event("busy"));
+    await gate.flush();
+    failing = false;
+    now += 7 * 24 * HOUR;
+    await real.updateMany({}, { $unset: { batches: 1 } });
+    await gate.flush();
+    expect((await tallies())[0].suppressed).to.equal(2);
+  });
+
   it("lets another pod post when the first stopped halfway", async () => {
     let posting;
     const started = new Promise((resolve) => (posting = resolve));
@@ -302,6 +339,22 @@ describe("Alerts are sent once, then summarised weekly", function () {
       const [saved] = await tallies();
       expect(saved.suppressed).to.equal(0);
       expect(Object.keys(saved.batches)).to.deep.equal(["live"]);
+    });
+
+    it("keeps a batch ID that was replaced while Slack was answering", async () => {
+      const model = SlackAlertTallyModel("airqo");
+      await model.create({
+        key: "k", level: "ERROR", sample: "x", suppressed: 2, last_at: new Date(),
+        batches: { g: { id: "1", at: new Date(Date.now() - 8 * 24 * HOUR) } },
+      });
+      send.callsFake(async (_, done) => {
+        await model.updateOne({ key: "k" }, { $inc: { suppressed: 3 }, $set: { "batches.g": { id: "2", at: new Date() } } });
+        done(null, {});
+      });
+      await run();
+      const [saved] = await tallies();
+      expect(saved.suppressed).to.equal(3);
+      expect(saved.batches.g.id).to.equal("2");
     });
 
     it("keeps the counts when Slack doesn't accept the message", async () => {
