@@ -10,7 +10,10 @@ name: auth-service-openapi
 #    never get its checks and the PR would stay blocked.
 #  - PR from a fork, or no OPENAPI_BOT_TOKEN: the job fails and says which
 #    command to run.
-#  - Push to staging: verifies only (staging is protected).
+#  - Push to staging: verifies only (staging is protected), and uploads the
+#    spec generated from the merged code as the `auth-service-openapi`
+#    artifact, for the API client sync (Apidog). It is always current, even if
+#    a pull request was merged with an out-of-date docs/openapi.json.
 #
 # The job always reports a result, even when auth-service didn't change,
 # so it can be marked as a required status check.
@@ -26,8 +29,11 @@ on:
 permissions:
   contents: read
 
+# Only a newer push to the same PR cancels a run. Every staging push gets a run
+# of its own: the next one may not touch auth-service, and so wouldn't upload
+# the spec that a cancelled run was about to.
 concurrency:
-  group: auth-service-openapi-${{ github.event.pull_request.number || github.ref }}
+  group: auth-service-openapi-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -96,6 +102,14 @@ jobs:
       - name: Check documentation coverage
         if: steps.changes.outputs.run == 'true'
         run: npx mocha --no-config scripts/test/ut_generate-openapi.js
+
+      - name: Upload the spec for the API client sync
+        if: steps.changes.outputs.run == 'true' && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: auth-service-openapi
+          path: src/auth-service/docs/openapi.json
+          if-no-files-found: error
 
       - name: Push the regenerated spec, or explain how to update it
         if: steps.changes.outputs.run == 'true'
