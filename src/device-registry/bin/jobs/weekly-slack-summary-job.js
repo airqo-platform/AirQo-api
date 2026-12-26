@@ -6,10 +6,10 @@ const logger = log4js.getLogger(
 const cron = require("node-cron");
 const moment = require("moment-timezone");
 const slack = require("slack");
+const LogThrottleModel = require("@models/LogThrottle");
 const NetworkStatusAlertModel = require("@models/NetworkStatusAlert");
 const RateLimitEventModel = require("@models/RateLimitEvent");
 const SlackAlertTallyModel = require("@models/SlackAlertTally");
-const { LogThrottleManager } = require("@utils/common");
 const { logText } = require("@utils/shared");
 
 const TIMEZONE = "Africa/Nairobi";
@@ -17,6 +17,7 @@ const JOB_NAME = "weekly-slack-summary-job";
 const JOB_SCHEDULE = "24 8 * * 1"; // 8:24 AM EAT every Monday
 const MAX_ALERTS = 15;
 const MAX_CLIENTS = 10;
+const BATCH_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 
 let currentJobPromise = null;
 
@@ -93,11 +94,50 @@ const repeatedAlertsSection = (alerts) => {
   ].join("\n");
 };
 
+// Lets one pod send the summary of a given week. Throws, so that nothing is
+// sent, if the database can't confirm the claim: two pods reporting the same
+// counts would also subtract them twice. (LogThrottleManager lets the job run.)
+const claimWeek = async (tenant, week) => {
+  const environment = constants.ENVIRONMENT;
+  try {
+    await LogThrottleModel(tenant).create({
+      lock_key: `${environment}:${JOB_NAME}:${week}`,
+      logType: JOB_NAME,
+      environment,
+      last_run_at: new Date(),
+    });
+    return true;
+  } catch (error) {
+    if (error.code === 11000) return false;
+    throw error;
+  }
+};
+
+// Subtracts what was reported, so occurrences counted meanwhile are kept, and
+// drops the batch IDs of pods that no longer exist.
+const subtractReported = ({ _id, suppressed, batches }) => {
+  const old = Object.entries(batches || {}).filter(
+    ([, batch]) => Date.now() - batch.at > BATCH_KEPT_MS,
+  );
+  return {
+    updateOne: {
+      filter: { _id, suppressed: { $gte: suppressed } },
+      update: {
+        $inc: { suppressed: -suppressed },
+        ...(old.length > 0 && {
+          $unset: Object.fromEntries(old.map(([id]) => [`batches.${id}`, 1])),
+        }),
+      },
+    },
+  };
+};
+
 /**
  * Posts one Slack message a week: network status and rate-limit statistics for
- * the last seven full days, and the alerts that config/slack-alert-gate.js
- * held back as repeats. Nothing is posted when there is nothing to report. If
- * Slack doesn't accept the message, the alert counts are kept for the next.
+ * the last seven full days (production only), and the alerts that
+ * config/slack-alert-gate.js held back as repeats (wherever that posts alerts).
+ * Nothing is posted when there is nothing to report. If Slack doesn't accept
+ * the message, the alert counts are kept for the next.
  */
 const sendWeeklySlackSummary = async (tenant = "airqo") => {
   if (
@@ -110,6 +150,7 @@ const sendWeeklySlackSummary = async (tenant = "airqo") => {
   const endDay = moment.tz(TIMEZONE).startOf("day");
   const startDay = endDay.clone().subtract(7, "days");
   const range = { start: startDay.toDate(), end: endDay.toDate() };
+  if (!(await claimWeek(tenant, endDay.format("YYYY-MM-DD")))) return;
 
   // One section failing must not lose the others.
   const section = async (name, build) => {
@@ -121,13 +162,15 @@ const sendWeeklySlackSummary = async (tenant = "airqo") => {
     }
   };
   let alerts = [];
+  const isProduction = constants.ENVIRONMENT === "PRODUCTION ENVIRONMENT";
   const sections = [
-    await section("Network status", () => networkStatusSection(range)),
-    await section("Rate limits", () => rateLimitSection(range)),
+    isProduction &&
+      (await section("Network status", () => networkStatusSection(range))),
+    isProduction &&
+      (await section("Rate limits", () => rateLimitSection(range))),
     await section("Repeated alerts", async () => {
       alerts = await SlackAlertTallyModel(tenant)
         .find({ suppressed: { $gt: 0 } })
-        .select("-recent_batches")
         .sort({ suppressed: -1 })
         .lean();
       return repeatedAlertsSection(alerts);
@@ -141,24 +184,16 @@ const sendWeeklySlackSummary = async (tenant = "airqo") => {
       `(${startDay.format("YYYY-MM-DD")} to ${lastDay.format("YYYY-MM-DD")})\n\n${sections.join("\n\n")}`,
   );
 
-  // Subtract what was reported, so occurrences counted meanwhile are kept.
   if (alerts.length > 0) {
-    await SlackAlertTallyModel(tenant).bulkWrite(
-      alerts.map((a) => ({
-        updateOne: {
-          filter: { _id: a._id },
-          update: { $inc: { suppressed: -a.suppressed } },
-        },
-      })),
-    );
+    await SlackAlertTallyModel(tenant).bulkWrite(alerts.map(subtractReported));
   }
 };
 
 const jobWrapper = async () => {
+  // Left to another pod. A summary already started is finished instead: its
+  // week is claimed, and shutdown waits for it (see `stop`).
+  if (global.isShuttingDown) return;
   try {
-    // So that only one pod sends it.
-    const lock = new LogThrottleManager();
-    if (!(await lock.shouldAllowLog("weekly-slack-summary"))) return;
     currentJobPromise = sendWeeklySlackSummary();
     await currentJobPromise;
   } catch (error) {
