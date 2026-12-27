@@ -2151,7 +2151,7 @@ describe("create-user-util", function () {
 
   describe("create()", function () {
     // create() calls the module-level dbRateLimiter() before touching
-    // UserModel, and dbRateLimiter writes to EmailLogModel via mongoose.
+    // UserModel, and dbRateLimiter writes to MongoDB via mongoose.
     // With no live DB connection in this test suite that write would hang
     // (or take up to mongoose's buffering timeout) before failing open, so
     // dbRateLimiter is stubbed directly via rewire in every test here.
@@ -2251,7 +2251,7 @@ describe("create-user-util", function () {
 
       // register() awaits the module-level dbRateLimiter() before ever
       // touching UserModel. Without a live DB, the real implementation's
-      // EmailLogModel write would hang/time out before failing open, so
+      // MongoDB write would hang/time out before failing open, so
       // it's stubbed directly here (same rationale as in the create() block).
       dbRateLimiterStub = sinon
         .stub()
