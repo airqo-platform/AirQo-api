@@ -300,6 +300,9 @@ const completeEmailLogin = [
       .exists()
       .withMessage("the token must be provided")
       .bail()
+      .isString()
+      .withMessage("the token must be a string")
+      .bail()
       .notEmpty()
       .withMessage("the token should not be empty"),
   ],

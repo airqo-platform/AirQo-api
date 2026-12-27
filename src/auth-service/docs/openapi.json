@@ -10550,7 +10550,8 @@
                     "description": "this is not a valid email address"
                   },
                   "token": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "the token must be a string"
                   }
                 },
                 "required": [
@@ -40011,7 +40012,8 @@
                     "description": "this is not a valid email address"
                   },
                   "token": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "the token must be a string"
                   }
                 },
                 "required": [
