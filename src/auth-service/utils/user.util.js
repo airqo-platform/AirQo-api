@@ -566,7 +566,9 @@ const createUserModule = {
       // Password is stripped from the response before returning.
       const basicUser = await UserModel(tenant)
         .findById(userId)
-        .select("-resetPasswordToken -resetPasswordExpires")
+        .select(
+          "-resetPasswordToken -resetPasswordExpires -signInToken -signInTokenExpires -deletionToken -deletionTokenExpires",
+        )
         .lean();
 
       if (!basicUser) {
@@ -2564,7 +2566,6 @@ const createUserModule = {
       }
 
       const link = `${constants.SIGN_IN_LINK}?token=${signInToken}&email=${encodeURIComponent(email)}`;
-      const emailLinkCode = signInToken;
 
       let responseFromSendEmail = {};
       let token = 10000;
@@ -2598,11 +2599,14 @@ const createUserModule = {
           success: true,
           message: "process successful, check your email for token",
           status: httpStatus.OK,
+          // The sign-in code goes out by email only. `link` and
+          // `emailLinkCode` stay in the response for existing clients, but
+          // must never carry it.
           data: {
-            link,
+            link: constants.SIGN_IN_LINK || "",
             token,
             email,
-            emailLinkCode,
+            emailLinkCode: "",
           },
         };
       } else {
