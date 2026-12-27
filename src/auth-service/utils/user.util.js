@@ -2642,12 +2642,30 @@ const createUserModule = {
       const { email, token } = request.body;
       const tenant = (request.query && request.query.tenant) || "airqo";
 
+      const validLink = {
+        email,
+        signInToken: token,
+        signInTokenExpires: { $gt: new Date() },
+      };
+      const completeLogin = () =>
+        createUserModule.loginWithEnhancedTokens(
+          { body: { email }, query: request.query, headers: request.headers },
+          next,
+          { skipPasswordCheck: true },
+        );
+
+      // Login refuses an account whose email isn't confirmed, so leave its
+      // link unspent: it still works once the email has been confirmed.
+      const linkOwner = await UserModel(tenant).findOne(validLink);
+      if (
+        linkOwner &&
+        !createUserModule._handleVerification(linkOwner).shouldProceed
+      ) {
+        return await completeLogin();
+      }
+
       const user = await UserModel(tenant).findOneAndUpdate(
-        {
-          email,
-          signInToken: token,
-          signInTokenExpires: { $gt: new Date() },
-        },
+        validLink,
         {
           $set: {
             signInToken: null,
@@ -2665,13 +2683,7 @@ const createUserModule = {
         );
       }
 
-      const loginResult = await createUserModule.loginWithEnhancedTokens(
-        { body: { email }, query: request.query, headers: request.headers },
-        next,
-        { skipPasswordCheck: true },
-      );
-
-      return loginResult;
+      return await completeLogin();
     } catch (error) {
       logger.error(`🐛🐛 Internal Server Error ${error.message}`);
       return next(

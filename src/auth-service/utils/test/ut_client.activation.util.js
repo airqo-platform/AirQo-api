@@ -124,6 +124,26 @@ describe("client util: activation requests, approval and decline (in-memory Mong
       expect(signals.verifiedAtLogin).to.be.false;
     });
 
+    it("emails the owner without waiting for the account details", async () => {
+      let answerDns;
+      dns.promises.resolveTxt.returns(new Promise((resolve) => (answerDns = resolve)));
+      const client = await makeClient();
+      const ownerEmailed = new Promise((resolve) =>
+        mailer.clientActivationRequest.callsFake(async () => {
+          resolve();
+          return { success: true, status: httpStatus.OK };
+        }),
+      );
+
+      const pending = clientUtil.activateClientRequest(req(client), sinon.spy());
+      await ownerEmailed;
+      expect(mailer.clientActivationRequestAdmin.called).to.be.false;
+
+      answerDns([["v=spf1 -all"]]);
+      expect((await pending).success).to.be.true;
+      expect(mailer.clientActivationRequestAdmin.calledOnce).to.be.true;
+    });
+
     it("still notifies support when the account details can't be read", async () => {
       const client = await makeClient();
       sinon.stub(UserModel(TENANT), "findOne").throws(new Error("db down"));

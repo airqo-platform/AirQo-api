@@ -134,6 +134,16 @@ describe("email.templates", () => {
       expect(result).to.include("Open AirQo Vertex");
       expect(result).to.include("john.doe");
     });
+
+    it("escapes the name in the greeting exactly once", () => {
+      const result = emailTemplatesUtil.afterEmailVerification({
+        firstName: "O'Brien <b>",
+        username: "obrien",
+        email: "obrien@example.com",
+      });
+
+      expect(result).to.include("Dear O&#039;Brien &lt;b&gt;,");
+    });
   });
 
   describe("afterAcceptingInvitation", () => {

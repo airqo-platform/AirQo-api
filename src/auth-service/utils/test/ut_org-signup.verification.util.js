@@ -165,6 +165,37 @@ describe("organisation-page sign-up requires email confirmation (in-memory Mongo
     });
   }
 
+  it("keeps an email sign-in link usable until the email is confirmed", async () => {
+    const email = `link.${runId}.${Date.now()}@example.com`;
+    await signUp(email);
+    await userUtil.generateSignInWithEmailLink(
+      { body: { email }, query: { tenant: TENANT, purpose: "login" } },
+      sinon.spy()
+    );
+    const { signInToken } = await findUser(email);
+    const next = sinon.spy();
+    const useLink = () =>
+      userUtil.completeSignInWithEmailLink(
+        { body: { email, token: signInToken }, query: { tenant: TENANT }, headers: {} },
+        next
+      );
+
+    const refused = await useLink();
+    expect(refused.status).to.equal(403);
+    expect(refused.errorCode).to.equal("EMAIL_NOT_VERIFIED");
+    // Using the link must not confirm the email by itself.
+    expect((await findUser(email)).verified).to.equal(false);
+
+    await UserModel(TENANT).updateOne({ email }, { $set: { verified: true } });
+    const accepted = await useLink();
+    expect(accepted.success, accepted.message).to.equal(true);
+
+    // Once it has logged someone in, the link is spent.
+    await useLink();
+    expect(next.callCount).to.equal(1);
+    expect(next.firstCall.args[0].statusCode).to.equal(400);
+  });
+
   it("answers an unknown organisation once, with a 404", async () => {
     const next = sinon.spy();
     const result = await userUtil.registerViaOrgSlug(

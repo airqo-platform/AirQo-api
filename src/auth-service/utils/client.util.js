@@ -325,9 +325,21 @@ const client = {
           `No admin recipients configured for client activation request notification — client_id: ${client_id}`,
         );
       }
-      const signals = hasAdminRecipients
-        ? await getActivationSignals({ email, tenant })
-        : null;
+      // Only the support email waits for the requester's account details.
+      const notifyAdmins = async () =>
+        mailer.clientActivationRequestAdmin(
+          {
+            name,
+            userEmail: email,
+            email: constants.SUPPORT_EMAIL || null,
+            tenant,
+            client_id,
+            clientName,
+            requestNumber,
+            signals: await getActivationSignals({ email, tenant }),
+          },
+          next,
+        );
       const [userEmailResult, adminEmailResult] = await Promise.allSettled([
         mailer.clientActivationRequest(
           {
@@ -340,21 +352,7 @@ const client = {
           },
           next,
         ),
-        hasAdminRecipients
-          ? mailer.clientActivationRequestAdmin(
-              {
-                name,
-                userEmail: email,
-                email: constants.SUPPORT_EMAIL || null,
-                tenant,
-                client_id,
-                clientName,
-                requestNumber,
-                signals,
-              },
-              next,
-            )
-          : Promise.resolve(null),
+        hasAdminRecipients ? notifyAdmins() : Promise.resolve(null),
       ]);
       const accepted = (result) =>
         result.status === "fulfilled" &&
