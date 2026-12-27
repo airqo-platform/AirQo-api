@@ -109,8 +109,9 @@ const PROTECTED = new Set(PROTECTED_USER_FIELDS);
 // "group_roles.0.userType" writes into group_roles, so compare the first part.
 const rootOf = (key) => String(key).split(".")[0];
 
-// Returns a copy without protected fields or Mongo operators ("$set"), and the
-// names of the protected fields that were dropped.
+// Returns a copy without protected fields, Mongo operators ("$set") or
+// "__proto__" (assigning it would set the copy's prototype, not a field), and
+// the names of the protected fields that were dropped.
 const removeProtectedUserFields = (body) => {
   const update = {};
   const dropped = new Set();
@@ -118,7 +119,7 @@ const removeProtectedUserFields = (body) => {
     const root = rootOf(key);
     if (PROTECTED.has(root)) {
       dropped.add(root);
-    } else if (!root.startsWith("$")) {
+    } else if (!root.startsWith("$") && root !== "__proto__") {
       update[key] = value;
     }
   }

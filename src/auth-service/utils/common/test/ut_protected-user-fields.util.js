@@ -55,6 +55,16 @@ describe("protected-user-fields.util", () => {
     expect(dropped).to.have.members(["group_roles", "permissions"]);
   });
 
+  it("ignores __proto__, so nothing is inherited by the copy", () => {
+    const body = JSON.parse(
+      '{"city":"Kampala","__proto__":{"verified":true,"group_roles":[]}}',
+    );
+    const { update } = removeProtectedUserFields(body);
+    expect(Object.getPrototypeOf(update)).to.equal(Object.prototype);
+    expect(update.verified).to.equal(undefined);
+    expect(update).to.deep.equal({ city: "Kampala" });
+  });
+
   it("does not change the body and accepts a missing one", () => {
     const body = { verified: true, city: "Kampala" };
     removeProtectedUserFields(body);
