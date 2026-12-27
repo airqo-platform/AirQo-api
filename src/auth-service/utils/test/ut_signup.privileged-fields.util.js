@@ -157,7 +157,7 @@ describe("sign-up keeps privileged fields server-set (in-memory MongoDB)", funct
     expect(user, "user created").to.exist;
     expectNoPrivilegedFields(user);
     expect(user.firstName).to.equal("Olive");
-    expect(user.analyticsVersion).to.equal(2);
+    expect(user.analyticsVersion).to.equal(3);
   });
 
   it("register (/registerUser) ignores privilege from the body", async () => {

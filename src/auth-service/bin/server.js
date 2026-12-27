@@ -341,6 +341,7 @@ app.use(function (err, req, res, next) {
         success: false,
         message: err.message,
         errors: err.errors ?? { message: err.message },
+        ...(err.errorCode && { code: err.errorCode }),
       });
     } else if (err instanceof SyntaxError) {
       res.status(400).json({

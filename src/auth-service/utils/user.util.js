@@ -465,6 +465,10 @@ const RATE_LIMIT_WINDOWS = {
   MOBILE_EMAIL_VERIFY_ATTEMPT_MS: 3 * 60 * 1000, // 3 minutes per attempt
 };
 
+// Sent as `code` in login errors so clients can tell an unconfirmed email from
+// other 403s without matching on the message text. Do not rename.
+const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
+
 /**
  * Builds the authMethods object for a user document.
  *
@@ -6547,6 +6551,7 @@ const createUserModule = {
             message: "Organization not found",
           }),
         );
+        return;
       }
 
       // Create user with organization pre-populated
@@ -6554,9 +6559,10 @@ const createUserModule = {
         ...pickSignupProfileFields(body),
         organization: group.grp_title,
         long_organization: group.grp_title,
-        // Server-owned: legacy (v2) email-verification policy, unchanged
-        // from the schema default this path has always used.
-        analyticsVersion: 2,
+        // Server-owned: same policy as other web sign-ups (v3), so the email
+        // must be confirmed before the first login. Accounts created here
+        // before this change keep v2 and log in as they always have.
+        analyticsVersion: 3,
       };
 
       // Register the user
@@ -7114,6 +7120,7 @@ const createUserModule = {
       return {
         shouldProceed: false,
         requiresV3Reminder: true,
+        errorCode: EMAIL_NOT_VERIFIED,
         message:
           "Account not verified, verification email has been sent to your email.",
       };
@@ -7123,6 +7130,7 @@ const createUserModule = {
       return {
         shouldProceed: false,
         requiresV4Reminder: true,
+        errorCode: EMAIL_NOT_VERIFIED,
         message:
           "Account not verified, verification email has been sent to your email.",
       };
@@ -7266,6 +7274,7 @@ const createUserModule = {
         return {
           success: false,
           message: verificationResult.message,
+          errorCode: verificationResult.errorCode,
           status: httpStatus.FORBIDDEN,
           errors: {
             verification: "Email not verified",

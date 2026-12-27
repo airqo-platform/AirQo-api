@@ -194,7 +194,12 @@ const useEmailWithLocalStrategy = (tenant, req, res, next) =>
           } catch (error) {
             logger.error(`🐛🐛 Internal Server Error --- ${stringify(error)}`);
           }
-          next(new HttpError(verificationResult.message, httpStatus.FORBIDDEN));
+          const notVerifiedError = new HttpError(
+            verificationResult.message,
+            httpStatus.FORBIDDEN,
+          );
+          notVerifiedError.errorCode = verificationResult.errorCode;
+          next(notVerifiedError);
           return;
         }
         req.auth.success = true;
@@ -328,7 +333,12 @@ const useUsernameWithLocalStrategy = (tenant, req, res, next) =>
           } catch (error) {
             logger.error(`🐛🐛 Internal Server Error --- ${stringify(error)}`);
           }
-          next(new HttpError(verificationResult.message, httpStatus.FORBIDDEN));
+          const notVerifiedError = new HttpError(
+            verificationResult.message,
+            httpStatus.FORBIDDEN,
+          );
+          notVerifiedError.errorCode = verificationResult.errorCode;
+          next(notVerifiedError);
           return;
         }
         req.auth.success = true;

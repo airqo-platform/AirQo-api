@@ -1,5 +1,6 @@
 const isEmpty = require("is-empty");
 const log4js = require("log4js");
+const { escapeHtml } = require("@utils/shared/html.util");
 const logger = log4js.getLogger(
   `${(
     process.env.NODE_ENV || "production"
@@ -7,6 +8,7 @@ const logger = log4js.getLogger(
 );
 
 const emailTemplates = {
+  // Escapes the name, so callers must pass it as plain text.
   EMAIL_GREETINGS: function ({ name } = {}) {
     try {
       let greetingText;
@@ -21,7 +23,7 @@ const emailTemplates = {
         ) {
           greetingText = "Hello!";
         } else {
-          greetingText = `Dear ${name},`;
+          greetingText = `Dear ${escapeHtml(name)},`;
         }
       }
 

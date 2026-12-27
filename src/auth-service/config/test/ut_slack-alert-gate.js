@@ -193,21 +193,23 @@ describe("Alerts are sent once, then summarised weekly", function () {
     expect((await tallies())[0].suppressed).to.equal(3);
   });
 
-  it("saves counts on shutdown even if Slack doesn't answer", async () => {
-    let posting = false;
-    const gate = pod({ post: () => { posting = true; return new Promise(() => {}); } });
+  it("saves counts on shutdown while Slack is slow, and still records its answer", async () => {
+    let answer;
+    const gate = pod({ post: () => new Promise((resolve) => (answer = resolve)) });
     gate.handle(event("slow"));
-    while (!posting) await new Promise((r) => setTimeout(r, 5));
+    while (!answer) await new Promise((r) => setTimeout(r, 5));
     gate.handle(event("slow"));
     const drained = gate.drain();
-    await new Promise((r) => setTimeout(r, 300)); // well before the send is given up
+    await new Promise((r) => setTimeout(r, 300));
     expect((await tallies())[0].suppressed).to.equal(1);
     gate.handle(event("slow"));
-    const keepAlive = setTimeout(() => {}, 3000);
-    await drained;
-    clearTimeout(keepAlive);
+    await new Promise((r) => setTimeout(r, 2000));
     expect((await tallies())[0].suppressed).to.equal(2);
-  });
+    expect((await tallies())[0].posted_at).to.equal(undefined);
+    answer();
+    await drained;
+    expect((await tallies())[0].posted_at).to.be.a("date");
+  }).timeout(5000);
 
   it("gives up on a batch before its ID may be removed", async () => {
     let failing = true;

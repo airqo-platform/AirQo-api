@@ -30,8 +30,9 @@ const KNOWN_FOR_MS = 7 * 24 * HOUR_MS;
 // identical messages count as repeats.
 const EXACT_CATEGORIES = new Set(["ops-alerts", "token-security-audit"]);
 const SHUTDOWN_FLUSH_MS = 3000;
-// Leaves time within SHUTDOWN_FLUSH_MS to save the last counts.
-const SHUTDOWN_SEND_MS = 2000;
+// When to save counts again while Slack still hasn't answered. Leaves time to do
+// so within SHUTDOWN_FLUSH_MS.
+const SHUTDOWN_SAVE_MS = 2000;
 // The weekly summary removes batch IDs after seven days, so a batch must not be
 // retried for that long.
 const BATCH_RETRY_MS = 6 * 24 * HOUR_MS;
@@ -286,14 +287,20 @@ const createGate = ({ post, getModel = defaultModel, now = Date.now }) => {
     }
   };
 
-  // Before shutdown: save the counts, let the alerts being handled finish, and
-  // save what they added. Slow answers from Slack are not waited for.
+  // Before shutdown: let the alerts being handled finish, so that it is recorded
+  // whether Slack accepted them. The counts are saved before, during and after,
+  // as the caller stops waiting after SHUTDOWN_FLUSH_MS.
   const drain = async () => {
+    const handled = Promise.all(
+      [...active].map((handling) => handling.catch(() => {})),
+    );
     await saveAll();
     await Promise.race([
-      Promise.all([...active].map((handling) => handling.catch(() => {}))),
-      new Promise((resolve) => setTimeout(resolve, SHUTDOWN_SEND_MS).unref()),
+      handled,
+      new Promise((resolve) => setTimeout(resolve, SHUTDOWN_SAVE_MS).unref()),
     ]);
+    await saveAll();
+    await handled;
     await saveAll();
   };
 
