@@ -210,6 +210,74 @@ describe("per-email limits (in-memory MongoDB)", function () {
     expect((await enterCode(codes[1])).success).to.equal(true);
   });
 
+  it("keeps a delivered code when later emails fail to send", async () => {
+    await signUpMobile();
+    const [delivered] = sentCodes();
+    const user = await UserModel(TENANT).findOne({ email }).lean();
+    mailer.sendVerificationEmail.onCall(1).resolves({ success: false, message: "down" });
+    mailer.sendVerificationEmail.onCall(2).rejects(new Error("down"));
+    mailer.sendVerificationEmail.onCall(3).resolves({ success: false, message: "down" });
+    for (let i = 0; i < 3; i++) {
+      clock.tick(1000);
+      expect((await resend()).success).to.equal(false);
+    }
+    expect(sentCodes()).to.have.length(4);
+
+    const live = await VerifyTokenModel(TENANT).find({ user_id: user._id }).lean();
+    expect(live.map((code) => code.token)).to.deep.equal([delivered]);
+    expect((await enterCode(delivered)).success).to.equal(true);
+  });
+
+  it("keeps three codes when resends arrive together", async () => {
+    await signUpMobile();
+    const user = await UserModel(TENANT).findOne({ email }).lean();
+    clock.tick(1000);
+    await VerifyTokenModel(TENANT).create({
+      token: `9${String(runId).padStart(4, "0")}`,
+      user_id: user._id,
+      expires: new Date(Date.now() + 60000),
+    });
+    clock.tick(1000);
+    await Promise.all([resend(), resend(), resend()]);
+
+    const live = await VerifyTokenModel(TENANT).find({ user_id: user._id }).lean();
+    expect(live.map((code) => code.token)).to.have.members(sentCodes().slice(1));
+  });
+
+  it("completes when a resend drops the code while it is being checked", async () => {
+    await signUpMobile();
+    const [code] = sentCodes();
+    // The same digits now belong to somebody else.
+    const someoneElse = new (require("mongoose").Types.ObjectId)();
+    const modify = UserModel(TENANT).modify;
+    sinon.stub(UserModel(TENANT), "modify").callsFake(async function (...args) {
+      await VerifyTokenModel(TENANT).updateOne({ token: code }, { user_id: someoneElse });
+      return modify.apply(this, args);
+    });
+
+    const result = await enterCode(code);
+    expect(result.success, result.message).to.equal(true);
+    expect(mailer.afterEmailVerification.calledOnce).to.equal(true);
+    expect(await VerifyTokenModel(TENANT).countDocuments({ token: code })).to.equal(1);
+  });
+
+  it("does not accept a mobile code as a web confirmation link", async () => {
+    await signUpMobile();
+    const [code] = sentCodes();
+    const user = await UserModel(TENANT).findOne({ email }).lean();
+    const next = sinon.spy();
+    const result = await require("@utils/token.util").verifyEmail(
+      { params: { user_id: String(user._id), token: code }, query: { tenant: TENANT } },
+      next
+    );
+
+    expect(result).to.equal(undefined);
+    expect(next.callCount).to.equal(1);
+    expect(next.firstCall.args[0].statusCode).to.equal(400);
+    expect((await UserModel(TENANT).findOne({ email }).lean()).verified).to.equal(false);
+    expect((await enterCode(code)).success).to.equal(true);
+  });
+
   it("lets someone submit a sign-up again straight away", async () => {
     expect((await signUpMobile()).success).to.equal(true);
     const second = await signUpMobile();

@@ -345,6 +345,39 @@ const computeMonthRangeStart = (referenceDate, monthsBack) => {
   return start;
 };
 
+const MOBILE_CODE_PATTERN = /^\d{5,6}$/;
+const MAX_LIVE_MOBILE_CODES = 3;
+
+// Tidying up codes must never change the answer to the request that caused it.
+const deleteMobileCodes = async (tenant, filter) => {
+  try {
+    await VerifyTokenModel(tenant).deleteMany(filter);
+  } catch (error) {
+    logger.warn(`Could not delete mobile codes: ${error.message}`);
+  }
+};
+
+// Keeps a few codes, in case an earlier email arrives late, and drops older
+// ones so repeated resends don't pile up valid codes. Runs after the new code
+// is stored and sent, so a failed send or a parallel resend can't upset it.
+const keepNewestMobileCodes = async (tenant, user_id) => {
+  try {
+    const olderCodes = await VerifyTokenModel(tenant)
+      .find({ user_id, token: { $regex: MOBILE_CODE_PATTERN } })
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(MAX_LIVE_MOBILE_CODES)
+      .select("_id")
+      .lean();
+    if (olderCodes.length > 0) {
+      await deleteMobileCodes(tenant, {
+        _id: { $in: olderCodes.map((code) => code._id) },
+      });
+    }
+  } catch (error) {
+    logger.warn(`Could not find older mobile codes: ${error.message}`);
+  }
+};
+
 const createUserModule = {
   _validatePassword: (password) => {
     if (!password || !constants.PASSWORD_REGEX.test(password)) {
@@ -3635,20 +3668,6 @@ const createUserModule = {
           expires: { $lt: new Date() },
         });
 
-        // Keep the two newest codes, in case an earlier email arrives late, and
-        // drop older ones so repeated resends don't pile up valid codes.
-        const olderCodes = await VerifyTokenModel(dbTenant)
-          .find({ user_id: user._id, token: { $regex: /^\d{5,6}$/ } })
-          .sort({ createdAt: -1 })
-          .skip(2)
-          .select("_id")
-          .lean();
-        if (olderCodes.length > 0) {
-          await VerifyTokenModel(dbTenant).deleteMany({
-            _id: { $in: olderCodes.map((code) => code._id) },
-          });
-        }
-
         let responseFromCreateToken;
         let token; // hoisted so STEP 6 email send can reference it
 
@@ -3695,6 +3714,8 @@ const createUserModule = {
         }
 
         // ✅ STEP 6: Send mobile verification email
+        const dropUnsentCode = () =>
+          deleteMobileCodes(dbTenant, { user_id: user._id, token });
         try {
           const emailResponse = await mailer.sendVerificationEmail(
             { email: normalizedEmail, token, tenant },
@@ -3702,6 +3723,7 @@ const createUserModule = {
           );
 
           if (emailResponse && emailResponse.success === true) {
+            await keepNewestMobileCodes(dbTenant, user._id);
             return {
               success: true,
               message: "Verification code sent to your email.",
@@ -3716,6 +3738,7 @@ const createUserModule = {
               },
             };
           } else {
+            await dropUnsentCode();
             logger.error("Mobile verification reminder email failed", {
               email: normalizedEmail,
               userId: user._id,
@@ -3734,6 +3757,7 @@ const createUserModule = {
             `Mobile verification reminder email exception: ${emailError.message}`,
             { email: normalizedEmail, userId: user._id, tenant },
           );
+          await dropUnsentCode();
           return {
             success: false,
             message: "Email delivery failed",
@@ -3952,12 +3976,21 @@ const createUserModule = {
             );
 
             // ✅ STEP 8: Delete verification token
-            filter = { token };
+            // Only this account's code: the same digits may have been reissued
+            // to someone else since. A resend may also have dropped it already.
+            filter = {
+              token,
+              $or: [{ user_id: user._id }, { user_id: { $exists: false } }],
+            };
             const responseFromDeleteToken = await VerifyTokenModel(
               tenant,
             ).remove({ filter }, next);
 
-            if (responseFromDeleteToken.success === true) {
+            if (
+              responseFromDeleteToken.success === true ||
+              // How the model reports that there was nothing to delete.
+              responseFromDeleteToken.status === httpStatus.BAD_REQUEST
+            ) {
               // ✅ STEP 9: Send welcome email for mobile users
               try {
                 const responseFromSendEmail =
