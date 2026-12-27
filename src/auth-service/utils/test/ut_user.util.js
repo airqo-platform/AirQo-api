@@ -853,6 +853,47 @@ describe("create-user-util", function () {
       expect(result.message).to.equal("No updatable fields provided");
     });
 
+    it("never saves roles, permissions or account state from the body", async function () {
+      mockModel.findOne.returns({
+        select: () => ({
+          lean: () => Promise.resolve({ _id: "uid1", consent: {} }),
+        }),
+      });
+      mockModel.modify.resolves({ success: true, message: "ok", data: {} });
+      sinon.stub(generateFilter, "users").returns({ _id: "uid1" });
+
+      const result = await rewireCreateUser.update({
+        query: { tenant: "example_tenant" },
+        body: {
+          jobTitle: "Engineer",
+          email: "new@example.com",
+          group_roles: [{ group: "g", userType: "admin" }],
+          "group_roles.0.userType": "admin",
+          permissions: ["p"],
+          verified: true,
+          analyticsVersion: 2,
+          subscriptionTier: "Premium",
+          $set: { verified: true },
+        },
+      });
+
+      expect(result.success).to.be.true;
+      expect(mockModel.modify.firstCall.args[0].update).to.deep.equal({
+        $set: { jobTitle: "Engineer" },
+      });
+    });
+
+    it("rejects a body with only protected fields, without touching the database", async function () {
+      const result = await rewireCreateUser.update({
+        query: { tenant: "example_tenant" },
+        body: { group_roles: [{ userType: "admin" }], verified: true },
+      });
+      expect(result.status).to.equal(httpStatus.BAD_REQUEST);
+      expect(result.message).to.equal("No updatable fields provided");
+      expect(mockModel.findOne.called).to.be.false;
+      expect(mockModel.modify.called).to.be.false;
+    });
+
     it("should update a user and return success when body has updatable fields", async function () {
       const request = {
         query: { tenant: "example_tenant" },
