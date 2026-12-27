@@ -3,6 +3,8 @@ const { expect } = require("chai");
 const sinon = require("sinon");
 
 const TENANT = "airqo";
+const randomLogin = () =>
+  ["Aa1!", require("crypto").randomBytes(9).toString("base64url")].join("");
 
 describe("organisation-page sign-up requires email confirmation (in-memory MongoDB)", function () {
   this.timeout(30000);
@@ -28,7 +30,7 @@ describe("organisation-page sign-up requires email confirmation (in-memory Mongo
 
   beforeEach(async () => {
     runId += 1;
-    password = `Aa1!${require("crypto").randomBytes(9).toString("base64url")}`;
+    password = randomLogin();
     for (const name of Object.keys(mailer)) {
       if (typeof mailer[name] === "function") {
         sinon.stub(mailer, name).resolves({ success: true, status: 200 });
@@ -158,7 +160,7 @@ describe("organisation-page sign-up requires email confirmation (in-memory Mongo
       });
 
       // A wrong password must not reveal that the account exists.
-      const wrong = await post({ email, userName: email, password: "Wrong1234" });
+      const wrong = await post({ email, userName: email, password: randomLogin() });
       expect(wrong.body).to.not.have.property("code");
     });
   }
