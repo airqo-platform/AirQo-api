@@ -1,5 +1,8 @@
 const UserModel = require("@models/User");
 const { pickSignupProfileFields } = require("@utils/common/signup-fields.util");
+const {
+  removeProtectedUserFields,
+} = require("@utils/common/protected-user-fields.util");
 const OAuthCodeModel = require("@models/OAuthCode");
 const SubscriptionModel = require("@models/Subscription");
 const DashboardAnalyticsModel = require("@models/DashboardAnalytics");
@@ -1549,7 +1552,21 @@ const createUserModule = {
 
       // ── 1. Sanitize the update payload ───────────────────────────────────────
 
-      const sanitizedUpdate = { ...body };
+      // Roles, permissions, verification, credentials, billing and the like
+      // must never be mutated through this endpoint (see the util for the list).
+      const { update: sanitizedUpdate, dropped } =
+        removeProtectedUserFields(body);
+
+      // Identity fields are often sent along by clients; only the rest is odd.
+      const unexpected = dropped.filter(
+        (field) =>
+          !["_id", "id", "user_id", "email", "userName"].includes(field),
+      );
+      if (unexpected.length > 0) {
+        logger.warn(
+          `User update ignored protected fields: ${unexpected.join(", ")}`,
+        );
+      }
 
       // Coerce `interests` to a clean string array.
       if ("interests" in sanitizedUpdate) {
@@ -1573,14 +1590,6 @@ const createUserModule = {
           delete sanitizedUpdate[key];
         }
       });
-
-      // These fields must never be mutated through this endpoint.
-      delete sanitizedUpdate.password;
-      delete sanitizedUpdate._id;
-      delete sanitizedUpdate.user_id;
-      delete sanitizedUpdate.id;
-      delete sanitizedUpdate.email;
-      delete sanitizedUpdate.userName;
 
       if (Object.keys(sanitizedUpdate).length === 0) {
         return {

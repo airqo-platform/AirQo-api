@@ -6,7 +6,7 @@ app:
 replicaCount: 3
 image:
   repository: airqoacr.azurecr.io/airqo-device-registry-api
-  tag: prod-fea4e8d8-1798296291
+  tag: prod-1ee30cb6-1798328526
 resources:
   limits:
     cpu: 400m
