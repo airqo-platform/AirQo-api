@@ -1062,6 +1062,46 @@ describe("email.msgs", () => {
       expect(html).to.not.include("<img src=x");
     });
 
+    it("every greeting escapes the name once, and leaves ordinary names alone", () => {
+      const constants = require("@config/constants");
+      const greet = (name) => constants.EMAIL_BODY({ email: "a@example.com", content: "", name });
+      expect(greet(`<a href="x">Win</a>`)).to.include("Dear &lt;a href=&quot;x&quot;&gt;Win&lt;/a&gt;,");
+      expect(greet("Tom & Ann")).to.include("Dear Tom &amp; Ann,");
+      expect(greet("José Nakato")).to.include("Dear José Nakato,");
+      expect(greet("Unknown User")).to.include("Hello!");
+    });
+
+    it("clientActivationRequestAdmin shows what is known about the requester", () => {
+      const args = { client_id: clientId, email: "josh@example.com" };
+      const html = msgs.clientActivationRequestAdmin({
+        ...args,
+        signals: {
+          accountCreatedAt: new Date(Date.now() - 3 * 86400000 - 1000),
+          verified: true,
+          verifiedAtLogin: true,
+          emailDomain: "<i>x</i>.com",
+          emailRisks: ["receive_only_domain", "something_new"],
+        },
+      });
+      expect(html).to.include("(3 days ago)");
+      expect(html).to.include("without confirming the email");
+      expect(html).to.include("&lt;i&gt;x&lt;/i&gt;.com");
+      expect(html).to.include("a domain that never sends email");
+      expect(html).to.not.include("something_new");
+
+      const confirmed = msgs.clientActivationRequestAdmin({
+        ...args,
+        signals: { verified: true, verifiedAtLogin: false, emailDomain: "example.com", emailRisks: [] },
+      });
+      expect(confirmed).to.include("<strong>Email verified:</strong> Yes</li>");
+      expect(confirmed).to.not.include("Account created");
+      expect(confirmed).to.not.include("9888");
+
+      for (const signals of [undefined, null, {}]) {
+        expect(msgs.clientActivationRequestAdmin({ ...args, signals })).to.not.include("About the requester");
+      }
+    });
+
     it("request emails show the request number only when one is given", () => {
       const withNumber = msgs.clientActivationRequest({
         email: "josh@example.com",

@@ -5,6 +5,10 @@ const httpStatus = require("http-status");
 const mongoose = require("mongoose");
 const { logObject, logText, HttpError } = require("@utils/shared");
 const { mailer, stringify, generateFilter } = require("@utils/common");
+const {
+  emailDomainOf,
+  emailRiskReasons,
+} = require("@middleware/signup-protection");
 const isEmpty = require("is-empty");
 const constants = require("@config/constants");
 const ObjectId = mongoose.Types.ObjectId;
@@ -19,6 +23,36 @@ const generateClientSecret = (length) => {
   const numBytes = length / 2;
   const clientSecret = crypto.randomBytes(numBytes).toString("hex");
   return clientSecret;
+};
+
+// Facts about the requester that help an admin judge an activation request.
+// They are only shown to the admin and never block the request, so a failure
+// here just leaves them out.
+const getActivationSignals = async ({ email, tenant }) => {
+  try {
+    const emailDomain = emailDomainOf(email);
+    const [owner, emailRisks] = await Promise.all([
+      UserModel(tenant)
+        .findOne({ email })
+        .select("createdAt verified analyticsVersion")
+        .lean(),
+      emailDomain ? emailRiskReasons(emailDomain) : [],
+    ]);
+    return {
+      ...(owner && {
+        accountCreatedAt: owner.createdAt || owner._id.getTimestamp(),
+        verified: owner.verified === true,
+        // Only web (3) and mobile (4) sign-ups must confirm their email before
+        // logging in; the rest are marked verified at their first login.
+        verifiedAtLogin: ![3, 4].includes(owner.analyticsVersion),
+      }),
+      emailDomain,
+      emailRisks,
+    };
+  } catch (error) {
+    logger.warn(`Could not collect activation signals: ${error.message}`);
+    return null;
+  }
 };
 
 const client = {
@@ -291,6 +325,21 @@ const client = {
           `No admin recipients configured for client activation request notification — client_id: ${client_id}`,
         );
       }
+      // Only the support email waits for the requester's account details.
+      const notifyAdmins = async () =>
+        mailer.clientActivationRequestAdmin(
+          {
+            name,
+            userEmail: email,
+            email: constants.SUPPORT_EMAIL || null,
+            tenant,
+            client_id,
+            clientName,
+            requestNumber,
+            signals: await getActivationSignals({ email, tenant }),
+          },
+          next,
+        );
       const [userEmailResult, adminEmailResult] = await Promise.allSettled([
         mailer.clientActivationRequest(
           {
@@ -303,20 +352,7 @@ const client = {
           },
           next,
         ),
-        hasAdminRecipients
-          ? mailer.clientActivationRequestAdmin(
-              {
-                name,
-                userEmail: email,
-                email: constants.SUPPORT_EMAIL || null,
-                tenant,
-                client_id,
-                clientName,
-                requestNumber,
-              },
-              next,
-            )
-          : Promise.resolve(null),
+        hasAdminRecipients ? notifyAdmins() : Promise.resolve(null),
       ]);
       const accepted = (result) =>
         result.status === "fulfilled" &&

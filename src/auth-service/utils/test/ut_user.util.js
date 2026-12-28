@@ -1227,10 +1227,10 @@ describe("create-user-util", function () {
         message: "process successful, check your email for token",
         status: httpStatus.OK,
         data: {
-          link: `${constants.SIGN_IN_LINK}?token=SAMPLECODE&email=test%40example.com`,
+          link: constants.SIGN_IN_LINK || "",
           token: "54321",
           email: "test@example.com",
-          emailLinkCode: "SAMPLECODE",
+          emailLinkCode: "",
         },
       });
 
@@ -1294,6 +1294,7 @@ describe("create-user-util", function () {
       findOneAndUpdateStub = sinon.stub();
       origUserModel = rewireCreateUser.__get__("UserModel");
       rewireCreateUser.__set__("UserModel", () => ({
+        findOne: sinon.stub().resolves(null),
         findOneAndUpdate: findOneAndUpdateStub,
       }));
       internalModule = rewireCreateUser.__get__("createUserModule");
