@@ -106,11 +106,13 @@ describe("unique indexes (in-memory MongoDB)", function () {
   });
 
   it("logs an index that cannot be created, without the values", async () => {
-    const { getModelByTenant } = require("@config/database");
+    // Not getModelByTenant: other test files replace it for the whole run.
+    const { getTenantDB } = require("@config/database");
     const schema = new mongoose.Schema({ code: String }, { autoIndex: false });
     schema.index({ code: 1 }, { unique: true });
     const warn = sinon.stub(console, "warn");
-    const Model = getModelByTenant(TENANT, `index_check_${id()}`, schema);
+    const name = `index_check_${id()}`;
+    const Model = getTenantDB(TENANT, name, schema).model(name);
     await Model.collection.insertMany([{ code: "private" }, { code: "private" }]);
 
     await Model.ensureIndexes().catch(() => {});
