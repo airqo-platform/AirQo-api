@@ -3,6 +3,8 @@ const { expect } = require("chai");
 const sinon = require("sinon");
 
 const TENANT = "airqo";
+const randomLogin = () =>
+  ["Aa1!", require("crypto").randomBytes(9).toString("base64url")].join("");
 
 describe("per-email limits (in-memory MongoDB)", function () {
   this.timeout(30000);
@@ -32,7 +34,7 @@ describe("per-email limits (in-memory MongoDB)", function () {
   beforeEach(() => {
     runId += 1;
     email = `limits.${runId}.${Date.now()}@example.com`;
-    password = `Aa1!${require("crypto").randomBytes(9).toString("base64url")}`;
+    password = randomLogin();
     // Fix the time to the start of an hour, so no window ends mid-test.
     const hour = 60 * 60 * 1000;
     clock = sinon.useFakeTimers({
@@ -226,6 +228,25 @@ describe("per-email limits (in-memory MongoDB)", function () {
     const live = await VerifyTokenModel(TENANT).find({ user_id: user._id }).lean();
     expect(live.map((code) => code.token)).to.deep.equal([delivered]);
     expect((await enterCode(delivered)).success).to.equal(true);
+  });
+
+  for (const [label, fail] of [
+    ["is refused", (stub) => stub.resolves({ success: false, message: "down" })],
+    ["throws", (stub) => stub.rejects(new Error("down"))],
+  ]) {
+    it(`leaves no code behind when the sign-up email ${label}`, async () => {
+      fail(mailer.sendVerificationEmail);
+      expect((await signUpMobile()).success).to.equal(false);
+      const [token] = sentCodes();
+      expect(token).to.match(/^\d{5}$/);
+      expect(await VerifyTokenModel(TENANT).countDocuments({ token })).to.equal(0);
+    });
+  }
+
+  it("finds an account's codes through an index", async () => {
+    await VerifyTokenModel(TENANT).init();
+    const indexes = await VerifyTokenModel(TENANT).collection.indexes();
+    expect(indexes.map((index) => index.key)).to.deep.include({ user_id: 1, createdAt: -1 });
   });
 
   it("keeps three codes when resends arrive together", async () => {

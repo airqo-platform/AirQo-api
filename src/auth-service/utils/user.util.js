@@ -363,7 +363,7 @@ const deleteMobileCodes = async (tenant, filter) => {
 
 // Keeps a few codes, in case an earlier email arrives late, and drops older
 // ones so repeated resends don't pile up valid codes. Runs after the new code
-// is stored and sent, so a failed send or a parallel resend can't upset it.
+// is stored and its email accepted, so a failed send or a parallel resend can't upset it.
 const keepNewestMobileCodes = async (tenant, user_id) => {
   try {
     const olderCodes = await VerifyTokenModel(tenant)
@@ -3316,6 +3316,10 @@ const createUserModule = {
             },
           };
         } else {
+          await deleteMobileCodes(dbTenant, {
+            user_id: userId,
+            token: verificationToken,
+          });
           logger.error("Mobile verification email failed", {
             email: normalizedEmail,
             userId,
@@ -3345,6 +3349,10 @@ const createUserModule = {
           };
         }
       } catch (emailError) {
+        await deleteMobileCodes(dbTenant, {
+          user_id: userId,
+          token: verificationToken,
+        });
         logger.error(
           `Mobile verification email exception: ${emailError.message}`,
           { email: normalizedEmail, userId, tenant: dbTenant },
