@@ -2661,14 +2661,22 @@ const groupUtil = {
           role_status: "ACTIVE",
         };
 
-        const createRoleResult = await RoleModel(tenant).register(roleData);
-        if (createRoleResult.success) {
-          managerRole = createRoleResult.data;
-        } else if (createRoleResult.status === httpStatus.CONFLICT) {
+        let createRoleResult = await RoleModel(tenant).register(roleData);
+        if (createRoleResult.status === httpStatus.CONFLICT) {
           // Another request created it since the check above.
           managerRole = await RoleModel(tenant)
             .findOne({ group_id: grp_id, role_name: managerRoleName })
             .lean();
+          if (!managerRole) {
+            // A differently named role in this group already has the code.
+            createRoleResult = await RoleModel(tenant).register({
+              ...roleData,
+              role_code: `${managerRoleName}_${Date.now()}`,
+            });
+          }
+        }
+        if (createRoleResult.success) {
+          managerRole = createRoleResult.data;
         }
       }
 

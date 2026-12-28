@@ -66,6 +66,23 @@ describe("unique indexes (in-memory MongoDB)", function () {
       expect(new Set(roles.map((found) => String(found._id))).size).to.equal(1);
       expect(await Role.countDocuments({ group_id: _id })).to.equal(1);
     });
+
+    it("still creates the manager role when another role has its code", async () => {
+      const Group = require("@models/Group")(TENANT);
+      const groupUtil = require("@utils/group.util");
+      const rolePermissions = require("@utils/role-permissions.util");
+      sinon.stub(rolePermissions, "syncGroupManagerRolePermissions").resolves();
+      const _id = id();
+      await Group.collection.insertOne({ _id, grp_title: "Taken" });
+      await role(_id, "TAKEN_EDITOR", "TAKEN_GROUP_MANAGER");
+
+      const created = await groupUtil.ensureGroupManagerRole(_id, TENANT);
+      expect(created.role_name).to.equal("TAKEN_GROUP_MANAGER");
+      expect(created.role_code).to.match(/^TAKEN_GROUP_MANAGER_\d+$/);
+
+      const again = await groupUtil.ensureGroupManagerRole(_id, TENANT);
+      expect(String(again._id)).to.equal(String(created._id));
+    });
   });
 
   describe("SurveyResponse", () => {

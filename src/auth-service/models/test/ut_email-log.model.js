@@ -31,4 +31,21 @@ describe("EmailLog clean-up index (in-memory MongoDB)", function () {
     expect(Object.keys(cleanUp.key)).to.deep.equal(["lastSentAt"]);
     expect(await EmailLogModel.verifyIndexes()).to.equal(true);
   });
+
+  it("keeps records for at least the longest reminder cooldown", () => {
+    const key = "BYPASS_EXPIRY_REMINDER_LEAD_DAYS";
+    const previous = process.env[key];
+    const read = (value) => {
+      process.env[key] = value;
+      return require("rewire")("@config/constants")[key];
+    };
+    try {
+      expect(read("120")).to.equal(90);
+      expect(read("30")).to.equal(30);
+      expect(read("")).to.equal(3);
+    } finally {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    }
+  });
 });
