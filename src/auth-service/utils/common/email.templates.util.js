@@ -105,7 +105,7 @@ module.exports = {
     email,
     analyticsVersion = 3,
   } = {}) => {
-    const name = escapeHtml(firstName || "");
+    const name = firstName || "";
     let content = "";
 
     if (analyticsVersion === 4) {

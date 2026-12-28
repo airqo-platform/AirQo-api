@@ -1,6 +1,7 @@
 require("module-alias/register");
 const { expect } = require("chai");
 const sinon = require("sinon");
+const dns = require("dns");
 const httpStatus = require("http-status");
 
 const TENANT = "airqo";
@@ -63,6 +64,7 @@ describe("client util: activation requests, approval and decline (in-memory Mong
         sinon.stub(mailer, name).resolves({ success: true, status: httpStatus.OK });
       }
     }
+    sinon.stub(dns.promises, "resolveTxt").resolves([["v=spf1 include:x ~all"]]);
     owner = await makeUser("owner");
     admin = await makeUser("admin");
     // The support notification is only sent when a recipient is configured.
@@ -95,6 +97,60 @@ describe("client util: activation requests, approval and decline (in-memory Mong
       expect(mailer.clientActivationRequestAdmin.calledOnce).to.be.true;
       expect(mailer.clientActivationRequest.firstCall.args[0].requestNumber).to.equal(1);
       expect(mailer.clientActivationRequestAdmin.firstCall.args[0].requestNumber).to.equal(1);
+    });
+
+    it("tells support, and only support, about the requester's account", async () => {
+      dns.promises.resolveTxt.resolves([["v=spf1 -all"]]);
+      const client = await makeClient();
+
+      await clientUtil.activateClientRequest(req(client), sinon.spy());
+
+      const { signals } = mailer.clientActivationRequestAdmin.firstCall.args[0];
+      expect(signals.accountCreatedAt).to.be.instanceOf(Date);
+      expect(signals).to.deep.include({
+        verified: true,
+        verifiedAtLogin: true,
+        emailDomain: "example.com",
+        emailRisks: ["receive_only_domain"],
+      });
+      expect(mailer.clientActivationRequest.firstCall.args[0]).to.not.have.property("signals");
+    });
+
+    it("knows which accounts had to confirm their email", async () => {
+      await UserModel(TENANT).updateOne({ _id: owner._id }, { analyticsVersion: 3 });
+      const client = await makeClient();
+      await clientUtil.activateClientRequest(req(client), sinon.spy());
+      const { signals } = mailer.clientActivationRequestAdmin.firstCall.args[0];
+      expect(signals.verifiedAtLogin).to.be.false;
+    });
+
+    it("emails the owner without waiting for the account details", async () => {
+      let answerDns;
+      dns.promises.resolveTxt.returns(new Promise((resolve) => (answerDns = resolve)));
+      const client = await makeClient();
+      const ownerEmailed = new Promise((resolve) =>
+        mailer.clientActivationRequest.callsFake(async () => {
+          resolve();
+          return { success: true, status: httpStatus.OK };
+        }),
+      );
+
+      const pending = clientUtil.activateClientRequest(req(client), sinon.spy());
+      await ownerEmailed;
+      expect(mailer.clientActivationRequestAdmin.called).to.be.false;
+
+      answerDns([["v=spf1 -all"]]);
+      expect((await pending).success).to.be.true;
+      expect(mailer.clientActivationRequestAdmin.calledOnce).to.be.true;
+    });
+
+    it("still notifies support when the account details can't be read", async () => {
+      const client = await makeClient();
+      sinon.stub(UserModel(TENANT), "findOne").throws(new Error("db down"));
+      const result = await clientUtil.activateClientRequest(req(client), sinon.spy());
+      expect(result.success).to.be.true;
+      expect(mailer.clientActivationRequestAdmin.calledOnce).to.be.true;
+      expect(mailer.clientActivationRequestAdmin.firstCall.args[0].signals).to.equal(null);
     });
 
     it("counts a repeat inside the cooldown without emailing anyone again", async () => {
