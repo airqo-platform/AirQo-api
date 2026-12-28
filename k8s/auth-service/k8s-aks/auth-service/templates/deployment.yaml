@@ -40,6 +40,24 @@ spec:
           volumeMounts:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          {{- if (.Values.readiness | default dict).enabled }}
+          # The app listens about 30s after the container starts. No liveness probe:
+          # startup waits for Kafka, so a slow broker could cause restart loops.
+          readinessProbe:
+            httpGet:
+              path: /api/v2/users/health
+              port: {{ .Values.service.targetPort }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # Let traffic move away before shutdown. With the app's own 15s limit,
+          # this stays within the default 30s termination grace period.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 10"]
+          {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
       {{- with .Values.volumes }}
