@@ -37,7 +37,6 @@ const EmailLogSchema = new mongoose.Schema(
       type: Date,
       required: true,
       default: Date.now,
-      index: true,
     },
     metadata: {
       type: mongoose.Schema.Types.Mixed,
@@ -74,9 +73,13 @@ EmailLogSchema.index({ email: 1, emailType: 1, lastSentAt: -1 });
 /**
  * TTL index: automatically purge records older than 90 days to prevent
  * unbounded collection growth.
+ *
+ * Descending on purpose: existing databases already have a plain
+ * { lastSentAt: 1 } index, and MongoDB refuses a second index with the same key
+ * and different options, so an ascending TTL index would never be created.
  */
 EmailLogSchema.index(
-  { lastSentAt: 1 },
+  { lastSentAt: -1 },
   { expireAfterSeconds: 60 * 60 * 24 * 90 },
 );
 

@@ -2664,6 +2664,11 @@ const groupUtil = {
         const createRoleResult = await RoleModel(tenant).register(roleData);
         if (createRoleResult.success) {
           managerRole = createRoleResult.data;
+        } else if (createRoleResult.status === httpStatus.CONFLICT) {
+          // Another request created it since the check above.
+          managerRole = await RoleModel(tenant)
+            .findOne({ group_id: grp_id, role_name: managerRoleName })
+            .lean();
         }
       }
 

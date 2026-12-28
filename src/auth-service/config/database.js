@@ -380,7 +380,14 @@ function _resolveTenantDB(tenantId, modelName, schema, label) {
     try {
       db.model(modelName);
     } catch {
-      db.model(modelName, schema);
+      // Mongoose builds indexes in the background and drops any error, so a
+      // missing index would go unnoticed. Key values are left out of the log.
+      db.model(modelName, schema).on("index", (error) => {
+        if (error) {
+          const reason = String(error.message).split(" dup key")[0];
+          console.warn(`⚠️ Index not created for ${modelName}: ${reason}`);
+        }
+      });
     }
     return db;
   }

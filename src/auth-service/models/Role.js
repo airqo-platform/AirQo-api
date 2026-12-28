@@ -112,19 +112,24 @@ RoleSchema.pre(
   },
 );
 
-// Uniqueness when group scoped
+// Uniqueness when group scoped. Partial filters only support a few operators:
+// $ne and $nin are refused, and the index is then never created.
 RoleSchema.index(
   { role_name: 1, group_id: 1 },
   {
     unique: true,
-    partialFilterExpression: { group_id: { $exists: true, $ne: null } },
+    partialFilterExpression: { group_id: { $type: "objectId" } },
   },
 );
+// role_code is optional, so roles without one are left out.
 RoleSchema.index(
   { role_code: 1, group_id: 1 },
   {
     unique: true,
-    partialFilterExpression: { group_id: { $exists: true, $ne: null } },
+    partialFilterExpression: {
+      group_id: { $type: "objectId" },
+      role_code: { $type: "string" },
+    },
   },
 );
 

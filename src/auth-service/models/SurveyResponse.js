@@ -204,11 +204,9 @@ SurveyResponseSchema.index(
   { surveyId: 1, deviceId: 1 },
   {
     unique: true,
-    sparse: true,
-    partialFilterExpression: {
-      isGuest: true,
-      deviceId: { $exists: true, $nin: [null, ""] },
-    },
+    // Guests with a non-empty device id. Partial filters do not support $nin,
+    // and cannot be combined with sparse.
+    partialFilterExpression: { isGuest: true, deviceId: { $gt: "" } },
   },
 );
 

@@ -304,6 +304,12 @@ app.use("/api/v2/users/transactions", transactionLimiter);
 const { queryTokenLimit } = require("@middleware/query-token-limit");
 app.use(queryTokenLimit);
 
+// After the body parsers and before every route.
+const {
+  rejectQueryOperators,
+} = require("@middleware/reject-query-operators");
+app.use(rejectQueryOperators);
+
 app.use("/api/v2/users", require("@routes/v2"));
 app.use("/api/v3/users", require("@routes/v3"));
 
