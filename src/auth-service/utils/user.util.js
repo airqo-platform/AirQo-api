@@ -11,7 +11,6 @@ const AccessRequestModel = require("@models/AccessRequest");
 const RoleModel = require("@models/Role");
 const PermissionModel = require("@models/Permission");
 const { LogModel } = require("@models/log");
-const EmailLogModel = require("@models/EmailLog");
 const EmailQueueModel = require("@models/EmailQueue");
 const bcrypt = require("bcrypt");
 const mongoose = require("mongoose");
@@ -63,6 +62,10 @@ const {
   getIpLocation,
   extractIp,
 } = require("@utils/common/device.util");
+const {
+  dbRateLimiter,
+  EMAIL_RATE_LIMITS,
+} = require("@utils/common/email-rate-limit.util");
 
 const EXPORT_STATS_DEFAULT_LIMIT = 500;
 const EXPORT_STATS_MAX_LIMIT = 1000;
@@ -282,189 +285,6 @@ const getCache = async (request, next) => {
   }
 };
 
-/**
- * Atomically claims a rate-limit slot using a time-bucketed unique MongoDB key.
- *
- * DESIGN — First-writer-wins via upsertedCount inspection:
- *   We use updateOne() with upsert:true and inspect writeResult.upsertedCount.
- *   - upsertedCount === 1  → this pod performed the INSERT → allowed
- *   - upsertedCount === 0  → document already existed → UPDATE ran → rate-limited
- *
- *   This correctly handles the case where a second concurrent request reaches
- *   the same bucket after the first pod's INSERT. The second pod's updateOne
- *   will succeed (no E11000 because we match on bucketKey) but upsertedCount
- *   will be 0, returning { allowed: false }. This is the key fix over the
- *   previous findOneAndUpdate approach which always returned { allowed: true }
- *   for any successful operation, including updates of existing documents.
- *
- *   We keep the E11000 catch as a defence-in-depth fallback for any edge case
- *   where two pods submit their upserts at exactly the same millisecond and
- *   MongoDB's duplicate-key detection fires before one of them can match.
- *
- * FAIL BEHAVIOUR on DB errors (non-duplicate):
- *   - failClosed: false (default) — fails OPEN: returns { allowed: true }.
- *     Use for registration flows where blocking a legitimate new user on a
- *     transient DB hiccup is worse than briefly skipping rate-limiting.
- *   - failClosed: true — fails CLOSED: returns { allowed: false }.
- *     Use for security-sensitive flows (e.g. mobile_email_verify_attempt)
- *     where a DB outage must not disable brute-force protection.
- *
- * @param {string}  tenant                    - The DB tenant
- * @param {string}  email                     - The user's email
- * @param {string}  emailType                 - Action identifier
- * @param {number}  windowMs                  - Cooldown window in milliseconds
- * @param {object}  [options]
- * @param {boolean} [options.failClosed=false] - If true, DB errors deny access
- * @returns {{ allowed: boolean, remainingMs: number }}
- */
-const dbRateLimiter = async (
-  tenant,
-  email,
-  emailType,
-  windowMs,
-  { failClosed = false } = {},
-) => {
-  try {
-    // Guard: windowMs must be a finite positive number. Division by zero or
-    // NaN would make Math.floor(now / windowMs) produce Infinity or NaN,
-    // resulting in a nonsensical bucketKey that either blocks everyone forever
-    // or allows everyone through. We fail open with a warning so a misconfigured
-    // constant never causes persistent false throttling in production.
-    if (!Number.isFinite(windowMs) || windowMs <= 0) {
-      logger.warn(
-        `dbRateLimiter: invalid windowMs (${windowMs}) for ${emailType}/${email} — failing open`,
-      );
-      return { allowed: true, remainingMs: 0 };
-    }
-
-    const EmailLog = EmailLogModel(tenant);
-    const now = new Date();
-    const normalizedEmail = email.toLowerCase().trim();
-
-    // Compute the time bucket. All requests within the same windowMs period
-    // produce the same windowBucket number → same bucketKey → compete for the
-    // same unique slot.
-    // Example: windowMs=30000, t=0 → bucket 0; t=15s → bucket 0 (same slot);
-    // t=31s → bucket 1 (new slot, allowed again).
-    const windowBucket = Math.floor(now.getTime() / windowMs);
-    const bucketKey = `${normalizedEmail}:${emailType}:${windowBucket}`;
-
-    try {
-      // Use updateOne so we get a raw WriteResult we can inspect.
-      // - Filter matches the bucket if it already exists (→ UPDATE path).
-      // - If no match, upsert inserts a new document (→ INSERT path).
-      // $setOnInsert only runs on the INSERT path; $inc runs on both paths
-      // to keep sentCount accurate for observability.
-      const writeResult = await EmailLog.updateOne(
-        { bucketKey },
-        {
-          $setOnInsert: {
-            bucketKey,
-            email: normalizedEmail,
-            emailType,
-            lastSentAt: now,
-            metadata: {},
-            sentCount: 0,
-          },
-          $inc: { sentCount: 1 },
-        },
-        { upsert: true },
-      );
-
-      // upsertedCount === 1 means we performed the INSERT → we are the first
-      // writer for this bucket → allowed.
-      // upsertedCount === 0 means the document already existed and we only
-      // did an UPDATE → another pod (or a prior request in this pod) already
-      // claimed this bucket → rate-limited.
-      if (writeResult.upsertedCount === 1) {
-        return { allowed: true, remainingMs: 0 };
-      }
-
-      // Document existed — compute how long until the next bucket opens.
-      const bucketStartMs = windowBucket * windowMs;
-      const bucketEndMs = bucketStartMs + windowMs;
-      const remainingMs = Math.max(0, bucketEndMs - now.getTime());
-      return { allowed: false, remainingMs };
-    } catch (err) {
-      // Defence-in-depth: if two pods hit the upsert at exactly the same
-      // millisecond, MongoDB may fire a duplicate key error before one of
-      // them can match. Treat this as rate-limited.
-      if (err.code === 11000) {
-        const bucketStartMs = windowBucket * windowMs;
-        const bucketEndMs = bucketStartMs + windowMs;
-        const remainingMs = Math.max(0, bucketEndMs - now.getTime());
-        return { allowed: false, remainingMs };
-      }
-      // Re-throw unexpected errors to the outer catch (fail-open handler).
-      throw err;
-    }
-  } catch (err) {
-    // Non-duplicate DB error (network issue, DB down, etc.).
-    // Behaviour is controlled by the failClosed option:
-    //   false (default) → fail open  (allow) — safe for registration flows
-    //   true            → fail closed (deny) — required for verify/login flows
-    if (failClosed) {
-      logger.warn(
-        `dbRateLimiter DB error for ${emailType}/${email} — failing CLOSED (strict mode): ${err.message}`,
-      );
-      return { allowed: false, remainingMs: windowMs };
-    }
-    logger.warn(
-      `dbRateLimiter DB error for ${emailType}/${email} — failing open: ${err.message}`,
-    );
-    return { allowed: true, remainingMs: 0 };
-  }
-};
-
-/**
- * Records a rate-limited action independently of the check.
- *
- * IMPORTANT: Only call this when you need to record AFTER a successful
- * downstream operation (e.g. after a verification email actually sends) AND
- * you did NOT call dbRateLimiter for this action in the same request.
- *
- * For flood protection flows (registration), dbRateLimiter already writes the
- * record atomically on the allowed path — do NOT call this additionally or
- * you will double-count and block the user prematurely.
- */
-const dbRateLimiterRecord = async (tenant, email, emailType, metadata = {}) => {
-  try {
-    const EmailLog = EmailLogModel(tenant);
-    await EmailLog.findOneAndUpdate(
-      { email: email.toLowerCase().trim(), emailType },
-      {
-        $set: { lastSentAt: new Date(), metadata },
-        $inc: { sentCount: 1 },
-      },
-      { upsert: true, new: true },
-    );
-  } catch (err) {
-    logger.warn(
-      `dbRateLimiterRecord failed for ${emailType}/${email}: ${err.message}`,
-    );
-  }
-};
-
-/**
- * Rate limit windows for distributed (MongoDB-backed) flood protection.
- * These values are tuned for UX vs. security balance — see inline comments.
- * Changing these affects all Kubernetes pods simultaneously (no restart needed).
- */
-const RATE_LIMIT_WINDOWS = {
-  /** Short flood guard: prevents double-tap POSTs from impatient users or retry logic. */
-  MOBILE_REGISTRATION_MS: 30 * 1000, // 30 seconds
-  WEB_REGISTRATION_MS: 30 * 1000, // 30 seconds
-
-  ADMIN_REGISTRATION_MS: 45000,
-
-  /** Long enough to prevent spam, short enough for a legitimate user to retry. */
-  MOBILE_VERIFICATION_REMINDER_MS: 3 * 60 * 1000, // 3 minutes
-  WEB_VERIFICATION_REMINDER_MS: 5 * 60 * 1000, // 5 minutes — web flow slower
-
-  /** Brute-force guard on token submission. Failed attempts count against this. */
-  MOBILE_EMAIL_VERIFY_ATTEMPT_MS: 3 * 60 * 1000, // 3 minutes per attempt
-};
-
 // Sent as `code` in login errors so clients can tell an unconfirmed email from
 // other 403s without matching on the message text. Do not rename.
 const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
@@ -527,6 +347,39 @@ const computeMonthRangeStart = (referenceDate, monthsBack) => {
   start.setMonth(start.getMonth() - (monthsBack - 1));
   start.setHours(0, 0, 0, 0);
   return start;
+};
+
+const MOBILE_CODE_PATTERN = /^\d{5,6}$/;
+const MAX_LIVE_MOBILE_CODES = 3;
+
+// Tidying up codes must never change the answer to the request that caused it.
+const deleteMobileCodes = async (tenant, filter) => {
+  try {
+    await VerifyTokenModel(tenant).deleteMany(filter);
+  } catch (error) {
+    logger.warn(`Could not delete mobile codes: ${error.message}`);
+  }
+};
+
+// Keeps a few codes, in case an earlier email arrives late, and drops older
+// ones so repeated resends don't pile up valid codes. Runs after the new code
+// is stored and its email accepted, so a failed send or a parallel resend can't upset it.
+const keepNewestMobileCodes = async (tenant, user_id) => {
+  try {
+    const olderCodes = await VerifyTokenModel(tenant)
+      .find({ user_id, token: { $regex: MOBILE_CODE_PATTERN } })
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(MAX_LIVE_MOBILE_CODES)
+      .select("_id")
+      .lean();
+    if (olderCodes.length > 0) {
+      await deleteMobileCodes(tenant, {
+        _id: { $in: olderCodes.map((code) => code._id) },
+      });
+    }
+  } catch (error) {
+    logger.warn(`Could not find older mobile codes: ${error.message}`);
+  }
 };
 
 const createUserModule = {
@@ -3194,7 +3047,7 @@ const createUserModule = {
         dbTenant,
         normalizedEmail,
         "mobile_registration_attempt",
-        RATE_LIMIT_WINDOWS.MOBILE_REGISTRATION_MS,
+        EMAIL_RATE_LIMITS.MOBILE_REGISTRATION,
       );
 
       if (!floodCheck.allowed) {
@@ -3389,6 +3242,7 @@ const createUserModule = {
           {
             token: verificationToken,
             name: newUser._doc.firstName,
+            user_id: userId,
             expires: new Date(Date.now() + tokenExpiry * 1000),
           },
           next,
@@ -3462,6 +3316,10 @@ const createUserModule = {
             },
           };
         } else {
+          await deleteMobileCodes(dbTenant, {
+            user_id: userId,
+            token: verificationToken,
+          });
           logger.error("Mobile verification email failed", {
             email: normalizedEmail,
             userId,
@@ -3491,6 +3349,10 @@ const createUserModule = {
           };
         }
       } catch (emailError) {
+        await deleteMobileCodes(dbTenant, {
+          user_id: userId,
+          token: verificationToken,
+        });
         logger.error(
           `Mobile verification email exception: ${emailError.message}`,
           { email: normalizedEmail, userId, tenant: dbTenant },
@@ -3549,14 +3411,11 @@ const createUserModule = {
       const normalizedEmail = email.toLowerCase().trim();
 
       // ✅ STEP 1: DB-backed rate limiting.
-      // dbRateLimiter atomically checks AND records on the allowed path.
-      // Do NOT call dbRateLimiterRecord after email success — that would double-count
-      // and block the user from requesting a reminder until the window resets.
       const rateCheck = await dbRateLimiter(
         dbTenant,
         normalizedEmail,
         "web_verification_reminder",
-        RATE_LIMIT_WINDOWS.WEB_VERIFICATION_REMINDER_MS,
+        EMAIL_RATE_LIMITS.WEB_VERIFICATION_REMINDER,
       );
 
       if (!rateCheck.allowed) {
@@ -3664,8 +3523,6 @@ const createUserModule = {
         }
 
         // ✅ STEP 6: Send verification email
-        // NOTE: dbRateLimiter already recorded this action on the allowed path above.
-        // Do not call dbRateLimiterRecord here — it would cause double-counting.
         try {
           const responseFromSendEmail = await mailer.verifyEmail(
             {
@@ -3770,13 +3627,11 @@ const createUserModule = {
       const normalizedEmail = email.toLowerCase().trim();
 
       // ✅ STEP 1: DB-backed rate limiting.
-      // dbRateLimiter atomically checks AND records on the allowed path.
-      // Do NOT call dbRateLimiterRecord after email success — that would double-count.
       const rateCheck = await dbRateLimiter(
         dbTenant,
         normalizedEmail,
         "mobile_verification_reminder",
-        RATE_LIMIT_WINDOWS.MOBILE_VERIFICATION_REMINDER_MS,
+        EMAIL_RATE_LIMITS.MOBILE_VERIFICATION_REMINDER,
       );
 
       if (!rateCheck.allowed) {
@@ -3851,6 +3706,7 @@ const createUserModule = {
             {
               token,
               name: user.firstName,
+              user_id: user._id,
               expires: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
             },
             next,
@@ -3886,8 +3742,8 @@ const createUserModule = {
         }
 
         // ✅ STEP 6: Send mobile verification email
-        // NOTE: dbRateLimiter already recorded this action on the allowed path above.
-        // Do not call dbRateLimiterRecord here — it would cause double-counting.
+        const dropUnsentCode = () =>
+          deleteMobileCodes(dbTenant, { user_id: user._id, token });
         try {
           const emailResponse = await mailer.sendVerificationEmail(
             { email: normalizedEmail, token, tenant },
@@ -3895,6 +3751,7 @@ const createUserModule = {
           );
 
           if (emailResponse && emailResponse.success === true) {
+            await keepNewestMobileCodes(dbTenant, user._id);
             return {
               success: true,
               message: "Verification code sent to your email.",
@@ -3909,6 +3766,7 @@ const createUserModule = {
               },
             };
           } else {
+            await dropUnsentCode();
             logger.error("Mobile verification reminder email failed", {
               email: normalizedEmail,
               userId: user._id,
@@ -3927,6 +3785,7 @@ const createUserModule = {
             `Mobile verification reminder email exception: ${emailError.message}`,
             { email: normalizedEmail, userId: user._id, tenant },
           );
+          await dropUnsentCode();
           return {
             success: false,
             message: "Email delivery failed",
@@ -4007,16 +3866,12 @@ const createUserModule = {
       }
 
       // ✅ STEP 3: DB-backed rate limiting for verification attempts.
-      // A window between attempts prevents brute force while allowing legitimate
-      // users to retry promptly. Works across all Kubernetes pods.
-      // Failed attempts count against this limit intentionally — this is the
-      // brute-force guard. dbRateLimiter atomically checks AND records on the
-      // allowed path, so no separate dbRateLimiterRecord call is needed here.
+      // Every attempt counts, including failed ones. Works across all pods.
       const verifyRateCheck = await dbRateLimiter(
         tenant,
         normalizedEmail,
         "mobile_email_verify_attempt",
-        RATE_LIMIT_WINDOWS.MOBILE_EMAIL_VERIFY_ATTEMPT_MS,
+        EMAIL_RATE_LIMITS.MOBILE_EMAIL_VERIFY_ATTEMPT,
       );
 
       if (!verifyRateCheck.allowed) {
@@ -4090,6 +3945,9 @@ const createUserModule = {
       }
 
       // ✅ STEP 6: Validate verification token
+      // A code only works for the account it was issued to. Codes issued before
+      // user_id was stored are still accepted until they expire (24 hours).
+      filter.$or = [{ user_id: user._id }, { user_id: { $exists: false } }];
       const responseFromListAccessToken = await VerifyTokenModel(tenant).list(
         {
           skip,
@@ -4146,12 +4004,21 @@ const createUserModule = {
             );
 
             // ✅ STEP 8: Delete verification token
-            filter = { token };
+            // Only this account's code: the same digits may have been reissued
+            // to someone else since. A resend may also have dropped it already.
+            filter = {
+              token,
+              $or: [{ user_id: user._id }, { user_id: { $exists: false } }],
+            };
             const responseFromDeleteToken = await VerifyTokenModel(
               tenant,
             ).remove({ filter }, next);
 
-            if (responseFromDeleteToken.success === true) {
+            if (
+              responseFromDeleteToken.success === true ||
+              // How the model reports that there was nothing to delete.
+              responseFromDeleteToken.status === httpStatus.BAD_REQUEST
+            ) {
               // ✅ STEP 9: Send welcome email for mobile users
               try {
                 const responseFromSendEmail =
@@ -4634,7 +4501,7 @@ const createUserModule = {
         dbTenant,
         normalizedEmail,
         "web_registration_attempt",
-        RATE_LIMIT_WINDOWS.WEB_REGISTRATION_MS,
+        EMAIL_RATE_LIMITS.WEB_REGISTRATION,
       );
 
       if (!floodCheck.allowed) {
@@ -4956,13 +4823,12 @@ const createUserModule = {
       // ── STEP 2: Distributed flood protection ──────────────────────────────────
       // Replaces the previous in-memory registrationLocks Map which provided
       // zero cross-pod protection in Kubernetes (each pod had its own Map).
-      // dbRateLimiter uses a time-bucketed unique MongoDB index for true
-      // distributed atomicity.
+      // dbRateLimiter counts in MongoDB, so all pods share the limit.
       const floodCheck = await dbRateLimiter(
         tenant,
         normalizedEmail,
         "admin_registration_attempt",
-        RATE_LIMIT_WINDOWS.ADMIN_REGISTRATION_MS,
+        EMAIL_RATE_LIMITS.ADMIN_REGISTRATION,
       );
 
       if (!floodCheck.allowed) {

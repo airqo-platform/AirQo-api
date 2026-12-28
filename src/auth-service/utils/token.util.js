@@ -1422,6 +1422,17 @@ const token = {
         };
       }
 
+      // Links carry a 16-character token that always contains letters. An
+      // all-digit one is a mobile code, which belongs to the mobile endpoint.
+      if (/^\d+$/.test(token)) {
+        next(
+          new HttpError("Invalid link", httpStatus.BAD_REQUEST, {
+            message: "incorrect user or token details provided",
+          }),
+        );
+        return;
+      }
+
       // Scoped to this user_id so a token issued for one account can't be
       // replayed against a different account's user_id to hijack it. Legacy
       // tokens created before this field existed (no user_id stored) are

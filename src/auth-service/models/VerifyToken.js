@@ -57,6 +57,7 @@ VerifyTokenSchema.pre("update", function (next) {
 });
 
 VerifyTokenSchema.index({ token: 1 }, { unique: true });
+VerifyTokenSchema.index({ user_id: 1, createdAt: -1 });
 
 VerifyTokenSchema.statics = {
   async findToken(authorizationToken, next) {
