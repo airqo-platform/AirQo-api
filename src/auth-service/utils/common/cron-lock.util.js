@@ -30,7 +30,7 @@ const acquireCronLock = async (tenant, jobName) => {
   const lockKey = `${jobName}:${minuteBucket}`;
 
   try {
-    await CronLock.create({ lockKey });
+    await CronLock.create({ _id: lockKey, lockKey });
     return true;
   } catch (err) {
     if (err.code === 11000) {

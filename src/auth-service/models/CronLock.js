@@ -5,13 +5,20 @@ const isEmpty = require("is-empty");
 
 /**
  * Distributed lock for cron jobs that run independently on every pod replica
- * (this deployment has no leader election). A unique index on `lockKey`
- * enforces first-writer-wins: the pod whose insert succeeds got the lock,
- * every other pod's insert fails with E11000. See utils/common/cron-lock.util.js
- * for the acquire helper.
+ * (this deployment has no leader election). The lock key is the document's
+ * `_id`, which MongoDB always keeps unique: the pod whose insert succeeds got
+ * the lock, every other pod's insert fails with E11000. A separate unique index
+ * can't be relied on, because it isn't built while duplicates exist.
+ * See utils/common/cron-lock.util.js for the acquire helper.
  */
 const CronLockSchema = new mongoose.Schema(
   {
+    _id: {
+      type: String,
+      required: true,
+    },
+    // Same value as _id. Still needed: databases that have the older unique
+    // index on it would treat locks without a value as duplicates.
     lockKey: {
       type: String,
       required: true,
@@ -19,8 +26,6 @@ const CronLockSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
-
-CronLockSchema.index({ lockKey: 1 }, { unique: true });
 
 // TTL: locks expire after 24h so a crashed/never-run job can't wedge future
 // runs. Legitimate locks are always superseded by the next minute's bucket
