@@ -255,22 +255,8 @@ const commonValidations = {
           return value.split(",").map((level) => level.trim().toLowerCase());
         }
         return typeof value === "string" ? value.trim().toLowerCase() : value;
-      })
-      .custom((value) => {
-        // Handle both single values and arrays
-        const adminLevels = Array.isArray(value) ? value : [value];
-
-        // Validate each admin level
-        for (const level of adminLevels) {
-          if (!validateAdminLevels(level)) {
-            throw new Error(`Invalid admin_level: ${level}`);
-          }
-        }
-        return true;
-      })
-      .withMessage(
-        "admin_level values include but not limited to: province, state, village, county, etc. Update your GLOBAL configs",
-      ),
+      }),
+    // An unknown level is not an error: the list is simply empty.
   ],
 
   validObjectId: (field) => {
