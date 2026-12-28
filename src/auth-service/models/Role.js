@@ -152,9 +152,14 @@ RoleSchema.statics = {
         );
       }
     } catch (err) {
-      logger.error(`internal server error -- ${JSON.stringify(err)}`);
-      logObject("the error", err);
-      logger.error(`🐛🐛 Internal Server Error -- ${err.message}`);
+      if (err.code === 11000) {
+        // Refused as intended, so it isn't an error to alert on.
+        logger.info(`Duplicate role refused -- ${err.message}`);
+      } else {
+        logger.error(`internal server error -- ${JSON.stringify(err)}`);
+        logObject("the error", err);
+        logger.error(`🐛🐛 Internal Server Error -- ${err.message}`);
+      }
 
       let response = {};
       let message = "validation errors for some of the provided fields";

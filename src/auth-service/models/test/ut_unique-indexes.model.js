@@ -76,7 +76,14 @@ describe("unique indexes (in-memory MongoDB)", function () {
       await Group.collection.insertOne({ _id, grp_title: "Taken" });
       await role(_id, "TAKEN_EDITOR", "TAKEN_GROUP_MANAGER");
 
-      const created = await groupUtil.ensureGroupManagerRole(_id, TENANT);
+      // Together, so that they also compete for the spare code.
+      const [created, ...others] = await Promise.all(
+        [1, 2, 3, 4].map(() => groupUtil.ensureGroupManagerRole(_id, TENANT)),
+      );
+      others.forEach((other) =>
+        expect(String(other._id)).to.equal(String(created._id)),
+      );
+      expect(await Role.countDocuments({ group_id: _id })).to.equal(2);
       expect(created.role_name).to.equal("TAKEN_GROUP_MANAGER");
       expect(created.role_code).to.match(/^TAKEN_GROUP_MANAGER_\d+$/);
 
@@ -99,7 +106,21 @@ describe("unique indexes (in-memory MongoDB)", function () {
       const guest = { isGuest: true, deviceId: "device-0001" };
       expect((await respond(survey, guest)).success).to.equal(true);
 
+      const logged = [];
+      ["log", "error", "warn", "info"].forEach((level) =>
+        sinon.stub(console, level).callsFake((...args) => logged.push(args)),
+      );
+      const write = sinon
+        .stub(process.stdout, "write")
+        .callsFake((text) => logged.push(text));
       const second = await respond(survey, guest);
+      write.restore();
+      ["log", "error", "warn", "info"].forEach((level) =>
+        console[level].restore(),
+      );
+      expect(require("util").inspect(logged, { depth: 9 })).to.not.include(
+        guest.deviceId,
+      );
       expect(second.status).to.equal(409);
       expect(second.message).to.equal(
         "You have already submitted a response to this survey",
