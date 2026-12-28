@@ -2655,15 +2655,28 @@ const groupUtil = {
         // Create manager role
         const roleData = {
           role_name: managerRoleName,
-          role_code: managerRoleName,
           role_description: `Group Manager role for ${group.grp_title}`,
           group_id: grp_id,
           role_status: "ACTIVE",
         };
 
-        const createRoleResult = await RoleModel(tenant).register(roleData);
-        if (createRoleResult.success) {
-          managerRole = createRoleResult.data;
+        // The spare code is for when a differently named role in this group
+        // already has the usual one.
+        const roleCodes = [managerRoleName, `${managerRoleName}_${Date.now()}`];
+        for (const role_code of roleCodes) {
+          const createRoleResult = await RoleModel(tenant).register({
+            ...roleData,
+            role_code,
+          });
+          if (createRoleResult.success) {
+            managerRole = createRoleResult.data;
+          } else {
+            // Another request may have created it since the last check.
+            managerRole = await RoleModel(tenant)
+              .findOne({ group_id: grp_id, role_name: managerRoleName })
+              .lean();
+          }
+          if (managerRole) break;
         }
       }
 

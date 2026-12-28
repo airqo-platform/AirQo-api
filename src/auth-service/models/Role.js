@@ -112,19 +112,24 @@ RoleSchema.pre(
   },
 );
 
-// Uniqueness when group scoped
+// Uniqueness when group scoped. Partial filters only support a few operators:
+// $ne and $nin are refused, and the index is then never created.
 RoleSchema.index(
   { role_name: 1, group_id: 1 },
   {
     unique: true,
-    partialFilterExpression: { group_id: { $exists: true, $ne: null } },
+    partialFilterExpression: { group_id: { $type: "objectId" } },
   },
 );
+// role_code is optional, so roles without one are left out.
 RoleSchema.index(
   { role_code: 1, group_id: 1 },
   {
     unique: true,
-    partialFilterExpression: { group_id: { $exists: true, $ne: null } },
+    partialFilterExpression: {
+      group_id: { $type: "objectId" },
+      role_code: { $type: "string" },
+    },
   },
 );
 
@@ -147,9 +152,14 @@ RoleSchema.statics = {
         );
       }
     } catch (err) {
-      logger.error(`internal server error -- ${JSON.stringify(err)}`);
-      logObject("the error", err);
-      logger.error(`🐛🐛 Internal Server Error -- ${err.message}`);
+      if (err.code === 11000) {
+        // Refused as intended, so it isn't an error to alert on.
+        logger.info(`Duplicate role refused -- ${err.message}`);
+      } else {
+        logger.error(`internal server error -- ${JSON.stringify(err)}`);
+        logObject("the error", err);
+        logger.error(`🐛🐛 Internal Server Error -- ${err.message}`);
+      }
 
       let response = {};
       let message = "validation errors for some of the provided fields";

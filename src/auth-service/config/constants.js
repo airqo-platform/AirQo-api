@@ -76,9 +76,10 @@ function envConfig(env) {
     // How many days before a bypass_*_expires_at date bypass-expiry-job starts
     // sending a reminder email. Also used as the reminder email's cooldown so
     // a token only gets reminded once per expiry cycle, not once per job run.
+    // At most 90: the email log that the cooldown reads is kept for 90 days.
     BYPASS_EXPIRY_REMINDER_LEAD_DAYS: (() => {
       const v = parseInt(process.env.BYPASS_EXPIRY_REMINDER_LEAD_DAYS, 10);
-      return Number.isFinite(v) && v > 0 ? v : 3;
+      return Number.isFinite(v) && v > 0 ? Math.min(v, 90) : 3;
     })(),
     // While a client's activation request is pending, repeat requests within
     // this many hours are recorded but don't email the owner or support again.
