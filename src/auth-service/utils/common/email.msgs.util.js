@@ -68,6 +68,55 @@ const buildTokenEmailSegment = ({
   return { maskedToken, tokenLabel, expiryLine, securityTip };
 };
 
+const EMAIL_RISK_LABELS = {
+  listed_domain: "a known disposable email provider",
+  receive_only_domain:
+    "a domain that never sends email, typical of automated inboxes",
+};
+
+// Facts that help an admin judge an API client activation request. Each line
+// is left out when its value isn't known.
+const activationSignalsBlock = (signals) => {
+  if (!signals) return "";
+  const lines = [];
+  const createdAt = new Date(signals.accountCreatedAt || NaN);
+  if (!Number.isNaN(createdAt.getTime())) {
+    const days = Math.max(
+      0,
+      Math.floor((Date.now() - createdAt.getTime()) / 86400000),
+    );
+    const age = days === 0 ? "today" : `${days} day${days === 1 ? "" : "s"} ago`;
+    lines.push(
+      `<strong>Account created:</strong> ${createdAt
+        .toISOString()
+        .slice(0, 10)} (${age})`,
+    );
+  }
+  if (typeof signals.verified === "boolean") {
+    const status = !signals.verified
+      ? "No"
+      : signals.verifiedAtLogin
+        ? "Yes, but this type of account can be marked verified at first login, without confirming the email"
+        : "Yes";
+    lines.push(`<strong>Email verified:</strong> ${status}`);
+  }
+  if (signals.emailDomain) {
+    const risks = (signals.emailRisks || [])
+      .map((risk) => EMAIL_RISK_LABELS[risk])
+      .filter(Boolean);
+    lines.push(
+      `<strong>Email domain:</strong> ${escapeHtml(signals.emailDomain)}${
+        risks.length ? ` &#9888;&#65039; ${risks.join("; ")}` : ""
+      }`,
+    );
+  }
+  return lines.length
+    ? `<p>About the requester:</p><ul>${lines
+        .map((line) => `<li>${line}</li>`)
+        .join("")}</ul>`
+    : "";
+};
+
 module.exports = {
   confirm: "Email sent, please check your inbox to confirm",
   confirmed: "Your email is confirmed!",
@@ -254,7 +303,7 @@ module.exports = {
         ${referenceRow}
     </td>
   </tr>`;
-    return constants.EMAIL_BODY({ email, content, name: escapeHtml(name) });
+    return constants.EMAIL_BODY({ email, content, name });
   },
   yearEndSummary: ({
     username = "",
@@ -354,7 +403,7 @@ module.exports = {
         <p>The AirQo Data Team</p>
     </td>
   </tr>`;
-    return constants.EMAIL_BODY({ email, content, name: escapeHtml(name) });
+    return constants.EMAIL_BODY({ email, content, name });
   },
   afterClientDeactivation: ({ name = "", email, client_id = "" } = {}) => {
     const content = `
@@ -369,7 +418,7 @@ module.exports = {
        </td>
   </tr>`;
 
-    return constants.EMAIL_BODY({ email, content, name: escapeHtml(name) });
+    return constants.EMAIL_BODY({ email, content, name });
   },
   clientActivationDeclined: ({
     name = "",
@@ -394,7 +443,7 @@ module.exports = {
         <p>The AirQo Data Team</p>
     </td>
   </tr>`;
-    return constants.EMAIL_BODY({ email, content, name: escapeHtml(name) });
+    return constants.EMAIL_BODY({ email, content, name });
   },
   welcome_kcca: (firstName, lastName, password, email) => {
     const name = firstName + " " + lastName;
@@ -1376,7 +1425,7 @@ module.exports = {
     return constants.EMAIL_BODY({
       email,
       content,
-      name: escapeHtml(contact_name),
+      name: contact_name,
     });
   },
 
@@ -2004,10 +2053,12 @@ module.exports = {
     name = "",
     email: userEmail = "",
     requestNumber,
+    signals,
   } = {}) => {
     const requestNumberRow = Number.isInteger(requestNumber)
       ? `<p><strong>Request number:</strong> ${requestNumber}</p>`
       : "";
+    const signalsBlock = activationSignalsBlock(signals);
     const clientLabel = clientName
       ? `<strong>${escapeHtml(clientName)}</strong> (ID: <strong>${escapeHtml(String(client_id))}</strong>)`
       : `ID: <strong>${escapeHtml(String(client_id))}</strong>`;
@@ -2017,6 +2068,7 @@ module.exports = {
         <p>Client: ${clientLabel}</p>
         <p><strong>Requested by:</strong> ${escapeHtml(name)} (${escapeHtml(userEmail)})</p>
         ${requestNumberRow}
+        ${signalsBlock}
         <p>Please review and take action on this request via the admin clients management page:</p>
         <div style="text-align: center; margin: 24px 0;">
             <a href="${constants.NEXUS_BASE_URL}/system/clients"

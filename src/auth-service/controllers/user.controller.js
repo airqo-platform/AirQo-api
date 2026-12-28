@@ -212,6 +212,8 @@ const sendResponse = (res, result, dataKey = "data") => {
     success: false,
     message: result.message,
     errors: result.errors || { message: "Internal Server Error" },
+    // Stable identifier for clients; only present when the util sets one.
+    ...(result.errorCode && { code: result.errorCode }),
   });
 };
 

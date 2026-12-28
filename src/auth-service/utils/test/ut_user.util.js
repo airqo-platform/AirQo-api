@@ -1294,6 +1294,7 @@ describe("create-user-util", function () {
       findOneAndUpdateStub = sinon.stub();
       origUserModel = rewireCreateUser.__get__("UserModel");
       rewireCreateUser.__set__("UserModel", () => ({
+        findOne: sinon.stub().resolves(null),
         findOneAndUpdate: findOneAndUpdateStub,
       }));
       internalModule = rewireCreateUser.__get__("createUserModule");

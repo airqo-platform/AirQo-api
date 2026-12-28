@@ -2910,6 +2910,7 @@ const mailer = {
         name: params.name,
         email: params.userEmail,
         requestNumber: params.requestNumber,
+        signals: params.signals,
       }),
     // Custom modifier: send TO a support/placeholder address, BCC to admins
     (baseMailOptions, params) => {

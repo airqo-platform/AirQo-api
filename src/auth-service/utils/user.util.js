@@ -465,6 +465,10 @@ const RATE_LIMIT_WINDOWS = {
   MOBILE_EMAIL_VERIFY_ATTEMPT_MS: 3 * 60 * 1000, // 3 minutes per attempt
 };
 
+// Sent as `code` in login errors so clients can tell an unconfirmed email from
+// other 403s without matching on the message text. Do not rename.
+const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
+
 /**
  * Builds the authMethods object for a user document.
  *
@@ -2642,12 +2646,30 @@ const createUserModule = {
       const { email, token } = request.body;
       const tenant = (request.query && request.query.tenant) || "airqo";
 
+      const validLink = {
+        email,
+        signInToken: token,
+        signInTokenExpires: { $gt: new Date() },
+      };
+      const completeLogin = () =>
+        createUserModule.loginWithEnhancedTokens(
+          { body: { email }, query: request.query, headers: request.headers },
+          next,
+          { skipPasswordCheck: true },
+        );
+
+      // Login refuses an account whose email isn't confirmed, so leave its
+      // link unspent: it still works once the email has been confirmed.
+      const linkOwner = await UserModel(tenant).findOne(validLink);
+      if (
+        linkOwner &&
+        !createUserModule._handleVerification(linkOwner).shouldProceed
+      ) {
+        return await completeLogin();
+      }
+
       const user = await UserModel(tenant).findOneAndUpdate(
-        {
-          email,
-          signInToken: token,
-          signInTokenExpires: { $gt: new Date() },
-        },
+        validLink,
         {
           $set: {
             signInToken: null,
@@ -2665,13 +2687,7 @@ const createUserModule = {
         );
       }
 
-      const loginResult = await createUserModule.loginWithEnhancedTokens(
-        { body: { email }, query: request.query, headers: request.headers },
-        next,
-        { skipPasswordCheck: true },
-      );
-
-      return loginResult;
+      return await completeLogin();
     } catch (error) {
       logger.error(`🐛🐛 Internal Server Error ${error.message}`);
       return next(
@@ -6551,6 +6567,7 @@ const createUserModule = {
             message: "Organization not found",
           }),
         );
+        return;
       }
 
       // Create user with organization pre-populated
@@ -6558,9 +6575,10 @@ const createUserModule = {
         ...pickSignupProfileFields(body),
         organization: group.grp_title,
         long_organization: group.grp_title,
-        // Server-owned: legacy (v2) email-verification policy, unchanged
-        // from the schema default this path has always used.
-        analyticsVersion: 2,
+        // Server-owned: same policy as other web sign-ups (v3), so the email
+        // must be confirmed before the first login. Accounts created here
+        // before this change keep v2 and log in as they always have.
+        analyticsVersion: 3,
       };
 
       // Register the user
@@ -7118,6 +7136,7 @@ const createUserModule = {
       return {
         shouldProceed: false,
         requiresV3Reminder: true,
+        errorCode: EMAIL_NOT_VERIFIED,
         message:
           "Account not verified, verification email has been sent to your email.",
       };
@@ -7127,6 +7146,7 @@ const createUserModule = {
       return {
         shouldProceed: false,
         requiresV4Reminder: true,
+        errorCode: EMAIL_NOT_VERIFIED,
         message:
           "Account not verified, verification email has been sent to your email.",
       };
@@ -7270,6 +7290,7 @@ const createUserModule = {
         return {
           success: false,
           message: verificationResult.message,
+          errorCode: verificationResult.errorCode,
           status: httpStatus.FORBIDDEN,
           errors: {
             verification: "Email not verified",
