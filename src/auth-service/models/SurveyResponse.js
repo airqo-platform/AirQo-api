@@ -204,11 +204,9 @@ SurveyResponseSchema.index(
   { surveyId: 1, deviceId: 1 },
   {
     unique: true,
-    sparse: true,
-    partialFilterExpression: {
-      isGuest: true,
-      deviceId: { $exists: true, $nin: [null, ""] },
-    },
+    // Guests with a non-empty device id. Partial filters do not support $nin,
+    // and cannot be combined with sparse.
+    partialFilterExpression: { isGuest: true, deviceId: { $gt: "" } },
   },
 );
 
@@ -237,8 +235,14 @@ SurveyResponseSchema.statics = {
         );
       }
     } catch (err) {
-      logObject("the error", err);
-      logger.error(`🐛🐛 Internal Server Error ${err.message}`);
+      if (err.code === 11000) {
+        // Expected when two submissions arrive together. The error message
+        // contains the device ID, so it isn't logged.
+        logger.info("Duplicate survey response refused");
+      } else {
+        logObject("the error", err);
+        logger.error(`🐛🐛 Internal Server Error ${err.message}`);
+      }
 
       let response = {};
       let message = "validation errors for some of the provided fields";

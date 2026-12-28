@@ -56,4 +56,25 @@ describe("createServer", () => {
     expect(errorMsg).to.include("is already in use");
     expect(processExitStub.calledWith(1)).to.be.true;
   });
+
+  it("rejects query operators before a request reaches any route", async () => {
+    process.env.PORT = "5000";
+    createServer();
+    const app = httpCreateServerStub.firstCall.args[0];
+    httpCreateServerStub.restore();
+
+    const paths = [
+      "/api/v2/users/requests/emails/accept",
+      "/api/v3/users/subscribe/email",
+    ];
+    for (const path of paths) {
+      const res = await require("supertest")(app)
+        .post(`${path}?token[$ne]=x`)
+        .send({});
+      expect(res.status).to.equal(400);
+      expect(res.body.errors[0].message).to.equal(
+        "the token must not contain query operators",
+      );
+    }
+  });
 });
