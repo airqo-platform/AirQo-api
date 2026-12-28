@@ -45,4 +45,16 @@ describe("Express Server", () => {
       server.emit("error", unknownError);
     }).to.throw(Error, "unexpected error");
   });
+
+  it("rejects query operators before a request reaches any route", async () => {
+    listenStub.restore();
+    const [app] = server.listeners("request");
+    const res = await require("supertest")(app).get(
+      "/api/v2/devices/grids?name[$ne]=x",
+    );
+    expect(res.status).to.equal(400);
+    expect(res.body.errors[0].message).to.equal(
+      "the name must not contain query operators",
+    );
+  });
 });

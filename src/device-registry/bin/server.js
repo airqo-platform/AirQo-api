@@ -420,6 +420,12 @@ app.use(
   }),
 );
 
+// After the body parsers and before every route.
+const {
+  rejectQueryOperators,
+} = require("@middleware/reject-query-operators.middleware");
+app.use(rejectQueryOperators);
+
 // Static file serving
 app.use(express.static(path.join(__dirname, "public")));
 
