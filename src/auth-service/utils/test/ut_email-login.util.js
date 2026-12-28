@@ -3,6 +3,8 @@ const { expect } = require("chai");
 const sinon = require("sinon");
 
 const TENANT = "airqo";
+const randomLogin = () =>
+  ["Aa1!", require("crypto").randomBytes(9).toString("base64url")].join("");
 
 describe("email sign-in links over HTTP (in-memory MongoDB)", function () {
   this.timeout(30000);
@@ -52,7 +54,7 @@ describe("email sign-in links over HTTP (in-memory MongoDB)", function () {
       userName: email,
       firstName: "Lin",
       lastName: "Kay",
-      password: ["Aa1!", require("crypto").randomBytes(9).toString("base64url")].join(""),
+      password: randomLogin(),
       verified: true,
       analyticsVersion: 3,
     });
