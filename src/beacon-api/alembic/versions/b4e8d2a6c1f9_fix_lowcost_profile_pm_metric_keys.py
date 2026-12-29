@@ -8,7 +8,11 @@ and with no MEASURES_SAME_AS relationship the two sensors were never compared.
 
 This renames the keys where the old seed keys are still present and the
 profile maps the new ones, and adds the MEASURES_SAME_AS relationship between
-the two PM sensor components when there is none.
+the two PM sensor components when there is none and both carry the PM2.5 keys.
+
+Downgrade changes nothing. Profiles that already had the right keys can't be
+told apart from the renamed ones, and the previous revision's code reads
+metrics through the same mappings, so the corrected keys work there too.
 
 Revision ID: b4e8d2a6c1f9
 Revises: d6f2a8c1e947
@@ -42,7 +46,16 @@ def _maps(key: str) -> str:
     return f"""jsonb_path_exists(p.telemetry_mappings, '$.* ? (@ == "{key}" || @.key == "{key}")')"""
 
 
-def _rename(component: str, old: str, new: str, extra: str = '') -> None:
+def _measures(alias: str, key: str) -> str:
+    """SQL condition: component `alias` has this metric and profile `p` maps it."""
+    return (
+        f"EXISTS (SELECT 1 FROM metric_definitions m WHERE m.component_id = {alias}.id AND m.key = '{key}')"
+        f" AND {_maps(key)}"
+    )
+
+
+def _rename(component: str, old: str, new: str) -> None:
+    """Only where the new key is what the profile maps, so a hand-edited profile is left alone."""
     op.execute(
         f"""
         UPDATE metric_definitions m
@@ -56,16 +69,18 @@ def _rename(component: str, old: str, new: str, extra: str = '') -> None:
           AND NOT EXISTS (
               SELECT 1 FROM metric_definitions o WHERE o.component_id = c.id AND o.key = '{new}'
           )
-          {extra}
+          AND {_maps(new)}
+          AND NOT {_maps(old)}
         """
     )
 
 
 def upgrade() -> None:
-    # Only where the new key is what the profile maps, so a hand-edited profile is left alone.
     for component, old, new in PM_METRIC_KEYS:
-        _rename(component, old, new, extra=f"AND {_maps(new)} AND NOT {_maps(old)}")
+        _rename(component, old, new)
 
+    # The engine pairs whatever single metric each side maps, so check that both sides measure PM2.5.
+    primary_key, secondary_key = (new for _, _, new in PM_METRIC_KEYS)
     op.execute(
         f"""
         INSERT INTO component_relationships
@@ -75,6 +90,8 @@ def upgrade() -> None:
         JOIN component_definitions c1 ON c1.profile_id = p.id AND c1.name = '{PRIMARY}'
         JOIN component_definitions c2 ON c2.profile_id = p.id AND c2.name = '{SECONDARY}'
         WHERE p.name IN {PROFILE_NAMES}
+          AND {_measures('c1', primary_key)}
+          AND {_measures('c2', secondary_key)}
           AND NOT EXISTS (
               SELECT 1 FROM component_relationships r
               WHERE upper(r.relationship_type) = 'MEASURES_SAME_AS'
@@ -86,6 +103,4 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Restores the old keys only; the relationship stays (it pairs nothing once the keys are unmapped again).
-    for component, old, new in PM_METRIC_KEYS:
-        _rename(component, new, old)
+    """Leaves the corrected keys and the relationship in place (see the module docstring)."""
