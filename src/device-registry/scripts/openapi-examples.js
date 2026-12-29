@@ -60,10 +60,18 @@ const BY_FORMAT = {
   uuid: "123e4567-e89b-42d3-a456-426614174000",
 };
 
+/** An ISO 8601 date and time that exists: Date alone turns 30 February into 2 March. */
+function isDateTime(value) {
+  const parts = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!parts || Number.isNaN(Date.parse(value))) return false;
+  const day = new Date(`${parts[1]}T00:00:00.000Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(parts[1]);
+}
+
 const FORMATS = {
   email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
   uri: /^https?:\/\/\S+$/,
-  "date-time": /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/,
+  "date-time": { test: isDateTime },
 };
 
 const isObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);

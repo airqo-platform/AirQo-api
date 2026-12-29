@@ -286,7 +286,13 @@ describe("generated OpenAPI spec", () => {
       const { schema, example } = samples.find((s) => s.key === `PUT ${BASE}/aqi-ranges`);
       expect(fits(schema, { ...example, ranges: "example ranges" })).to.equal(false);
       expect(fits(schema, { ranges: example.ranges })).to.equal(false);
-      expect(fits({ type: "string", format: "date-time" }, "yesterday")).to.equal(false);
+      const dateTime = { type: "string", format: "date-time" };
+      ["2026-01-01T00:00:00.000Z", "2028-02-29T23:59:59+03:00"].forEach((value) =>
+        expect(fits(dateTime, value), value).to.equal(true)
+      );
+      ["yesterday", "2026-01-99T00:00:00.000Z", "2026-02-30T00:00:00.000Z", "2026-01-01T25:00:00.000Z"].forEach(
+        (value) => expect(fits(dateTime, value), value).to.equal(false)
+      );
     });
 
     it("uses made-up email addresses only", () => {
