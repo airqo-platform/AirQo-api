@@ -79,6 +79,15 @@ describe("generated OpenAPI spec (auth-service)", () => {
     });
   });
 
+  it("asks for a token on every operation except signing in and up", () => {
+    const all = Object.values(spec.paths).flatMap((item) => Object.values(item));
+    expect(all.filter((o) => !Array.isArray(o.security))).to.deep.equal([]);
+    expect(op("v2", "/", "get").security).to.deep.equal([{ JWT: [] }]);
+    expect(op("v2", "/tokens", "post").security).to.deep.equal([{ JWT: [] }]);
+    expect(op("v2", "/login", "post").security).to.deep.equal([]);
+    expect(op("v2", "/register", "post").security).to.deep.equal([]);
+  });
+
   it("points callers of the deprecated login address to its replacement", () => {
     for (const version of ["v2", "v3"]) {
       const old = op(version, "/loginUser", "post");

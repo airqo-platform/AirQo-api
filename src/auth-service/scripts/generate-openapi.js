@@ -210,6 +210,28 @@ function toOpenApiPath(expressPath) {
     .replace(/(.)\/$/, "$1");
 }
 
+// Signing in, signing up and resetting a password: no token exists yet.
+const SIGN_IN_PATHS = new Set([
+  "/login",
+  "/login-enhanced",
+  "/login-legacy-compatible",
+  "/login-with-details",
+  "/loginUser",
+  "/register",
+  "/registerUser",
+  "/forgotPassword",
+  "/reset-password-request",
+  "/reset-password/{token}",
+]);
+
+/**
+ * Stated on every operation, not left to the spec-wide default: Apidog keeps
+ * that default as a setting of the whole project, which several services
+ * share, so its endpoints would offer nowhere to enter a token.
+ */
+const securityFor = (fullPath) =>
+  SIGN_IN_PATHS.has(fullPath.replace(/^\/api\/v\d+\/users/, "")) ? [] : [{ JWT: [] }];
+
 function humanize(name) {
   if (!name) return undefined;
   const words = name
@@ -852,6 +874,7 @@ function buildSpec(analyzer) {
               ? `${humanize(entry.name)}: ${humanize(controllerName).toLowerCase()}`
               : `${method.toUpperCase()} ${fullPath}`,
             operationId: id,
+            security: securityFor(fullPath),
             ...(rules.length ? { description: rules.join(" ") } : {}),
             ...(parameters.length ? { parameters } : {}),
             responses: {
