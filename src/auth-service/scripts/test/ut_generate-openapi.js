@@ -64,6 +64,14 @@ describe("generated OpenAPI spec (auth-service)", () => {
       expect(bad.map((s) => s.key), "Set a better `example` in docs/openapi.overrides.json").to.deep.equal([]);
     });
 
+    it("rejects a sample that breaks its field's format", () => {
+      const { schema } = op("v2", "/check-email", "post").requestBody.content["application/json"];
+      expect(fits(schema, { email: "jane.doe@example.com" })).to.equal(true);
+      expect(fits(schema, { email: "not-an-email" })).to.equal(false);
+      expect(fits({ type: "string", format: "uri" }, "example.com")).to.equal(false);
+      expect(fits({ type: "string", format: "date-time" }, "tomorrow")).to.equal(false);
+    });
+
     it("only uses made-up email addresses", () => {
       const emails = JSON.stringify(samples.map((s) => s.example)).match(/[\w.+-]+@[\w.-]+/g);
       expect(emails.filter((e) => !e.endsWith("@example.com"))).to.deep.equal([]);
@@ -80,12 +88,24 @@ describe("generated OpenAPI spec (auth-service)", () => {
   });
 
   it("asks for a token on every operation except signing in and up", () => {
-    const all = Object.values(spec.paths).flatMap((item) => Object.values(item));
-    expect(all.filter((o) => !Array.isArray(o.security))).to.deep.equal([]);
-    expect(op("v2", "/", "get").security).to.deep.equal([{ JWT: [] }]);
-    expect(op("v2", "/tokens", "post").security).to.deep.equal([{ JWT: [] }]);
-    expect(op("v2", "/login", "post").security).to.deep.equal([]);
-    expect(op("v2", "/register", "post").security).to.deep.equal([]);
+    const PUBLIC = [
+      "/login",
+      "/login-enhanced",
+      "/login-legacy-compatible",
+      "/login-with-details",
+      "/loginUser",
+      "/register",
+      "/registerUser",
+      "/forgotPassword",
+      "/reset-password-request",
+      "/reset-password/{token}",
+    ];
+    for (const [p, item] of Object.entries(spec.paths)) {
+      const expected = PUBLIC.includes(p.replace(/^\/api\/v\d+\/users/, "")) ? [] : [{ JWT: [] }];
+      for (const [method, operation] of Object.entries(item)) {
+        expect(operation.security, `${method.toUpperCase()} ${p}`).to.deep.equal(expected);
+      }
+    }
   });
 
   it("points callers of the deprecated login address to its replacement", () => {
@@ -93,7 +113,7 @@ describe("generated OpenAPI spec (auth-service)", () => {
       const old = op(version, "/loginUser", "post");
       const current = op(version, "/login", "post");
       expect(old.deprecated).to.equal(true);
-      expect(old.description).to.include(`/api/${version}/users/login`);
+      expect(old.description).to.match(new RegExp(`/api/${version}/users/login(?![\\w/-])`));
       expect(old.requestBody).to.deep.equal(current.requestBody);
       expect(old.responses).to.deep.equal(current.responses);
       expect(current).to.not.have.property("deprecated");

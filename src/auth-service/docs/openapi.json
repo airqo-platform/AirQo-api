@@ -8777,9 +8777,13 @@
                 }
               },
               "example": {
+                "title": "Example campaign",
+                "description": "A short description of this campaign",
+                "target_amount": 100,
                 "currency": "USD",
-                "title": "Example title",
-                "description": "A short description of this item"
+                "start_date": "2030-01-01T00:00:00.000Z",
+                "end_date": "2030-01-31T00:00:00.000Z",
+                "category": "environment"
               }
             }
           }
@@ -9601,7 +9605,10 @@
               "example": {
                 "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
                 "items": [
-                  "example item"
+                  {
+                    "title": "Example task",
+                    "completed": false
+                  }
                 ]
               }
             }
@@ -9753,7 +9760,10 @@
               "example": {
                 "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
                 "items": [
-                  "example item"
+                  {
+                    "title": "Example task",
+                    "completed": false
+                  }
                 ]
               }
             }
@@ -9834,7 +9844,10 @@
               },
               "example": {
                 "items": [
-                  "example item"
+                  {
+                    "title": "Example task",
+                    "completed": false
+                  }
                 ]
               }
             }
@@ -30184,7 +30197,9 @@
                 ]
               },
               "example": {
-                "consentTypes": {},
+                "consentTypes": {
+                  "locationTracking": "granted"
+                },
                 "timestamp": "2030-01-01T00:00:00.000Z"
               }
             }
@@ -32072,7 +32087,7 @@
               },
               "example": {
                 "actions": [
-                  "example action"
+                  "DEVICE_VIEW"
                 ]
               }
             }
@@ -37611,6 +37626,7 @@
             "$ref": "#/components/responses/ServerError"
           }
         },
+        "description": "`prefix` is a prefix length, such as `/24`, not an address. To block a range of addresses, use `POST /api/v2/users/tokens/blocked-asns` with `cidr_ranges`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -37729,6 +37745,7 @@
             "$ref": "#/components/responses/ServerError"
           }
         },
+        "description": "`prefixes` lists prefix lengths, such as `/24`, not addresses. To block a range of addresses, use `POST /api/v2/users/tokens/blocked-asns` with `cidr_ranges`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -38229,7 +38246,11 @@
                 ]
               },
               "example": {
-                "provider": "example provider"
+                "provider": "Example Provider",
+                "cidr_ranges": [
+                  "192.0.2.0/24"
+                ],
+                "reason": "Example reason"
               }
             }
           }

@@ -896,6 +896,7 @@
     }
   },
   "POST /api/v2/users/tokens/blacklist-ip-prefix": {
+    "description": "`prefix` is a prefix length, such as `/24`, not an address. To block a range of addresses, use `POST /api/v2/users/tokens/blocked-asns` with `cidr_ranges`.",
     "requestBody": {
       "required": true,
       "content": {
@@ -919,6 +920,7 @@
     }
   },
   "POST /api/v2/users/tokens/blacklist-ip-prefix/bulk": {
+    "description": "`prefixes` lists prefix lengths, such as `/24`, not addresses. To block a range of addresses, use `POST /api/v2/users/tokens/blocked-asns` with `cidr_ranges`.",
     "requestBody": {
       "required": true,
       "content": {
@@ -941,6 +943,115 @@
           "example": {
             "prefixes": [
               "/24"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/campaigns/create": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "title": "Example campaign",
+            "description": "A short description of this campaign",
+            "target_amount": 100,
+            "currency": "USD",
+            "start_date": "2030-01-01T00:00:00.000Z",
+            "end_date": "2030-01-31T00:00:00.000Z",
+            "category": "environment"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/checklist": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+            "items": [
+              {
+                "title": "Example task",
+                "completed": false
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/checklist/upsert": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+            "items": [
+              {
+                "title": "Example task",
+                "completed": false
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/users/checklist/{user_id}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "items": [
+              {
+                "title": "Example task",
+                "completed": false
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/tokens/blocked-asns": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "provider": "Example Provider",
+            "cidr_ranges": [
+              "192.0.2.0/24"
+            ],
+            "reason": "Example reason"
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/users/research/consent/{userId}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "consentTypes": {
+              "locationTracking": "granted"
+            },
+            "timestamp": "2030-01-01T00:00:00.000Z"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/roles/users/{user_id}/permissions/check-actions": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "actions": [
+              "DEVICE_VIEW"
             ]
           }
         }

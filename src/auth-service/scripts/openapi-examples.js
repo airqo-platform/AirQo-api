@@ -97,6 +97,12 @@ const BY_FORMAT = {
   uuid: "123e4567-e89b-42d3-a456-426614174000",
 };
 
+const FORMATS = {
+  email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+  uri: /^https?:\/\/\S+$/,
+  "date-time": /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/,
+};
+
 const isObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 const typeMatches = (type, value) =>
   ({
@@ -118,7 +124,8 @@ function fits(schema, value) {
     return (
       value.length >= (schema.minLength || 0) &&
       value.length <= (schema.maxLength === undefined ? Infinity : schema.maxLength) &&
-      (!schema.pattern || new RegExp(schema.pattern).test(value))
+      (!schema.pattern || new RegExp(schema.pattern).test(value)) &&
+      (!FORMATS[schema.format] || FORMATS[schema.format].test(value))
     );
   }
   if (typeof value === "number") {
