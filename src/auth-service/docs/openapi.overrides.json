@@ -1032,12 +1032,17 @@
     }
   },
   "PUT /api/v2/users/research/consent/{userId}": {
+    "description": "Replaces all of the user's consent choices. Send all five: a choice left out goes back to `notProvided`. Each is `granted`, `denied` or `notProvided`.",
     "requestBody": {
       "content": {
         "application/json": {
           "example": {
             "consentTypes": {
-              "locationTracking": "granted"
+              "locationTracking": "granted",
+              "surveyParticipation": "granted",
+              "alertResponses": "granted",
+              "dataSharing": "granted",
+              "researchCommunication": "granted"
             },
             "timestamp": "2030-01-01T00:00:00.000Z"
           }

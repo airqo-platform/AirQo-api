@@ -5013,11 +5013,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: oauth callback",
         "operationId": "usersOauthCallback",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "provider",
@@ -5049,11 +5045,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: authenticate",
         "operationId": "usersAuthenticate",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
@@ -5075,11 +5067,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: google callback",
         "operationId": "usersGoogleCallback",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
@@ -5101,11 +5089,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: exchange oauth code",
         "operationId": "usersExchangeOAuthCode",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "200": {
             "description": "OK.",
@@ -5169,11 +5153,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: auth oauth",
         "operationId": "usersAuthOAuth",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "provider",
@@ -11275,11 +11255,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: complete email login",
         "operationId": "usersCompleteEmailLogin",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "200": {
             "description": "OK.",
@@ -12068,11 +12044,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: email auth",
         "operationId": "usersEmailAuth",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "purpose",
@@ -12146,11 +12118,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: login in via email",
         "operationId": "usersLoginInViaEmail",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "200": {
             "description": "OK.",
@@ -14341,11 +14309,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: login with firebase",
         "operationId": "usersLoginWithFirebase",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "200": {
             "description": "OK.",
@@ -14507,11 +14471,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: sign up with firebase",
         "operationId": "usersSignUpWithFirebase",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "201": {
             "description": "Created.",
@@ -14591,11 +14551,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: verify firebase custom token",
         "operationId": "usersVerifyFirebaseCustomToken",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "201": {
             "description": "Created.",
@@ -28581,11 +28537,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: register via org slug",
         "operationId": "usersRegisterViaOrgSlug",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "org_slug",
@@ -30198,13 +30150,18 @@
               },
               "example": {
                 "consentTypes": {
-                  "locationTracking": "granted"
+                  "locationTracking": "granted",
+                  "surveyParticipation": "granted",
+                  "alertResponses": "granted",
+                  "dataSharing": "granted",
+                  "researchCommunication": "granted"
                 },
                 "timestamp": "2030-01-01T00:00:00.000Z"
               }
             }
           }
-        }
+        },
+        "description": "Replaces all of the user's consent choices. Send all five: a choice left out goes back to `notProvided`. Each is `granted`, `denied` or `notProvided`."
       },
       "delete": {
         "tags": [
@@ -42601,11 +42558,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: verify mobile email",
         "operationId": "usersVerifyMobileEmail",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "token",
@@ -42679,11 +42632,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: verify email",
         "operationId": "usersVerifyEmail",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "user_id",
@@ -43709,11 +43658,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: login",
         "operationId": "v3UsersLogin_3",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "200": {
             "description": "OK.",
@@ -43761,11 +43706,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: google callback",
         "operationId": "v3UsersGoogleCallback",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
@@ -43943,11 +43884,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: complete email login",
         "operationId": "v3UsersCompleteEmailLogin",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "200": {
             "description": "OK.",
@@ -44318,11 +44255,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: email auth",
         "operationId": "v3UsersEmailAuth",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "purpose",
@@ -44396,11 +44329,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: login in via email",
         "operationId": "v3UsersLoginInViaEmail",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "200": {
             "description": "OK.",
@@ -44654,11 +44583,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: login with firebase",
         "operationId": "v3UsersLoginWithFirebase",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "200": {
             "description": "OK.",
@@ -44820,11 +44745,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: sign up with firebase",
         "operationId": "v3UsersSignUpWithFirebase",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "201": {
             "description": "Created.",
@@ -44904,11 +44825,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: verify firebase custom token",
         "operationId": "v3UsersVerifyFirebaseCustomToken",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "responses": {
           "201": {
             "description": "Created.",
@@ -50894,11 +50811,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: register via org slug",
         "operationId": "v3UsersRegisterViaOrgSlug",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "org_slug",
@@ -51899,11 +51812,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: verify mobile email",
         "operationId": "v3UsersVerifyMobileEmail",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "token",
@@ -51977,11 +51886,7 @@
         "x-apidog-folder": "auth-service/users",
         "summary": "Users: verify email",
         "operationId": "v3UsersVerifyEmail",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
+        "security": [],
         "parameters": [
           {
             "name": "user_id",

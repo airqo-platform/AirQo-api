@@ -99,11 +99,33 @@ describe("generated OpenAPI spec (auth-service)", () => {
       "/forgotPassword",
       "/reset-password-request",
       "/reset-password/{token}",
+      "/register/{org_slug}",
+      "/emailLogin",
+      "/emailAuth/{purpose}",
+      "/completeEmailLogin",
+      "/verify/{user_id}/{token}",
+      "/verify-email/{token}",
+      "/firebase/login",
+      "/firebase/signup",
+      "/firebase/verify",
+      "/auth/google",
+      "/auth/google/callback",
+      "/auth/{provider}",
+      "/auth/callback/{provider}",
+      "/auth/token-exchange",
     ];
     for (const [p, item] of Object.entries(spec.paths)) {
       const expected = PUBLIC.includes(p.replace(/^\/api\/v\d+\/users/, "")) ? [] : [{ JWT: [] }];
       for (const [method, operation] of Object.entries(item)) {
         expect(operation.security, `${method.toUpperCase()} ${p}`).to.deep.equal(expected);
+      }
+    }
+  });
+
+  it("asks for no token when signing in by email", () => {
+    for (const version of ["v2", "v3"]) {
+      for (const p of ["/emailLogin", "/completeEmailLogin"]) {
+        expect(op(version, p, "post").security, `${version} ${p}`).to.deep.equal([]);
       }
     }
   });

@@ -222,6 +222,20 @@ const SIGN_IN_PATHS = new Set([
   "/forgotPassword",
   "/reset-password-request",
   "/reset-password/{token}",
+  "/register/{org_slug}",
+  "/emailLogin",
+  "/emailAuth/{purpose}",
+  "/completeEmailLogin",
+  "/verify/{user_id}/{token}",
+  "/verify-email/{token}",
+  "/firebase/login",
+  "/firebase/signup",
+  "/firebase/verify",
+  "/auth/google",
+  "/auth/google/callback",
+  "/auth/{provider}",
+  "/auth/callback/{provider}",
+  "/auth/token-exchange",
 ]);
 
 /**
