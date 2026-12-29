@@ -4,6 +4,7 @@
 // output in sync with the code.
 const { expect } = require("chai");
 const path = require("path");
+const { fits } = require("../openapi-examples");
 
 const spec = require(path.join(__dirname, "..", "..", "docs", "openapi.json"));
 const BASE = "/api/v2/devices";
@@ -261,5 +262,75 @@ describe("generated OpenAPI spec", () => {
   it("omits development-only routes and the tenant parameter", () => {
     expect(Object.keys(spec.paths).some((p) => p.includes("/debug/"))).to.equal(false);
     expect(JSON.stringify(spec.paths)).to.not.include('"name":"tenant"');
+  });
+
+  describe("request body samples", () => {
+    const operations = Object.entries(spec.paths).flatMap(([p, item]) =>
+      Object.entries(item).map(([method, operation]) => ({
+        key: `${method.toUpperCase()} ${p}`,
+        operation,
+      }))
+    );
+    const samples = operations
+      .filter(({ operation }) => operation.requestBody && operation.requestBody.content["application/json"])
+      .map(({ key, operation }) => ({ key, ...operation.requestBody.content["application/json"] }));
+    const sample = (key) => samples.find((s) => s.key === `${key.split(" ")[0]} ${BASE}${key.split(" ")[1]}`).example;
+
+    it("gives every JSON body a sample that meets its own schema", () => {
+      expect(samples.length).to.be.greaterThan(100);
+      const bad = samples.filter((s) => s.example === undefined || !fits(s.schema, s.example));
+      expect(bad.map((s) => s.key), "Set a better `example` in docs/openapi.overrides.json").to.deep.equal([]);
+    });
+
+    it("notices a sample that breaks its schema", () => {
+      const { schema, example } = samples.find((s) => s.key === `PUT ${BASE}/aqi-ranges`);
+      expect(fits(schema, { ...example, ranges: "example ranges" })).to.equal(false);
+      expect(fits(schema, { ranges: example.ranges })).to.equal(false);
+      expect(fits({ type: "string", format: "date-time" }, "yesterday")).to.equal(false);
+    });
+
+    it("uses made-up email addresses only", () => {
+      const emails = JSON.stringify(samples.map((s) => s.example)).match(/[\w.+-]+@[\w.-]+/g);
+      expect(emails.filter((e) => !e.endsWith("@example.com"))).to.deep.equal([]);
+    });
+
+    it("never starts real maintenance work or makes something public", () => {
+      samples.forEach(({ key, schema, example }) => {
+        const properties = (schema && schema.properties) || {};
+        ["dry_run", "dryRun"].forEach((name) => {
+          if (properties[name]) expect(example[name], `${key} ${name}`).to.equal(true);
+        });
+        ["visibility", "published", "refresh_all", "generate_tokens"].forEach((name) =>
+          expect(example, key).to.not.have.property(name)
+        );
+      });
+    });
+
+    it("sends dates that have passed, as readings and activities can't be in the future", () => {
+      const dates = JSON.stringify(samples.map((s) => s.example)).match(/\d{4}-\d{2}-\d{2}T/g);
+      expect(dates).to.not.be.empty;
+      expect(dates.filter((d) => d >= "2026-02")).to.deep.equal([]);
+    });
+
+    it("closes every polygon ring", () => {
+      [sample("POST /grids").shape, sample("PUT /grids/{grid_id}/shape").shape, sample("POST /locations").location].forEach(
+        ({ coordinates: [ring] }) => {
+          expect(ring.length).to.be.at.least(4);
+          expect(ring[0]).to.deep.equal(ring[ring.length - 1]);
+        }
+      );
+    });
+
+    // Apidog ignores the spec-wide default, so each endpoint states its own.
+    it("states how to send the token on every operation", () => {
+      const withoutToken = [`GET ${BASE}/learn/certificates/verify/{verification_code}`, `POST ${BASE}/learn/sessions/anonymous`];
+      operations.forEach(({ key, operation }) => {
+        const inAddress = /^\w+ \/api\/v2\/devices\/(events|measurements|readings)(\/|$)/.test(key);
+        const expected = withoutToken.includes(key) ? [] : [inAddress ? { ApiToken: [] } : { JWT: [] }];
+        expect(operation.security, key).to.deep.equal(expected);
+      });
+      withoutToken.forEach((key) => expect(operations.map((o) => o.key)).to.include(key));
+      expect(spec.components.securitySchemes.ApiToken).to.include({ in: "query", name: "token" });
+    });
   });
 });

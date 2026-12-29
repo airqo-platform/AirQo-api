@@ -25,6 +25,12 @@
         "in": "header",
         "name": "Authorization",
         "description": "Send as `Authorization: JWT <token>`."
+      },
+      "ApiToken": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "token",
+        "description": "The API token of one of your clients, sent as `?token=<token>`. Used by the events, measurements and readings endpoints."
       }
     },
     "responses": {
@@ -3048,6 +3054,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list",
         "operationId": "devicesList",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -3260,6 +3271,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: create",
         "operationId": "devicesCreate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -3451,6 +3467,9 @@
                   }
                 ],
                 "description": "Provide at least one of: name, long_name."
+              },
+              "example": {
+                "name": "example_device_01"
               }
             }
           }
@@ -3463,6 +3482,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: delete",
         "operationId": "devicesDelete",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -3533,6 +3557,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: update",
         "operationId": "devicesUpdate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -3756,6 +3785,9 @@
                     "description": "the category value is not among the expected ones which include: lowcost, bam and gas"
                   }
                 }
+              },
+              "example": {
+                "description": "A short description of this item"
               }
             }
           }
@@ -3770,6 +3802,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: list",
         "operationId": "activitiesList",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device",
@@ -3926,6 +3963,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: update",
         "operationId": "activitiesUpdate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -3979,6 +4021,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: delete",
         "operationId": "activitiesDelete",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -4028,6 +4075,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: backfill device ids",
         "operationId": "activitiesBackfillDeviceIds",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -4073,6 +4125,10 @@
                     "description": "batch_size must be an integer between 10 and 1000"
                   }
                 }
+              },
+              "example": {
+                "dry_run": true,
+                "batch_size": 10
               }
             }
           }
@@ -4087,6 +4143,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: bulk update",
         "operationId": "activitiesBulkUpdate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -4116,6 +4177,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: bulk add",
         "operationId": "activitiesBulkAdd",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -4147,6 +4213,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: decommission",
         "operationId": "activitiesDecommission",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "deviceName",
@@ -4208,7 +4279,7 @@
                   "date": {
                     "type": "string",
                     "format": "date-time",
-                    "description": "date must be a valid datetime."
+                    "description": "When it happened: not in the future and not more than one month ago. Change the sample date before sending."
                   },
                   "firstName": {
                     "type": "string"
@@ -4228,6 +4299,9 @@
                 "required": [
                   "date"
                 ]
+              },
+              "example": {
+                "date": "2026-01-01T00:00:00.000Z"
               }
             }
           }
@@ -4242,6 +4316,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: deploy",
         "operationId": "activitiesDeploy",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "deviceName",
@@ -4368,6 +4447,15 @@
                   "mountType",
                   "powerType"
                 ]
+              },
+              "example": {
+                "height": 3,
+                "isPrimaryInLocation": true,
+                "network": "airqo",
+                "mountType": "pole",
+                "powerType": "solar",
+                "site_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "deployment_type": "static"
               }
             }
           }
@@ -4382,6 +4470,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: deploy owned device",
         "operationId": "activitiesDeployOwnedDevice",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "deviceName",
@@ -4509,6 +4602,16 @@
                   "powerType",
                   "user_id"
                 ]
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "height": 3,
+                "isPrimaryInLocation": true,
+                "network": "airqo",
+                "mountType": "pole",
+                "powerType": "solar",
+                "site_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "deployment_type": "static"
               }
             }
           }
@@ -4523,6 +4626,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: batch deploy with coordinates",
         "operationId": "activitiesBatchDeployWithCoordinates",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "description": "Request body must be an array of deployment items",
         "responses": {
           "200": {
@@ -4649,7 +4757,22 @@
                     "powerType"
                   ]
                 }
-              }
+              },
+              "example": [
+                {
+                  "deviceName": "example_device_01",
+                  "deployment_type": "static",
+                  "date": "2026-01-01T00:00:00.000Z",
+                  "height": 3,
+                  "isPrimaryInLocation": true,
+                  "network": "airqo",
+                  "mountType": "pole",
+                  "powerType": "solar",
+                  "site_name": "Example site",
+                  "latitude": 0.34762,
+                  "longitude": 32.58253
+                }
+              ]
             }
           }
         }
@@ -4663,6 +4786,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: deploy mobile",
         "operationId": "activitiesDeployMobile",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "deviceName",
@@ -4789,6 +4917,14 @@
                   "mountType",
                   "powerType"
                 ]
+              },
+              "example": {
+                "height": 3,
+                "isPrimaryInLocation": true,
+                "network": "airqo",
+                "mountType": "vehicle",
+                "powerType": "alternator",
+                "grid_id": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -4803,6 +4939,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: deploy static",
         "operationId": "activitiesDeployStatic",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "deviceName",
@@ -4929,6 +5070,14 @@
                   "mountType",
                   "powerType"
                 ]
+              },
+              "example": {
+                "height": 3,
+                "isPrimaryInLocation": true,
+                "network": "airqo",
+                "mountType": "pole",
+                "powerType": "solar",
+                "site_id": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -4943,6 +5092,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: get deployment stats",
         "operationId": "activitiesGetDeploymentStats",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -4980,6 +5134,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: get devices by deployment type",
         "operationId": "activitiesGetDevicesByDeploymentType",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "deploymentType",
@@ -5048,6 +5207,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: maintain",
         "operationId": "activitiesMaintain",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "deviceName",
@@ -5116,7 +5280,7 @@
                   "date": {
                     "type": "string",
                     "format": "date-time",
-                    "description": "date must be a valid datetime."
+                    "description": "When it happened: not in the future and not more than one month ago. Change the sample date before sending."
                   },
                   "firstName": {
                     "type": "string"
@@ -5142,6 +5306,14 @@
                   "maintenanceType",
                   "tags"
                 ]
+              },
+              "example": {
+                "maintenanceType": "preventive",
+                "description": "A short description of this item",
+                "tags": [
+                  "example"
+                ],
+                "date": "2026-01-01T00:00:00.000Z"
               }
             }
           }
@@ -5156,6 +5328,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: recalculate next maintenance",
         "operationId": "activitiesRecalculateNextMaintenance",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -5195,6 +5372,9 @@
                     "description": "dry_run must be a boolean value (true or false)"
                   }
                 }
+              },
+              "example": {
+                "dry_run": true
               }
             }
           }
@@ -5209,6 +5389,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: recall",
         "operationId": "activitiesRecall",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "deviceName",
@@ -5269,7 +5454,7 @@
                   "date": {
                     "type": "string",
                     "format": "date-time",
-                    "description": "date must be a valid datetime."
+                    "description": "When it happened: not in the future and not more than one month ago. Change the sample date before sending."
                   },
                   "firstName": {
                     "type": "string"
@@ -5290,6 +5475,10 @@
                   "date",
                   "recallType"
                 ]
+              },
+              "example": {
+                "recallType": "errors",
+                "date": "2026-01-01T00:00:00.000Z"
               }
             }
           }
@@ -5304,6 +5493,11 @@
         "x-apidog-folder": "device-registry/activities",
         "summary": "Activities: refresh caches",
         "operationId": "activitiesRefreshCaches",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -5353,6 +5547,14 @@
                     "description": "refresh_all must be a boolean"
                   }
                 }
+              },
+              "example": {
+                "device_names": [
+                  "example_device_01"
+                ],
+                "site_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -5367,6 +5569,11 @@
         "x-apidog-folder": "device-registry/aqi",
         "summary": "Aqi: list ranges",
         "operationId": "aqiListRanges",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "pollutant",
@@ -5417,6 +5624,11 @@
         "x-apidog-folder": "device-registry/aqi",
         "summary": "Aqi: update ranges",
         "operationId": "aqiUpdateRanges",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "pollutant",
@@ -5471,10 +5683,46 @@
                     "description": "admin_secret must be a string"
                   },
                   "ranges": {
-                    "type": "string",
+                    "type": "array",
                     "minItems": 6,
                     "maxItems": 6,
-                    "description": "ranges must contain exactly 6 categories"
+                    "description": "All six categories, in order. Each starts where the previous one ends; the last has no maximum.",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "key",
+                        "max_value",
+                        "color",
+                        "label"
+                      ],
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "enum": [
+                            "good",
+                            "moderate",
+                            "u4sg",
+                            "unhealthy",
+                            "very_unhealthy",
+                            "hazardous"
+                          ]
+                        },
+                        "max_value": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "color": {
+                          "type": "string",
+                          "pattern": "^#[0-9A-Fa-f]{6}$"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "color_name": {
+                          "type": "string"
+                        }
+                      }
+                    }
                   },
                   "updated_by": {
                     "type": "string",
@@ -5484,6 +5732,47 @@
                 "required": [
                   "admin_secret",
                   "ranges"
+                ]
+              },
+              "example": {
+                "admin_secret": "example admin secret",
+                "ranges": [
+                  {
+                    "key": "good",
+                    "max_value": 9.1,
+                    "color": "#34C759",
+                    "label": "Good"
+                  },
+                  {
+                    "key": "moderate",
+                    "max_value": 35.49,
+                    "color": "#ECAA06",
+                    "label": "Moderate"
+                  },
+                  {
+                    "key": "u4sg",
+                    "max_value": 55.49,
+                    "color": "#FF851F",
+                    "label": "Unhealthy for Sensitive Groups"
+                  },
+                  {
+                    "key": "unhealthy",
+                    "max_value": 125.49,
+                    "color": "#F7453C",
+                    "label": "Unhealthy"
+                  },
+                  {
+                    "key": "very_unhealthy",
+                    "max_value": 225.49,
+                    "color": "#AC5CD9",
+                    "label": "Very Unhealthy"
+                  },
+                  {
+                    "key": "hazardous",
+                    "max_value": null,
+                    "color": "#D95BA3",
+                    "label": "Hazardous"
+                  }
                 ]
               }
             }
@@ -5497,6 +5786,11 @@
         "x-apidog-folder": "device-registry/aqi",
         "summary": "Aqi: delete ranges",
         "operationId": "aqiDeleteRanges",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "pollutant",
@@ -5551,6 +5845,9 @@
                     "description": "admin_secret must be a string"
                   }
                 }
+              },
+              "example": {
+                "admin_secret": "example admin secret"
               }
             }
           }
@@ -5565,6 +5862,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list bam",
         "operationId": "devicesListBam",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -5779,6 +6081,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: update many devices on platform",
         "operationId": "devicesUpdateManyDevicesOnPlatform",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -5986,6 +6293,14 @@
                   "deviceIds",
                   "updateData"
                 ]
+              },
+              "example": {
+                "deviceIds": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ],
+                "updateData": {
+                  "description": "A short description of this item"
+                }
               }
             }
           }
@@ -6000,6 +6315,11 @@
         "x-apidog-folder": "device-registry/device-bulk-update-jobs",
         "summary": "Device bulk update jobs: create bulk update job",
         "operationId": "deviceBulkUpdateJobsCreateBulkUpdateJob",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created.",
@@ -6071,6 +6391,16 @@
                   "name",
                   "updateData"
                 ]
+              },
+              "example": {
+                "name": "Example name",
+                "filter": {
+                  "network": "airqo"
+                },
+                "updateData": {
+                  "description": "A short description of this item"
+                },
+                "dryRun": true
               }
             }
           }
@@ -6083,6 +6413,11 @@
         "x-apidog-folder": "device-registry/device-bulk-update-jobs",
         "summary": "Device bulk update jobs: list bulk update jobs",
         "operationId": "deviceBulkUpdateJobsListBulkUpdateJobs",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "status",
@@ -6165,6 +6500,11 @@
         "x-apidog-folder": "device-registry/device-bulk-update-jobs",
         "summary": "Device bulk update jobs: get bulk update job",
         "operationId": "deviceBulkUpdateJobsGetBulkUpdateJob",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "jobId",
@@ -6214,6 +6554,11 @@
         "x-apidog-folder": "device-registry/device-bulk-update-jobs",
         "summary": "Device bulk update jobs: update bulk update job",
         "operationId": "deviceBulkUpdateJobsUpdateBulkUpdateJob",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "jobId",
@@ -6284,6 +6629,10 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "description": "A short description of this item",
+                "dryRun": true
               }
             }
           }
@@ -6296,6 +6645,11 @@
         "x-apidog-folder": "device-registry/device-bulk-update-jobs",
         "summary": "Device bulk update jobs: delete bulk update job",
         "operationId": "deviceBulkUpdateJobsDeleteBulkUpdateJob",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "jobId",
@@ -6347,6 +6701,11 @@
         "x-apidog-folder": "device-registry/device-bulk-update-jobs",
         "summary": "Device bulk update jobs: trigger bulk update job",
         "operationId": "deviceBulkUpdateJobsTriggerBulkUpdateJob",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "jobId",
@@ -6398,6 +6757,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list all by nearest coordinates",
         "operationId": "devicesListAllByNearestCoordinates",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -6440,6 +6804,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: check device availability",
         "operationId": "devicesCheckDeviceAvailability",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "deviceName",
@@ -6491,6 +6860,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: claim device",
         "operationId": "devicesClaimDevice",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -6548,6 +6922,10 @@
                   "device_name",
                   "user_id"
                 ]
+              },
+              "example": {
+                "device_name": "example_device_01",
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -6562,6 +6940,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: bulk claim device",
         "operationId": "devicesBulkClaimDevice",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -6632,6 +7015,14 @@
                   "devices",
                   "user_id"
                 ]
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "devices": [
+                  {
+                    "device_name": "example_device_01"
+                  }
+                ]
               }
             }
           }
@@ -6646,6 +7037,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: create",
         "operationId": "cohortsCreate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -6727,6 +7123,9 @@
                 "required": [
                   "name"
                 ]
+              },
+              "example": {
+                "name": "Example name"
               }
             }
           }
@@ -6739,6 +7138,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list",
         "operationId": "cohortsList",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -6845,6 +7249,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list cached devices by cohort",
         "operationId": "cohortsListCachedDevicesByCohort",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "search",
@@ -7132,6 +7541,11 @@
                 "required": [
                   "cohort_ids"
                 ]
+              },
+              "example": {
+                "cohort_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -7146,6 +7560,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list cached sites by cohort",
         "operationId": "cohortsListCachedSitesByCohort",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "search",
@@ -7444,6 +7863,11 @@
                 "required": [
                   "cohort_ids"
                 ]
+              },
+              "example": {
+                "cohort_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -7458,6 +7882,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: check slug",
         "operationId": "cohortsCheckSlug",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "slug",
@@ -7522,6 +7951,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list dashboard",
         "operationId": "cohortsListDashboard",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -7598,6 +8032,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list devices by cohort",
         "operationId": "cohortsListDevicesByCohort",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "search",
@@ -7885,6 +8324,11 @@
                 "required": [
                   "cohort_ids"
                 ]
+              },
+              "example": {
+                "cohort_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -7899,6 +8343,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: filter out private devices",
         "operationId": "cohortsFilterOutPrivateDevices",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -7968,6 +8417,11 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "device_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -7982,6 +8436,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: create from cohorts",
         "operationId": "cohortsCreateFromCohorts",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created.",
@@ -8052,6 +8511,12 @@
                   "cohort_ids",
                   "name"
                 ]
+              },
+              "example": {
+                "name": "Example name",
+                "cohort_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -8066,6 +8531,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: create network",
         "operationId": "cohortsCreateNetwork",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -8134,6 +8604,11 @@
                   "net_email",
                   "net_name"
                 ]
+              },
+              "example": {
+                "admin_secret": "example admin secret",
+                "net_name": "example-network",
+                "net_email": "jane.doe@example.com"
               }
             }
           }
@@ -8146,6 +8621,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list networks",
         "operationId": "cohortsListNetworks",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -8212,6 +8692,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: update network",
         "operationId": "cohortsUpdateNetwork",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "net_id",
@@ -8264,6 +8749,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: delete network",
         "operationId": "cohortsDeleteNetwork",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "net_id",
@@ -8316,6 +8806,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list networks",
         "operationId": "cohortsListNetworks_2",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "net_id",
@@ -8392,6 +8887,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: promote cohorts",
         "operationId": "cohortsPromoteCohorts",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -8447,6 +8947,12 @@
                   "admin_secret",
                   "cohort_ids"
                 ]
+              },
+              "example": {
+                "admin_secret": "example admin secret",
+                "cohort_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -8461,6 +8967,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: get public cohort config",
         "operationId": "cohortsGetPublicCohortConfig",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -8499,6 +9010,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: update public cohort config",
         "operationId": "cohortsUpdatePublicCohortConfig",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "description": "provide at least one of devices_per_grid or max_offline_hours",
         "responses": {
           "200": {
@@ -8561,6 +9077,10 @@
                 "required": [
                   "admin_secret"
                 ]
+              },
+              "example": {
+                "admin_secret": "example admin secret",
+                "devices_per_grid": 5
               }
             }
           }
@@ -8575,6 +9095,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: refresh public cohort",
         "operationId": "cohortsRefreshPublicCohort",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -8620,6 +9145,9 @@
                 "required": [
                   "admin_secret"
                 ]
+              },
+              "example": {
+                "admin_secret": "example admin secret"
               }
             }
           }
@@ -8634,6 +9162,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list sites by cohort",
         "operationId": "cohortsListSitesByCohort",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "search",
@@ -8932,6 +9465,11 @@
                 "required": [
                   "cohort_ids"
                 ]
+              },
+              "example": {
+                "cohort_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -8946,6 +9484,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list summary",
         "operationId": "cohortsListSummary",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -9030,6 +9573,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list user cohorts",
         "operationId": "cohortsListUserCohorts",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "sortBy",
@@ -9117,6 +9665,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: verify",
         "operationId": "cohortsVerify",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -9186,6 +9739,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: delete",
         "operationId": "cohortsDelete",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -9236,6 +9794,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: update",
         "operationId": "cohortsUpdate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -9312,6 +9875,9 @@
                     "description": "the network value is not among the expected ones"
                   }
                 }
+              },
+              "example": {
+                "description": "A short description of this item"
               }
             }
           }
@@ -9324,6 +9890,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list",
         "operationId": "cohortsList_2",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -9398,6 +9969,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: assign one device to cohort",
         "operationId": "cohortsAssignOneDeviceToCohort",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -9458,6 +10034,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: assign many devices to cohort",
         "operationId": "cohortsAssignManyDevicesToCohort",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -9520,6 +10101,11 @@
                 "required": [
                   "device_ids"
                 ]
+              },
+              "example": {
+                "device_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -9534,6 +10120,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list assigned devices",
         "operationId": "cohortsListAssignedDevices",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -9603,6 +10194,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: list available devices",
         "operationId": "cohortsListAvailableDevices",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -9672,6 +10268,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: get site and device ids",
         "operationId": "cohortsGetSiteAndDeviceIds",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -9741,6 +10342,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: update name",
         "operationId": "cohortsUpdateName",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -9810,6 +10416,11 @@
                   "name",
                   "update_reason"
                 ]
+              },
+              "example": {
+                "name": "Example name",
+                "confirm_update": true,
+                "update_reason": "Correcting a spelling mistake"
               }
             }
           }
@@ -9824,6 +10435,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: find original",
         "operationId": "cohortsFindOriginal",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -9874,6 +10490,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: un assign one device from cohort",
         "operationId": "cohortsUnAssignOneDeviceFromCohort",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -9934,6 +10555,11 @@
         "x-apidog-folder": "device-registry/cohorts",
         "summary": "Cohorts: un assign many devices from cohort",
         "operationId": "cohortsUnAssignManyDevicesFromCohort",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -9994,6 +10620,11 @@
                 "required": [
                   "device_ids"
                 ]
+              },
+              "example": {
+                "device_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -10008,6 +10639,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get devices count",
         "operationId": "devicesGetDevicesCount",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -10074,6 +10710,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: decrypt key",
         "operationId": "devicesDecryptKey",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -10112,6 +10753,9 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "encrypted_key": "example encrypted key"
               }
             }
           }
@@ -10126,6 +10770,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: decrypt many keys",
         "operationId": "devicesDecryptManyKeys",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -10171,7 +10820,13 @@
                     }
                   }
                 }
-              }
+              },
+              "example": [
+                {
+                  "encrypted_key": "example encrypted key",
+                  "device_number": 123456
+                }
+              ]
             }
           }
         }
@@ -10185,6 +10840,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: encrypt keys",
         "operationId": "devicesEncryptKeys",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -10261,6 +10921,10 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "writeKey": "example write key",
+                "readKey": "example read key"
               }
             }
           }
@@ -10275,6 +10939,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: delete",
         "operationId": "eventsDelete",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "startTime",
@@ -10383,6 +11052,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: add values",
         "operationId": "eventsAddValues",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
@@ -10474,7 +11148,21 @@
                     "time"
                   ]
                 }
-              }
+              },
+              "example": [
+                {
+                  "device": "example_device_01",
+                  "device_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                  "site_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                  "network": "airqo",
+                  "time": "2026-01-01T00:00:00.000Z",
+                  "frequency": "hourly",
+                  "pm2_5_raw_value": 18.4,
+                  "pm2_5_calibrated_value": 16.9,
+                  "pm10_raw_value": 27.3,
+                  "pm10_calibrated_value": 25.8
+                }
+              ]
             }
           }
         }
@@ -10486,6 +11174,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: list",
         "operationId": "eventsList",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "startTime",
@@ -10713,6 +11406,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: list events for all devices",
         "operationId": "eventsListEventsForAllDevices",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "startTime",
@@ -10948,6 +11646,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: get deployment stats",
         "operationId": "eventsGetDeploymentStats",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -10986,6 +11689,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: list by deployment type",
         "operationId": "eventsListByDeploymentType",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "deploymentType",
@@ -11206,6 +11914,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: list good",
         "operationId": "eventsListGood",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "startTime",
@@ -11433,6 +12146,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: list hazardous",
         "operationId": "eventsListHazardous",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "startTime",
@@ -11660,6 +12378,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: list recent",
         "operationId": "eventsListRecent",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "startTime",
@@ -11887,6 +12610,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: list moderate",
         "operationId": "eventsListModerate",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "startTime",
@@ -12114,6 +12842,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: list running devices",
         "operationId": "eventsListRunningDevices",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "startTime",
@@ -12346,6 +13079,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: transform",
         "operationId": "eventsTransform",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
@@ -12416,7 +13154,21 @@
                     "time"
                   ]
                 }
-              }
+              },
+              "example": [
+                {
+                  "device": "example_device_01",
+                  "device_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                  "site_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                  "network": "airqo",
+                  "time": "2026-01-01T00:00:00.000Z",
+                  "frequency": "hourly",
+                  "pm2_5_raw_value": 18.4,
+                  "pm2_5_calibrated_value": 16.9,
+                  "pm10_raw_value": 27.3,
+                  "pm10_calibrated_value": 25.8
+                }
+              ]
             }
           }
         }
@@ -12430,6 +13182,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: bulk transmit multiple sensor values",
         "operationId": "eventsBulkTransmitMultipleSensorValues",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -12558,7 +13315,16 @@
                     "time"
                   ]
                 }
-              }
+              },
+              "example": [
+                {
+                  "time": "2026-01-01T00:00:00.000Z",
+                  "s1_pm2_5": "18.4",
+                  "s1_pm10": "27.3",
+                  "s2_pm2_5": "18.9",
+                  "s2_pm10": "26.8"
+                }
+              ]
             }
           }
         }
@@ -12572,6 +13338,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: transmit multiple sensor values",
         "operationId": "eventsTransmitMultipleSensorValues",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -12698,6 +13469,13 @@
                 "required": [
                   "time"
                 ]
+              },
+              "example": {
+                "time": "2026-01-01T00:00:00.000Z",
+                "s1_pm2_5": "18.4",
+                "s1_pm10": "27.3",
+                "s2_pm2_5": "18.9",
+                "s2_pm10": "26.8"
               }
             }
           }
@@ -12712,6 +13490,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: list u4sg",
         "operationId": "eventsListU4sg",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "startTime",
@@ -12939,6 +13722,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: list unhealthy",
         "operationId": "eventsListUnhealthy",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "startTime",
@@ -13166,6 +13954,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: validate device context",
         "operationId": "eventsValidateDeviceContext",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_id",
@@ -13234,6 +14027,11 @@
         "x-apidog-folder": "device-registry/events",
         "summary": "Events: list very unhealthy",
         "operationId": "eventsListVeryUnhealthy",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "startTime",
@@ -13461,6 +14259,11 @@
         "x-apidog-folder": "device-registry/feeds",
         "summary": "Feeds: get last feed",
         "operationId": "feedsGetLastFeed",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "ch_id",
@@ -13511,6 +14314,11 @@
         "x-apidog-folder": "device-registry/feeds",
         "summary": "Feeds: generate descriptive last entry",
         "operationId": "feedsGenerateDescriptiveLastEntry",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "channel",
@@ -13593,6 +14401,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: fix metadata conflicts",
         "operationId": "devicesFixMetadataConflicts",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -13631,6 +14444,11 @@
         "x-apidog-folder": "device-registry/forecasts",
         "summary": "Forecasts: create",
         "operationId": "forecastsCreate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created.",
@@ -13747,6 +14565,23 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "device_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "site_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "forecast_created_at": "2026-01-01T00:00:00.000Z",
+                "model_version": "v1.0.0",
+                "values": [
+                  {
+                    "time": "2026-01-02T00:00:00.000Z",
+                    "forecast_horizon": 24,
+                    "pm2_5": {
+                      "value": 18.4,
+                      "confidence_lower": 14.1,
+                      "confidence_upper": 22.7
+                    }
+                  }
+                ]
               }
             }
           }
@@ -13761,6 +14596,11 @@
         "x-apidog-folder": "device-registry/forecasts",
         "summary": "Forecasts: list by device",
         "operationId": "forecastsListByDevice",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "deviceId",
@@ -13852,6 +14692,11 @@
         "x-apidog-folder": "device-registry/forecasts",
         "summary": "Forecasts: list by site",
         "operationId": "forecastsListBySite",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "siteId",
@@ -13943,6 +14788,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list gas",
         "operationId": "devicesListGas",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -14157,6 +15007,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: generate shipping labels",
         "operationId": "devicesGenerateShippingLabels",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -14202,6 +15057,11 @@
                 "required": [
                   "device_names"
                 ]
+              },
+              "example": {
+                "device_names": [
+                  "example_device_01"
+                ]
               }
             }
           }
@@ -14216,6 +15076,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: create",
         "operationId": "gridsCreate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -14272,7 +15137,12 @@
                         "description": "the shape type must either be Polygon or MultiPolygon"
                       },
                       "coordinates": {
-                        "type": "string"
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "description": "GeoJSON coordinates as [longitude, latitude]. A Polygon is a list of rings; each ring has at least 4 points and ends where it starts."
                       }
                     },
                     "required": [
@@ -14310,6 +15180,37 @@
                   "name",
                   "shape"
                 ]
+              },
+              "example": {
+                "name": "Example name",
+                "shape": {
+                  "type": "Polygon",
+                  "coordinates": [
+                    [
+                      [
+                        32.55,
+                        0.3
+                      ],
+                      [
+                        32.65,
+                        0.3
+                      ],
+                      [
+                        32.65,
+                        0.38
+                      ],
+                      [
+                        32.55,
+                        0.38
+                      ],
+                      [
+                        32.55,
+                        0.3
+                      ]
+                    ]
+                  ]
+                },
+                "admin_level": "country"
               }
             }
           }
@@ -14322,6 +15223,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list",
         "operationId": "gridsList",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -14446,6 +15352,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list countries",
         "operationId": "gridsListCountries",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -14497,6 +15408,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: filter out private sites",
         "operationId": "gridsFilterOutPrivateSites",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -14566,6 +15482,11 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "site_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -14580,6 +15501,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: create admin level",
         "operationId": "gridsCreateAdminLevel",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -14633,6 +15559,9 @@
                 "required": [
                   "name"
                 ]
+              },
+              "example": {
+                "name": "Example name"
               }
             }
           }
@@ -14645,6 +15574,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list admin levels",
         "operationId": "gridsListAdminLevels",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -14711,6 +15645,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: update admin level",
         "operationId": "gridsUpdateAdminLevel",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "level_id",
@@ -14769,6 +15708,9 @@
                 "required": [
                   "description"
                 ]
+              },
+              "example": {
+                "description": "A short description of this item"
               }
             }
           }
@@ -14781,6 +15723,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: delete admin level",
         "operationId": "gridsDeleteAdminLevel",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "level_id",
@@ -14836,6 +15783,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list admin levels",
         "operationId": "gridsListAdminLevels_2",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "level_id",
@@ -14912,6 +15864,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: find grid using gpscoordinates",
         "operationId": "gridsFindGridUsingGPSCoordinates",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -14968,6 +15925,10 @@
                   "latitude",
                   "longitude"
                 ]
+              },
+              "example": {
+                "latitude": 0.34762,
+                "longitude": 32.58253
               }
             }
           }
@@ -14982,6 +15943,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: find nearest country",
         "operationId": "gridsFindNearestCountry",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -15049,6 +16015,10 @@
                   "latitude",
                   "longitude"
                 ]
+              },
+              "example": {
+                "latitude": 0.34762,
+                "longitude": 32.58253
               }
             }
           }
@@ -15063,6 +16033,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: refresh",
         "operationId": "gridsRefresh",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "grid_id",
@@ -15115,6 +16090,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list summary",
         "operationId": "gridsListSummary",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -15218,6 +16198,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: create grid from shapefile",
         "operationId": "gridsCreateGridFromShapefile",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -15258,6 +16243,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: delete",
         "operationId": "gridsDelete",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "grid_id",
@@ -15310,6 +16300,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: update",
         "operationId": "gridsUpdate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "grid_id",
@@ -15398,6 +16393,10 @@
                   "admin_level",
                   "name"
                 ]
+              },
+              "example": {
+                "name": "Example name",
+                "admin_level": "country"
               }
             }
           }
@@ -15410,6 +16409,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list",
         "operationId": "gridsList_2",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "grid_id",
@@ -15486,6 +16490,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list assigned sites",
         "operationId": "gridsListAssignedSites",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "grid_id",
@@ -15557,6 +16566,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: list available sites",
         "operationId": "gridsListAvailableSites",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "grid_id",
@@ -15628,6 +16642,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: get site and device ids",
         "operationId": "gridsGetSiteAndDeviceIds",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "grid_id",
@@ -15699,6 +16718,11 @@
         "x-apidog-folder": "device-registry/grids",
         "summary": "Grids: update shape",
         "operationId": "gridsUpdateShape",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "grid_id",
@@ -15763,7 +16787,12 @@
                         "description": "the shape type must either be Polygon or MultiPolygon"
                       },
                       "coordinates": {
-                        "type": "string"
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "description": "GeoJSON coordinates as [longitude, latitude]. A Polygon is a list of rings; each ring has at least 4 points and ends where it starts."
                       }
                     },
                     "required": [
@@ -15787,6 +16816,37 @@
                   "shape",
                   "update_reason"
                 ]
+              },
+              "example": {
+                "shape": {
+                  "type": "Polygon",
+                  "coordinates": [
+                    [
+                      [
+                        32.55,
+                        0.3
+                      ],
+                      [
+                        32.65,
+                        0.3
+                      ],
+                      [
+                        32.65,
+                        0.38
+                      ],
+                      [
+                        32.55,
+                        0.38
+                      ],
+                      [
+                        32.55,
+                        0.3
+                      ]
+                    ]
+                  ]
+                },
+                "confirm_update": true,
+                "update_reason": "Correcting the boundary"
               }
             }
           }
@@ -15801,6 +16861,11 @@
         "x-apidog-folder": "device-registry/health",
         "summary": "Health: check",
         "operationId": "healthCheck",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
@@ -15822,6 +16887,11 @@
         "x-apidog-folder": "device-registry/health",
         "summary": "Health: ready",
         "operationId": "healthReady",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
@@ -15843,6 +16913,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list lessons",
         "operationId": "kyaListLessons",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -15917,6 +16992,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: create lesson",
         "operationId": "kyaCreateLesson",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -15968,6 +17048,11 @@
                   "image",
                   "title"
                 ]
+              },
+              "example": {
+                "completion_message": "Well done, you have finished",
+                "title": "Example title",
+                "image": "https://example.com"
               }
             }
           }
@@ -15982,6 +17067,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list lessons",
         "operationId": "kyaListLessons_2",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "user_id",
@@ -16056,6 +17146,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: update lesson",
         "operationId": "kyaUpdateLesson",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -16114,6 +17209,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "title": "Example title",
+                "image": "https://example.com",
+                "completion_message": "Well done, you have finished"
               }
             }
           }
@@ -16126,6 +17226,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: delete lesson",
         "operationId": "kyaDeleteLesson",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -16173,6 +17278,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list lessons",
         "operationId": "kyaListLessons_3",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -16241,6 +17351,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: assign task to lesson",
         "operationId": "kyaAssignTaskToLesson",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -16300,6 +17415,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: assign many tasks to lesson",
         "operationId": "kyaAssignManyTasksToLesson",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -16359,6 +17479,11 @@
                 "required": [
                   "task_ids"
                 ]
+              },
+              "example": {
+                "task_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -16373,6 +17498,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list assigned tasks",
         "operationId": "kyaListAssignedTasks",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -16441,6 +17571,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list available tasks",
         "operationId": "kyaListAvailableTasks",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -16517,6 +17652,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: remove many tasks from lesson",
         "operationId": "kyaRemoveManyTasksFromLesson",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -16576,6 +17716,11 @@
                 "required": [
                   "task_ids"
                 ]
+              },
+              "example": {
+                "task_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -16590,6 +17735,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: remove task from lesson",
         "operationId": "kyaRemoveTaskFromLesson",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -16649,6 +17799,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: create user lesson progress",
         "operationId": "kyaCreateUserLessonProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -16696,7 +17851,8 @@
                     "description": "the completed should be boolean"
                   },
                   "active_task": {
-                    "type": "string"
+                    "type": "integer",
+                    "description": "Position of the task the user has reached."
                   },
                   "status": {
                     "enum": [
@@ -16715,6 +17871,12 @@
                   "status",
                   "user_id"
                 ]
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "lesson_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "active_task": 1,
+                "status": "TODO"
               }
             }
           }
@@ -16729,6 +17891,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list user lesson progress",
         "operationId": "kyaListUserLessonProgress_2",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -16805,6 +17972,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: sync user lesson progress",
         "operationId": "kyaSyncUserLessonProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "user_id",
@@ -16856,7 +18028,8 @@
                       "type": "object",
                       "properties": {
                         "active_task": {
-                          "type": "string"
+                          "type": "integer",
+                          "description": "Position of the task the user has reached."
                         },
                         "status": {
                           "enum": [
@@ -16886,6 +18059,15 @@
                 "required": [
                   "kya_user_progress"
                 ]
+              },
+              "example": {
+                "kya_user_progress": [
+                  {
+                    "active_task": 1,
+                    "status": "TODO",
+                    "_id": "64a1f0c2e4b0a1b2c3d4e5f6"
+                  }
+                ]
               }
             }
           }
@@ -16900,6 +18082,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: delete user lesson progress",
         "operationId": "kyaDeleteUserLessonProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "progress_id",
@@ -16947,6 +18134,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: update user lesson progress",
         "operationId": "kyaUpdateUserLessonProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "progress_id",
@@ -17006,7 +18198,8 @@
                     "description": "the completed should be boolean"
                   },
                   "active_task": {
-                    "type": "string"
+                    "type": "integer",
+                    "description": "Position of the task the user has reached."
                   },
                   "status": {
                     "enum": [
@@ -17025,6 +18218,12 @@
                   "status",
                   "user_id"
                 ]
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "lesson_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "active_task": 1,
+                "status": "TODO"
               }
             }
           }
@@ -17039,6 +18238,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list user lesson progress",
         "operationId": "kyaListUserLessonProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "user_id",
@@ -17105,6 +18309,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list quizzes",
         "operationId": "kyaListQuizzes",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -17179,6 +18388,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: create quiz",
         "operationId": "kyaCreateQuiz",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -17234,6 +18448,12 @@
                   "image",
                   "title"
                 ]
+              },
+              "example": {
+                "completion_message": "Well done, you have finished",
+                "title": "Example title",
+                "image": "https://example.com",
+                "description": "A short description of this item"
               }
             }
           }
@@ -17248,6 +18468,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list answers",
         "operationId": "kyaListAnswers",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -17314,6 +18539,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: create answer",
         "operationId": "kyaCreateAnswer",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -17361,6 +18591,12 @@
                   "content",
                   "title"
                 ]
+              },
+              "example": {
+                "title": "Example title",
+                "content": [
+                  "example content"
+                ]
               }
             }
           }
@@ -17375,6 +18611,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: update answer",
         "operationId": "kyaUpdateAnswer",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "answer_id",
@@ -17433,6 +18674,11 @@
                 "required": [
                   "content"
                 ]
+              },
+              "example": {
+                "content": [
+                  "example content"
+                ]
               }
             }
           }
@@ -17445,6 +18691,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: delete answer",
         "operationId": "kyaDeleteAnswer",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "answer_id",
@@ -17492,6 +18743,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list answers",
         "operationId": "kyaListAnswers_2",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "answer_id",
@@ -17560,6 +18816,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: create user quiz progress",
         "operationId": "kyaCreateUserQuizProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -17603,7 +18864,8 @@
                     "description": "quiz_id must be an object ID"
                   },
                   "active_question": {
-                    "type": "string"
+                    "type": "integer",
+                    "description": "Position of the question the user has reached."
                   },
                   "status": {
                     "enum": [
@@ -17622,6 +18884,12 @@
                   "status",
                   "user_id"
                 ]
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "quiz_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "active_question": 1,
+                "status": "TODO"
               }
             }
           }
@@ -17636,6 +18904,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: sync user quiz progress",
         "operationId": "kyaSyncUserQuizProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "user_id",
@@ -17687,7 +18960,8 @@
                       "type": "object",
                       "properties": {
                         "active_question": {
-                          "type": "string"
+                          "type": "integer",
+                          "description": "Position of the question the user has reached."
                         },
                         "status": {
                           "enum": [
@@ -17717,6 +18991,15 @@
                 "required": [
                   "kya_quiz_user_progress"
                 ]
+              },
+              "example": {
+                "kya_quiz_user_progress": [
+                  {
+                    "active_question": 1,
+                    "status": "TODO",
+                    "_id": "64a1f0c2e4b0a1b2c3d4e5f6"
+                  }
+                ]
               }
             }
           }
@@ -17731,6 +19014,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: delete user quiz progress",
         "operationId": "kyaDeleteUserQuizProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "progress_id",
@@ -17778,6 +19066,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: update user quiz progress",
         "operationId": "kyaUpdateUserQuizProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "progress_id",
@@ -17833,7 +19126,8 @@
                     "description": "quiz_id must be an object ID"
                   },
                   "active_question": {
-                    "type": "string"
+                    "type": "integer",
+                    "description": "Position of the question the user has reached."
                   },
                   "status": {
                     "enum": [
@@ -17852,6 +19146,12 @@
                   "status",
                   "user_id"
                 ]
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "quiz_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "active_question": 1,
+                "status": "TODO"
               }
             }
           }
@@ -17866,6 +19166,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list user quiz progress",
         "operationId": "kyaListUserQuizProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "user_id",
@@ -17932,6 +19237,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list questions",
         "operationId": "kyaListQuestions",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -17998,6 +19308,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: create question",
         "operationId": "kyaCreateQuestion",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -18048,6 +19363,11 @@
                   "question_position",
                   "title"
                 ]
+              },
+              "example": {
+                "title": "Example title",
+                "context": "example context",
+                "question_position": 1
               }
             }
           }
@@ -18062,6 +19382,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: update question",
         "operationId": "kyaUpdateQuestion",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "question_id",
@@ -18119,6 +19444,9 @@
                     "description": "the question_position should be a number"
                   }
                 }
+              },
+              "example": {
+                "title": "Example title"
               }
             }
           }
@@ -18131,6 +19459,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: delete question",
         "operationId": "kyaDeleteQuestion",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "question_id",
@@ -18178,6 +19511,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list questions",
         "operationId": "kyaListQuestions_2",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "question_id",
@@ -18246,6 +19584,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list quizzes",
         "operationId": "kyaListQuizzes_2",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "user_id",
@@ -18320,6 +19663,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: assign many answers to question",
         "operationId": "kyaAssignManyAnswersToQuestion",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "question_id",
@@ -18378,6 +19726,11 @@
                 },
                 "required": [
                   "answer_ids"
+                ]
+              },
+              "example": {
+                "answer_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
                 ]
               }
             }
@@ -18393,6 +19746,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: remove many answers from question",
         "operationId": "kyaRemoveManyAnswersFromQuestion",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "question_id",
@@ -18452,6 +19810,11 @@
                 "required": [
                   "answer_ids"
                 ]
+              },
+              "example": {
+                "answer_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -18466,6 +19829,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: update quiz",
         "operationId": "kyaUpdateQuiz",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "quiz_id",
@@ -18527,6 +19895,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "title": "Example title",
+                "image": "https://example.com",
+                "completion_message": "Well done, you have finished"
               }
             }
           }
@@ -18539,6 +19912,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: delete quiz",
         "operationId": "kyaDeleteQuiz",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "quiz_id",
@@ -18586,6 +19964,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list quizzes",
         "operationId": "kyaListQuizzes_3",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "quiz_id",
@@ -18654,6 +20037,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: assign many questions to quiz",
         "operationId": "kyaAssignManyQuestionsToQuiz",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "quiz_id",
@@ -18712,6 +20100,11 @@
                 },
                 "required": [
                   "question_ids"
+                ]
+              },
+              "example": {
+                "question_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
                 ]
               }
             }
@@ -18727,6 +20120,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: remove many questions from quiz",
         "operationId": "kyaRemoveManyQuestionsFromQuiz",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "quiz_id",
@@ -18786,6 +20184,11 @@
                 "required": [
                   "question_ids"
                 ]
+              },
+              "example": {
+                "question_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -18800,6 +20203,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list task",
         "operationId": "kyaListTask",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -18866,6 +20274,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: create task",
         "operationId": "kyaCreateTask",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -18922,6 +20335,12 @@
                   "task_position",
                   "title"
                 ]
+              },
+              "example": {
+                "content": "This is example content",
+                "title": "Example title",
+                "image": "https://example.com",
+                "task_position": 1
               }
             }
           }
@@ -18936,6 +20355,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: update task",
         "operationId": "kyaUpdateTask",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "task_id",
@@ -18998,6 +20422,11 @@
                     "description": "the task_position should be a number"
                   }
                 }
+              },
+              "example": {
+                "content": "This is example content",
+                "title": "Example title",
+                "image": "https://example.com"
               }
             }
           }
@@ -19010,6 +20439,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: delete task",
         "operationId": "kyaDeleteTask",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "task_id",
@@ -19057,6 +20491,11 @@
         "x-apidog-folder": "device-registry/kya",
         "summary": "Kya: list task",
         "operationId": "kyaListTask_2",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "task_id",
@@ -19125,6 +20564,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: update activity",
         "operationId": "learnUpdateActivity",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "activity_id",
@@ -19190,6 +20634,19 @@
                     "description": "payload must be an object"
                   }
                 }
+              },
+              "example": {
+                "type": "quiz",
+                "order": 1,
+                "payload": {
+                  "format": "single_choice",
+                  "question": "Which particles does PM2.5 describe?",
+                  "options": [
+                    "Fine particles",
+                    "Large dust grains"
+                  ],
+                  "correct_index": 0
+                }
               }
             }
           }
@@ -19202,6 +20659,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: delete activity",
         "operationId": "learnDeleteActivity",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "activity_id",
@@ -19250,6 +20712,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: list courses",
         "operationId": "learnListCourses",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -19282,6 +20749,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: create course",
         "operationId": "learnCreateCourse",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created.",
@@ -19341,6 +20813,11 @@
                   "plain_title_key",
                   "title"
                 ]
+              },
+              "example": {
+                "course_number": 1,
+                "title": "Example title",
+                "plain_title_key": "example plain title key"
               }
             }
           }
@@ -19355,6 +20832,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: get course",
         "operationId": "learnGetCourse",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "course_id",
@@ -19399,6 +20881,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: update course",
         "operationId": "learnUpdateCourse",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "course_id",
@@ -19457,6 +20944,9 @@
                     "description": "published must be a boolean"
                   }
                 }
+              },
+              "example": {
+                "title": "Example title"
               }
             }
           }
@@ -19469,6 +20959,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: delete course",
         "operationId": "learnDeleteCourse",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "course_id",
@@ -19517,6 +21012,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: add unit",
         "operationId": "learnAddUnit",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "course_id",
@@ -19579,6 +21079,11 @@
                   "title",
                   "unit_order"
                 ]
+              },
+              "example": {
+                "title": "Example title",
+                "plain_title_key": "example plain title key",
+                "unit_order": 1
               }
             }
           }
@@ -19593,6 +21098,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: clear leaderboard",
         "operationId": "learnClearLeaderboard",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "event_id",
@@ -19668,6 +21178,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: delete guest progress",
         "operationId": "learnDeleteGuestProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "guest_id",
@@ -19716,6 +21231,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: update lesson",
         "operationId": "learnUpdateLesson",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -19781,6 +21301,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "title": "Example title",
+                "plain_title_key": "example plain title key",
+                "lesson_order": 1
               }
             }
           }
@@ -19793,6 +21318,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: delete lesson",
         "operationId": "learnDeleteLesson",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -19841,6 +21371,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: add activity",
         "operationId": "learnAddActivity",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -19911,6 +21446,19 @@
                   "payload",
                   "type"
                 ]
+              },
+              "example": {
+                "type": "quiz",
+                "order": 1,
+                "payload": {
+                  "format": "single_choice",
+                  "question": "Which particles does PM2.5 describe?",
+                  "options": [
+                    "Fine particles",
+                    "Large dust grains"
+                  ],
+                  "correct_index": 0
+                }
               }
             }
           }
@@ -19925,6 +21473,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: update unit",
         "operationId": "learnUpdateUnit",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "unit_id",
@@ -19982,6 +21535,11 @@
                     "description": "unit_order must be a positive integer"
                   }
                 }
+              },
+              "example": {
+                "title": "Example title",
+                "plain_title_key": "example plain title key",
+                "unit_order": 1
               }
             }
           }
@@ -19994,6 +21552,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: delete unit",
         "operationId": "learnDeleteUnit",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "unit_id",
@@ -20042,6 +21605,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: add lesson",
         "operationId": "learnAddLesson",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "unit_id",
@@ -20112,6 +21680,11 @@
                   "plain_title_key",
                   "title"
                 ]
+              },
+              "example": {
+                "title": "Example title",
+                "plain_title_key": "example plain title key",
+                "lesson_order": 1
               }
             }
           }
@@ -20126,6 +21699,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: get catalog",
         "operationId": "learnGetCatalog",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "catalog_version",
@@ -20173,6 +21751,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: list certificates",
         "operationId": "learnListCertificates",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -20207,6 +21790,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: issue certificate",
         "operationId": "learnIssueCertificate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -20266,6 +21854,9 @@
                 "required": [
                   "course_id"
                 ]
+              },
+              "example": {
+                "course_id": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -20280,6 +21871,7 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: verify certificate",
         "operationId": "learnVerifyCertificate",
+        "security": [],
         "parameters": [
           {
             "name": "verification_code",
@@ -20324,6 +21916,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: get leaderboard",
         "operationId": "learnGetLeaderboard",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -20381,6 +21978,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: get lesson",
         "operationId": "learnGetLesson",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -20427,6 +22029,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: get progress",
         "operationId": "learnGetProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -20460,6 +22067,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: get course progress",
         "operationId": "learnGetCourseProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -20494,6 +22106,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: update lesson progress",
         "operationId": "learnUpdateLessonProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "lesson_id",
@@ -20596,6 +22213,17 @@
                     "description": "free_text_response must not exceed 2000 characters"
                   }
                 }
+              },
+              "example": {
+                "furthest_activity_index": 1,
+                "completed": false,
+                "quiz_attempts": [
+                  {
+                    "activity_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                    "format": "single_choice",
+                    "selected_index": 0
+                  }
+                ]
               }
             }
           }
@@ -20610,6 +22238,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: link guest progress",
         "operationId": "learnLinkGuestProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -20655,6 +22288,10 @@
                   "device_id",
                   "guest_id"
                 ]
+              },
+              "example": {
+                "device_id": "123e4567-e89b-42d3-a456-426614174000",
+                "guest_id": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -20669,6 +22306,11 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: sync progress",
         "operationId": "learnSyncProgress",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -20730,6 +22372,14 @@
                   "device_id",
                   "updates"
                 ]
+              },
+              "example": {
+                "device_id": "123e4567-e89b-42d3-a456-426614174000",
+                "updates": [
+                  {
+                    "lesson_id": "64a1f0c2e4b0a1b2c3d4e5f6"
+                  }
+                ]
               }
             }
           }
@@ -20744,6 +22394,7 @@
         "x-apidog-folder": "device-registry/learn",
         "summary": "Learn: create anonymous session",
         "operationId": "learnCreateAnonymousSession",
+        "security": [],
         "responses": {
           "201": {
             "description": "Created.",
@@ -20813,6 +22464,9 @@
                 "required": [
                   "device_id"
                 ]
+              },
+              "example": {
+                "device_id": "123e4567-e89b-42d3-a456-426614174000"
               }
             }
           }
@@ -20827,6 +22481,11 @@
         "x-apidog-folder": "device-registry/locations",
         "summary": "Locations: register",
         "operationId": "locationsRegister",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -20926,6 +22585,37 @@
                   "location",
                   "name"
                 ]
+              },
+              "example": {
+                "name": "Example_name",
+                "location": {
+                  "type": "Polygon",
+                  "coordinates": [
+                    [
+                      [
+                        32.55,
+                        0.3
+                      ],
+                      [
+                        32.65,
+                        0.3
+                      ],
+                      [
+                        32.65,
+                        0.38
+                      ],
+                      [
+                        32.55,
+                        0.38
+                      ],
+                      [
+                        32.55,
+                        0.3
+                      ]
+                    ]
+                  ]
+                },
+                "admin_level": "village"
               }
             }
           }
@@ -20938,6 +22628,11 @@
         "x-apidog-folder": "device-registry/locations",
         "summary": "Locations: list",
         "operationId": "locationsList",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -21037,6 +22732,11 @@
         "x-apidog-folder": "device-registry/locations",
         "summary": "Locations: update",
         "operationId": "locationsUpdate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -21142,6 +22842,9 @@
                     "description": "the tags should be an array"
                   }
                 }
+              },
+              "example": {
+                "description": "A short description of this item"
               }
             }
           }
@@ -21154,6 +22857,11 @@
         "x-apidog-folder": "device-registry/locations",
         "summary": "Locations: delete",
         "operationId": "locationsDelete",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -21205,6 +22913,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list low cost",
         "operationId": "devicesListLowCost",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -21419,6 +23132,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list",
         "operationId": "measurementsList",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
         "parameters": [
           {
@@ -21655,6 +23373,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list by cohort",
         "operationId": "measurementsListByCohort_2",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -21829,6 +23552,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list by cohort historical",
         "operationId": "measurementsListByCohortHistorical",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -22003,6 +23731,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list by cohort",
         "operationId": "measurementsListByCohort",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -22177,6 +23910,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list",
         "operationId": "measurementsList_3",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_id",
@@ -22353,6 +24091,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list historical",
         "operationId": "measurementsListHistorical_3",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_id",
@@ -22529,6 +24272,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list recent",
         "operationId": "measurementsListRecent_4",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_id",
@@ -22705,6 +24453,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list by grid",
         "operationId": "measurementsListByGrid_2",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "grid_id",
@@ -22881,6 +24634,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list by grid historical",
         "operationId": "measurementsListByGridHistorical",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "grid_id",
@@ -23057,6 +24815,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list by grid",
         "operationId": "measurementsListByGrid",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "grid_id",
@@ -23233,6 +24996,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list historical",
         "operationId": "measurementsListHistorical",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
         "parameters": [
           {
@@ -23469,6 +25237,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list recent",
         "operationId": "measurementsListRecent_2",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "startTime",
@@ -23672,6 +25445,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list by lat long",
         "operationId": "measurementsListByLatLong",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "latitude",
@@ -23860,6 +25638,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list recent",
         "operationId": "measurementsListRecent",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
         "parameters": [
           {
@@ -24096,6 +25879,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list",
         "operationId": "measurementsList_2",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "site_id",
@@ -24272,6 +26060,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list averages",
         "operationId": "measurementsListAverages",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "site_id",
@@ -24445,6 +26238,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list historical",
         "operationId": "measurementsListHistorical_2",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "site_id",
@@ -24621,6 +26419,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list recent",
         "operationId": "measurementsListRecent_3",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "site_id",
@@ -24797,6 +26600,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list averages v2",
         "operationId": "measurementsListAveragesV2",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "site_id",
@@ -24970,6 +26778,11 @@
         "x-apidog-folder": "device-registry/measurements",
         "summary": "Measurements: list averages v3",
         "operationId": "measurementsListAveragesV3",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "site_id",
@@ -25143,6 +26956,11 @@
         "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList_3",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -25209,6 +27027,11 @@
         "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList_7",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -25283,6 +27106,11 @@
         "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList_4",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -25349,6 +27177,11 @@
         "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList_8",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_id",
@@ -25425,6 +27258,11 @@
         "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList_2",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -25491,6 +27329,11 @@
         "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList_6",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "grid_id",
@@ -25567,6 +27410,11 @@
         "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: find route directions",
         "operationId": "metadataFindRouteDirections",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -25629,6 +27477,12 @@
                   "origin_latitude",
                   "origin_longitude"
                 ]
+              },
+              "example": {
+                "origin_latitude": 0.34762,
+                "origin_longitude": 32.58253,
+                "destination_latitude": 0.05124,
+                "destination_longitude": 32.46372
               }
             }
           }
@@ -25643,6 +27497,11 @@
         "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: find nearest locations",
         "operationId": "metadataFindNearestLocations",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -25715,6 +27574,19 @@
                   "polyline",
                   "radius"
                 ]
+              },
+              "example": {
+                "polyline": [
+                  {
+                    "lat": 0.34762,
+                    "lng": 32.58253
+                  },
+                  {
+                    "lat": 0.05124,
+                    "lng": 32.46372
+                  }
+                ],
+                "radius": 1
               }
             }
           }
@@ -25729,6 +27601,11 @@
         "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -25795,6 +27672,11 @@
         "x-apidog-folder": "device-registry/metadata",
         "summary": "Metadata: list",
         "operationId": "metadataList_5",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "site_id",
@@ -25871,6 +27753,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: migrate devices for claiming",
         "operationId": "devicesMigrateDevicesForClaiming",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
@@ -25904,6 +27791,10 @@
                     "description": "generate_tokens must be a boolean"
                   }
                 }
+              },
+              "example": {
+                "dry_run": true,
+                "batch_size": 1
               }
             }
           }
@@ -25918,6 +27809,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list mobile",
         "operationId": "devicesListMobile",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -26132,6 +28028,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get mobile devices metadata analysis",
         "operationId": "devicesGetMobileDevicesMetadataAnalysis",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -26192,6 +28093,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get my devices",
         "operationId": "devicesGetMyDevices",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "user_id",
@@ -26300,6 +28206,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get my impact",
         "operationId": "devicesGetMyImpact",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "user_id",
@@ -26358,6 +28269,11 @@
         "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: list",
         "operationId": "networkCoverageList",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "search",
@@ -26452,6 +28368,11 @@
         "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: list cities",
         "operationId": "networkCoverageListCities",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "country",
@@ -26500,6 +28421,11 @@
         "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: upsert city",
         "operationId": "networkCoverageUpsertCity",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -26574,6 +28500,11 @@
                   "country",
                   "population"
                 ]
+              },
+              "example": {
+                "city": "Example city",
+                "country": "Uganda",
+                "population": 100000
               }
             }
           }
@@ -26588,6 +28519,11 @@
         "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: delete city",
         "operationId": "networkCoverageDeleteCity",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "cityId",
@@ -26638,6 +28574,11 @@
         "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: get country monitors",
         "operationId": "networkCoverageGetCountryMonitors",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "countryId",
@@ -26732,6 +28673,11 @@
         "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: export csv",
         "operationId": "networkCoverageExportCsv",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "countryId",
@@ -26823,6 +28769,11 @@
         "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: export pdf",
         "operationId": "networkCoverageExportPdf",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "countryId",
@@ -26914,6 +28865,11 @@
         "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: impact",
         "operationId": "networkCoverageImpact",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "search",
@@ -26995,6 +28951,11 @@
         "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: get monitor",
         "operationId": "networkCoverageGetMonitor",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "monitorId",
@@ -27058,6 +29019,11 @@
         "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: upsert registry",
         "operationId": "networkCoverageUpsertRegistry",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -27108,11 +29074,11 @@
                     "description": "country must be a string for standalone monitor entries"
                   },
                   "latitude": {
-                    "type": "string",
+                    "type": "number",
                     "description": "latitude is required for standalone entries and must be between -90 and 90"
                   },
                   "longitude": {
-                    "type": "string",
+                    "type": "number",
                     "description": "longitude is required for standalone entries and must be between -180 and 180"
                   },
                   "city": {
@@ -27212,6 +29178,15 @@
                     "description": "lastActive must be a valid ISO 8601 date"
                   }
                 }
+              },
+              "example": {
+                "name": "Example monitor",
+                "country": "Uganda",
+                "latitude": 0.34762,
+                "longitude": 32.58253,
+                "city": "Kampala",
+                "type": "LCS",
+                "status": "active"
               }
             }
           }
@@ -27226,6 +29201,11 @@
         "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: delete registry",
         "operationId": "networkCoverageDeleteRegistry",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "registryId",
@@ -27276,6 +29256,11 @@
         "x-apidog-folder": "device-registry/network-coverage",
         "summary": "Network coverage: soft delete registry",
         "operationId": "networkCoverageSoftDeleteRegistry",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "registryId",
@@ -27326,6 +29311,11 @@
         "x-apidog-folder": "device-registry/network-creation-requests",
         "summary": "Network creation requests: create request",
         "operationId": "networkCreationRequestsCreateRequest",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -27402,6 +29392,12 @@
                   "requester_email",
                   "requester_name"
                 ]
+              },
+              "example": {
+                "requester_name": "Jane Doe",
+                "requester_email": "jane.doe@example.com",
+                "net_name": "example-network",
+                "net_email": "jane.doe@example.com"
               }
             }
           }
@@ -27414,6 +29410,11 @@
         "x-apidog-folder": "device-registry/network-creation-requests",
         "summary": "Network creation requests: list requests",
         "operationId": "networkCreationRequestsListRequests",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "admin_secret",
@@ -27514,6 +29515,11 @@
         "x-apidog-folder": "device-registry/network-creation-requests",
         "summary": "Network creation requests: get request",
         "operationId": "networkCreationRequestsGetRequest",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "request_id",
@@ -27577,6 +29583,11 @@
         "x-apidog-folder": "device-registry/network-creation-requests",
         "summary": "Network creation requests: approve request",
         "operationId": "networkCreationRequestsApproveRequest",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "request_id",
@@ -27640,6 +29651,9 @@
                 "required": [
                   "admin_secret"
                 ]
+              },
+              "example": {
+                "admin_secret": "example admin secret"
               }
             }
           }
@@ -27654,6 +29668,11 @@
         "x-apidog-folder": "device-registry/network-creation-requests",
         "summary": "Network creation requests: deny request",
         "operationId": "networkCreationRequestsDenyRequest",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "request_id",
@@ -27717,6 +29736,9 @@
                 "required": [
                   "admin_secret"
                 ]
+              },
+              "example": {
+                "admin_secret": "example admin secret"
               }
             }
           }
@@ -27731,6 +29753,11 @@
         "x-apidog-folder": "device-registry/network-creation-requests",
         "summary": "Network creation requests: review request",
         "operationId": "networkCreationRequestsReviewRequest",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "request_id",
@@ -27794,6 +29821,9 @@
                 "required": [
                   "admin_secret"
                 ]
+              },
+              "example": {
+                "admin_secret": "example admin secret"
               }
             }
           }
@@ -27808,6 +29838,11 @@
         "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: create",
         "operationId": "networkStatusCreate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -27894,6 +29929,16 @@
                     "description": "alert_type must be a string"
                   }
                 }
+              },
+              "example": {
+                "checked_at": "2026-01-01T00:00:00.000Z",
+                "total_deployed_devices": 100,
+                "not_transmitting_devices_count": 10,
+                "not_transmitting_percentage": 10,
+                "status": "OK",
+                "message": "10 of 100 devices are not transmitting",
+                "threshold_exceeded": false,
+                "threshold_value": 35
               }
             }
           }
@@ -27906,6 +29951,11 @@
         "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: list",
         "operationId": "networkStatusList",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "network",
@@ -28031,6 +30081,11 @@
         "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: get network breakdown",
         "operationId": "networkStatusGetNetworkBreakdown",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "start_date",
@@ -28093,6 +30148,11 @@
         "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: get cohort breakdown",
         "operationId": "networkStatusGetCohortBreakdown",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "start_date",
@@ -28155,6 +30215,11 @@
         "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: get recent alerts",
         "operationId": "networkStatusGetRecentAlerts",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "network",
@@ -28225,6 +30290,11 @@
         "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: get statistics",
         "operationId": "networkStatusGetStatistics",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "network",
@@ -28304,6 +30374,11 @@
         "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: get hourly trends",
         "operationId": "networkStatusGetHourlyTrends",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "network",
@@ -28383,6 +30458,11 @@
         "x-apidog-folder": "device-registry/network-status",
         "summary": "Network status: get uptime summary",
         "operationId": "networkStatusGetUptimeSummary",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "network",
@@ -28453,6 +30533,11 @@
         "x-apidog-folder": "device-registry/networks",
         "summary": "Networks: create network",
         "operationId": "networksCreateNetwork",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -28521,6 +30606,11 @@
                   "net_email",
                   "net_name"
                 ]
+              },
+              "example": {
+                "admin_secret": "example admin secret",
+                "net_name": "example-network",
+                "net_email": "jane.doe@example.com"
               }
             }
           }
@@ -28533,6 +30623,11 @@
         "x-apidog-folder": "device-registry/networks",
         "summary": "Networks: list networks",
         "operationId": "networksListNetworks",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -28599,6 +30694,11 @@
         "x-apidog-folder": "device-registry/networks",
         "summary": "Networks: get network directory",
         "operationId": "networksGetNetworkDirectory",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -28669,6 +30769,11 @@
         "x-apidog-folder": "device-registry/networks",
         "summary": "Networks: get network",
         "operationId": "networksGetNetwork",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "net_id",
@@ -28721,6 +30826,11 @@
         "x-apidog-folder": "device-registry/networks",
         "summary": "Networks: update network",
         "operationId": "networksUpdateNetwork",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "net_id",
@@ -28773,6 +30883,11 @@
         "x-apidog-folder": "device-registry/networks",
         "summary": "Networks: delete network",
         "operationId": "networksDeleteNetwork",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "net_id",
@@ -28827,6 +30942,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list orphaned devices",
         "operationId": "devicesListOrphanedDevices",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "user_id",
@@ -28884,6 +31004,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: prepare bulk devices for shipping",
         "operationId": "devicesPrepareBulkDevicesForShipping",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Success"
@@ -28924,6 +31049,11 @@
                 "required": [
                   "device_names"
                 ]
+              },
+              "example": {
+                "device_names": [
+                  "example_device_01"
+                ]
               }
             }
           }
@@ -28938,6 +31068,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: prepare device for shipping",
         "operationId": "devicesPrepareDeviceForShipping",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -28990,6 +31125,9 @@
                 "required": [
                   "device_name"
                 ]
+              },
+              "example": {
+                "device_name": "example_device_01"
               }
             }
           }
@@ -29004,6 +31142,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: generate claim qrcode",
         "operationId": "devicesGenerateClaimQRCode",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "deviceName",
@@ -29080,6 +31223,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: generate qrcode",
         "operationId": "devicesGenerateQRCode",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -29172,6 +31320,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/best-air-quality",
         "operationId": "get__api_v2_devices_readings_best_air_quality",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "threshold",
@@ -29268,6 +31421,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/cohorts/{cohort_id}/representative",
         "operationId": "get__api_v2_devices_readings_cohorts_cohort_id_representative",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -29318,6 +31476,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "POST /api/v2/devices/readings/comparisons",
         "operationId": "post__api_v2_devices_readings_comparisons",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -29372,6 +31535,11 @@
                 "required": [
                   "site_ids"
                 ]
+              },
+              "example": {
+                "site_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -29386,6 +31554,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/fetchAndStoreData",
         "operationId": "get__api_v2_devices_readings_fetchAndStoreData",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -29443,6 +31616,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/grids/{grid_id}/representative",
         "operationId": "get__api_v2_devices_readings_grids_grid_id_representative",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "grid_id",
@@ -29493,6 +31671,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/map",
         "operationId": "get__api_v2_devices_readings_map",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -29540,6 +31723,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/map/test",
         "operationId": "get__api_v2_devices_readings_map_test",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "cohort_id",
@@ -29590,6 +31778,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/nearest",
         "operationId": "get__api_v2_devices_readings_nearest",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "latitude",
@@ -29685,6 +31878,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/rankings",
         "operationId": "get__api_v2_devices_readings_rankings",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "country",
@@ -29770,6 +31968,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/rankings/countries",
         "operationId": "get__api_v2_devices_readings_rankings_countries",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -29807,6 +32010,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/rankings/history",
         "operationId": "get__api_v2_devices_readings_rankings_history",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "country",
@@ -29890,6 +32098,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/recent",
         "operationId": "get__api_v2_devices_readings_recent",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
         "parameters": [
           {
@@ -30128,6 +32341,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "POST /api/v2/devices/readings/recent",
         "operationId": "post__api_v2_devices_readings_recent",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "description": "You cannot provide both cohort_id and grid_id You cannot provide both device_id and site_id",
         "parameters": [
           {
@@ -30379,6 +32597,11 @@
                 "required": [
                   "site_ids"
                 ]
+              },
+              "example": {
+                "site_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -30393,6 +32616,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/sites/{site_id}/averages",
         "operationId": "get__api_v2_devices_readings_sites_site_id_averages",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "site_id",
@@ -30563,6 +32791,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/sites/{site_id}/hourly",
         "operationId": "get__api_v2_devices_readings_sites_site_id_hourly",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "site_id",
@@ -30620,6 +32853,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/worst/devices",
         "operationId": "get__api_v2_devices_readings_worst_devices",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "description": "At least one of cohort_id or device_id is required. You cannot provide both cohort_id and device_id",
         "parameters": [
           {
@@ -30676,6 +32914,11 @@
         "x-apidog-folder": "device-registry/readings",
         "summary": "GET /api/v2/devices/readings/worst/sites",
         "operationId": "get__api_v2_devices_readings_worst_sites",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
         "description": "At least one of grid_id or site_id is required. You cannot provide both grid_id and site_id",
         "parameters": [
           {
@@ -30732,6 +32975,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: refresh",
         "operationId": "devicesRefresh",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -30802,6 +33050,11 @@
         "x-apidog-folder": "device-registry/sdg-pm-annual",
         "summary": "Sdg pm annual: create city",
         "operationId": "sdgPmAnnualCreateCity",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -30897,6 +33150,14 @@
                   "population",
                   "year"
                 ]
+              },
+              "example": {
+                "city_id": "example-city",
+                "name": "Example city",
+                "country": "UG",
+                "population": 100000,
+                "pop_weight": 0.5,
+                "year": 2025
               }
             }
           }
@@ -30909,6 +33170,11 @@
         "x-apidog-folder": "device-registry/sdg-pm-annual",
         "summary": "Sdg pm annual: list cities",
         "operationId": "sdgPmAnnualListCities",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -30996,6 +33262,11 @@
         "x-apidog-folder": "device-registry/sdg-pm-annual",
         "summary": "Sdg pm annual: upload cities",
         "operationId": "sdgPmAnnualUploadCities",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "country",
@@ -31060,6 +33331,11 @@
         "x-apidog-folder": "device-registry/sdg-pm-annual",
         "summary": "Sdg pm annual: list city sites",
         "operationId": "sdgPmAnnualListCitySites",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "city_id",
@@ -31139,6 +33415,11 @@
         "x-apidog-folder": "device-registry/sdg-pm-annual",
         "summary": "Sdg pm annual: list population weights",
         "operationId": "sdgPmAnnualListPopulationWeights",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -31215,6 +33496,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: create shipping batch",
         "operationId": "devicesCreateShippingBatch",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "201": {
             "description": "Created.",
@@ -31273,6 +33559,12 @@
                   "batch_name",
                   "device_names"
                 ]
+              },
+              "example": {
+                "device_names": [
+                  "example_device_01"
+                ],
+                "batch_name": "Example batch"
               }
             }
           }
@@ -31285,6 +33577,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list shipping batches",
         "operationId": "devicesListShippingBatches",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -31327,6 +33624,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get shipping batch details",
         "operationId": "devicesGetShippingBatchDetails",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -31379,6 +33681,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: remove devices from shipping batch",
         "operationId": "devicesRemoveDevicesFromShippingBatch",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -31436,6 +33743,11 @@
                 "required": [
                   "device_names"
                 ]
+              },
+              "example": {
+                "device_names": [
+                  "example_device_01"
+                ]
               }
             }
           }
@@ -31450,6 +33762,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get shipping preparation status",
         "operationId": "devicesGetShippingPreparationStatus",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_names",
@@ -31481,6 +33798,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list",
         "operationId": "sitesList",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -31672,6 +33994,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: register",
         "operationId": "sitesRegister",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -31757,6 +34084,11 @@
                   "longitude",
                   "name"
                 ]
+              },
+              "example": {
+                "latitude": 0.34762,
+                "longitude": 32.58253,
+                "name": "Example name"
               }
             }
           }
@@ -31769,6 +34101,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: update",
         "operationId": "sitesUpdate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -31874,6 +34211,9 @@
                     "description": "Invalid site_category format, crosscheck the types or content of all the provided nested fields. latitude, longitude & search_radius should be numbers. tags should be an array of strings. category, search_tags & search_radius are required fields"
                   }
                 }
+              },
+              "example": {
+                "name": "Example name"
               }
             }
           }
@@ -31886,6 +34226,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: delete",
         "operationId": "sitesDelete",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -31956,6 +34301,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: create approximate coordinates",
         "operationId": "sitesCreateApproximateCoordinates",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -32007,6 +34357,10 @@
                   "latitude",
                   "longitude"
                 ]
+              },
+              "example": {
+                "latitude": 0.34762,
+                "longitude": 32.58253
               }
             }
           }
@@ -32019,6 +34373,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: create approximate coordinates",
         "operationId": "sitesCreateApproximateCoordinates_2",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "latitude",
@@ -32099,6 +34458,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: update many sites",
         "operationId": "sitesUpdateManySites",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -32140,7 +34504,19 @@
                     "items": {}
                   },
                   "updateData": {
-                    "type": "string"
+                    "type": "object",
+                    "description": "Only `groups` and `site_category` can be updated in bulk.",
+                    "properties": {
+                      "groups": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "site_category": {
+                        "type": "object"
+                      }
+                    }
                   },
                   "name": {
                     "type": "string",
@@ -32184,6 +34560,16 @@
                   "siteIds",
                   "updateData"
                 ]
+              },
+              "example": {
+                "siteIds": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ],
+                "updateData": {
+                  "groups": [
+                    "example-group"
+                  ]
+                }
               }
             }
           }
@@ -32198,6 +34584,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: generate metadata",
         "operationId": "sitesGenerateMetadata",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -32249,6 +34640,10 @@
                   "latitude",
                   "longitude"
                 ]
+              },
+              "example": {
+                "latitude": 0.34762,
+                "longitude": 32.58253
               }
             }
           }
@@ -32263,6 +34658,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: get my sites",
         "operationId": "sitesGetMySites",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "user_id",
@@ -32340,6 +34740,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: find nearest site",
         "operationId": "sitesFindNearestSite",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "longitude",
@@ -32471,6 +34876,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list for comparison picker",
         "operationId": "sitesListForComparisonPicker",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "group_id",
@@ -32585,6 +34995,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: refresh",
         "operationId": "sitesRefresh",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -32655,6 +35070,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list data available sites",
         "operationId": "sitesListDataAvailableSites",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -32848,6 +35268,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list not transmitting sites",
         "operationId": "sitesListNotTransmittingSites",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -33041,6 +35466,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list operational sites",
         "operationId": "sitesListOperationalSites",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -33234,6 +35664,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list transmitting sites",
         "operationId": "sitesListTransmittingSites",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -33427,6 +35862,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list summary",
         "operationId": "sitesListSummary",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -33620,6 +36060,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: get site count summary",
         "operationId": "sitesGetSiteCountSummary",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "group_id",
@@ -33689,6 +36134,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list weather stations",
         "operationId": "sitesListWeatherStations",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -33747,6 +36197,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: list nearest weather station",
         "operationId": "sitesListNearestWeatherStation",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -33834,6 +36289,11 @@
         "x-apidog-folder": "device-registry/sites",
         "summary": "Sites: get site details by id",
         "operationId": "sitesGetSiteDetailsById",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -33886,6 +36346,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: create on platform",
         "operationId": "devicesCreateOnPlatform",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -34077,6 +36542,9 @@
                   }
                 ],
                 "description": "Provide at least one of: name, long_name."
+              },
+              "example": {
+                "name": "example_device_01"
               }
             }
           }
@@ -34089,6 +36557,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: delete on platform",
         "operationId": "devicesDeleteOnPlatform",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -34159,6 +36632,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: update on platform",
         "operationId": "devicesUpdateOnPlatform",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -34382,6 +36860,9 @@
                     "description": "the category value is not among the expected ones which include: lowcost, bam and gas"
                   }
                 }
+              },
+              "example": {
+                "description": "A short description of this item"
               }
             }
           }
@@ -34396,6 +36877,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: bulk create on platform",
         "operationId": "devicesBulkCreateOnPlatform",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "207": {
             "description": "Multi Status.",
@@ -34490,6 +36976,16 @@
                 "required": [
                   "user_id"
                 ]
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "devices": [
+                  {
+                    "long_name": "Example device 01",
+                    "network": "airqo",
+                    "serial_number": "EXAMPLE-0001"
+                  }
+                ]
               }
             },
             "multipart/form-data": {
@@ -34534,6 +37030,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list static",
         "operationId": "devicesListStatic",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -34748,6 +37249,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list data available devices",
         "operationId": "devicesListDataAvailableDevices",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -34962,6 +37468,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list not transmitting devices",
         "operationId": "devicesListNotTransmittingDevices",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -35176,6 +37687,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list operational devices",
         "operationId": "devicesListOperationalDevices",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -35390,6 +37906,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list transmitting devices",
         "operationId": "devicesListTransmittingDevices",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -35604,6 +38125,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: list summary",
         "operationId": "devicesListSummary",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "device_number",
@@ -35818,6 +38344,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get device count summary",
         "operationId": "devicesGetDeviceCountSummary",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "group_id",
@@ -35884,6 +38415,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: switch organization context",
         "operationId": "devicesSwitchOrganizationContext",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "organization_id",
@@ -35923,6 +38459,9 @@
                 "required": [
                   "user_id"
                 ]
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -35937,6 +38476,11 @@
         "x-apidog-folder": "device-registry/tips",
         "summary": "Tips: list",
         "operationId": "tipsList",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -36035,6 +38579,11 @@
         "x-apidog-folder": "device-registry/tips",
         "summary": "Tips: create",
         "operationId": "tipsCreate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -36107,6 +38656,16 @@
                   "tag_line",
                   "title"
                 ]
+              },
+              "example": {
+                "title": "Example title",
+                "tag_line": "Good air today",
+                "description": "A short description of this item",
+                "image": "https://example.com/image.png",
+                "aqi_category": {
+                  "min": 0,
+                  "max": 9.1
+                }
               }
             }
           }
@@ -36119,6 +38678,11 @@
         "x-apidog-folder": "device-registry/tips",
         "summary": "Tips: update",
         "operationId": "tipsUpdate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -36192,6 +38756,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "description": "A short description of this item",
+                "title": "Example title",
+                "image": "https://example.com"
               }
             }
           }
@@ -36204,6 +38773,11 @@
         "x-apidog-folder": "device-registry/tips",
         "summary": "Tips: delete",
         "operationId": "tipsDelete",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
@@ -36253,6 +38827,11 @@
         "x-apidog-folder": "device-registry/tips",
         "summary": "Tips: bulk update",
         "operationId": "tipsBulkUpdate",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -36350,6 +38929,24 @@
                 "required": [
                   "updates"
                 ]
+              },
+              "example": {
+                "updates": [
+                  {
+                    "aqi_category": {
+                      "min": 0,
+                      "max": 9.1
+                    },
+                    "tips": [
+                      {
+                        "title": "Example title",
+                        "tag_line": "Good air today",
+                        "description": "A short description of this item",
+                        "image": "https://example.com/image.png"
+                      }
+                    ]
+                  }
+                ]
               }
             }
           }
@@ -36364,6 +38961,11 @@
         "x-apidog-folder": "device-registry/tips",
         "summary": "Tips: remove invalid tips",
         "operationId": "tipsRemoveInvalidTips",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -36403,6 +39005,11 @@
         "x-apidog-folder": "device-registry/tips",
         "summary": "Tips: migrate tag lines",
         "operationId": "tipsMigrateTagLines",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -36440,6 +39047,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: transfer device",
         "operationId": "devicesTransferDevice",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -36501,6 +39113,11 @@
                   "from_user_id",
                   "to_user_id"
                 ]
+              },
+              "example": {
+                "device_name": "example_device_01",
+                "from_user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "to_user_id": "64a1f0c2e4b0a1b2c3d4e5f7"
               }
             }
           }
@@ -36515,6 +39132,11 @@
         "x-apidog-folder": "device-registry/uptime",
         "summary": "Uptime: get device battery",
         "operationId": "uptimeGetDeviceBattery",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "startDate",
@@ -36617,6 +39239,11 @@
         "x-apidog-folder": "device-registry/uptime",
         "summary": "Uptime: get device uptime",
         "operationId": "uptimeGetDeviceUptime",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "startDate",
@@ -36716,6 +39343,11 @@
         "x-apidog-folder": "device-registry/uptime",
         "summary": "Uptime: get device uptime diagnostics",
         "operationId": "uptimeGetDeviceUptimeDiagnostics",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK.",
@@ -36756,6 +39388,11 @@
         "x-apidog-folder": "device-registry/uptime",
         "summary": "GET /api/v2/devices/uptime/health",
         "operationId": "get__api_v2_devices_uptime_health",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -36798,6 +39435,11 @@
         "x-apidog-folder": "device-registry/uptime",
         "summary": "Uptime: get device uptime leaderboard",
         "operationId": "uptimeGetDeviceUptimeLeaderboard",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "startDate",
@@ -36897,6 +39539,11 @@
         "x-apidog-folder": "device-registry/uptime",
         "summary": "Uptime: get network uptime leaderboard",
         "operationId": "uptimeGetNetworkUptimeLeaderboard",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "startDate",
@@ -36996,6 +39643,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get user organizations",
         "operationId": "devicesGetUserOrganizations",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "user_id",
@@ -37029,6 +39681,11 @@
         "x-apidog-folder": "device-registry/devices",
         "summary": "Devices: get device details by id",
         "operationId": "devicesGetDeviceDetailsById",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
         "parameters": [
           {
             "name": "id",
