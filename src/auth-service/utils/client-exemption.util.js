@@ -5,6 +5,8 @@ const SecurityEventTallyModel = require("@models/SecurityEventTally");
 const ClientModel = require("@models/Client");
 const UserModel = require("@models/User");
 const ApiKeyUsageDailyModel = require("@models/ApiKeyUsageDaily");
+const AccessTokenModel = require("@models/AccessToken");
+const { TIER_RATE_LIMITS } = require("@config/tier-limits");
 const { HttpError } = require("@utils/shared");
 const log4js = require("log4js");
 const logger = log4js.getLogger(
@@ -25,6 +27,9 @@ const BYPASS_ADMIN_ONLY_FIELDS = BYPASS_BOOLEAN_FIELDS.reduce(
   (acc, f) => acc.concat([f, `${f}_expires_at`]),
   [],
 );
+// What an admin can grant a client: the bypasses above, which also exist per
+// token, plus settings that only exist per client.
+const CLIENT_EXEMPTION_FIELDS = [...BYPASS_BOOLEAN_FIELDS, "internal_service"];
 
 // Events counted for the weekly admin report. `unit` is what they are counted
 // by: API clients unless stated otherwise.
@@ -49,9 +54,21 @@ const SECURITY_EVENTS = {
     label: "IP address blocked for automated, bot-like requests",
     unit: "network",
   },
+  plan_limit_refused: {
+    label: "Request refused because the client used up its plan's request limit",
+  },
+  internal_service_limited: {
+    label:
+      "Request refused because one of our own services used up its internal request limit",
+  },
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// The last seven full UTC days, as stored in ApiKeyUsageDaily.day.
+const lastSevenDays = () =>
+  Array.from({ length: 7 }, (_, i) =>
+    new Date(Date.now() - (i + 1) * DAY_MS).toISOString().slice(0, 10),
+  );
 // The API-key usage recorder keeps at most this many IPs per client per day.
 const USAGE_MAX_IPS_PER_DAY = 50;
 
@@ -66,7 +83,7 @@ const isBypassActive = (flag, expiresAt) => {
 };
 
 const activeBypasses = (doc) =>
-  BYPASS_BOOLEAN_FIELDS.filter(
+  CLIENT_EXEMPTION_FIELDS.filter(
     (f) => doc && isBypassActive(doc[f], doc[`${f}_expires_at`]),
   ).map((f) => ({ type: f, expires_at: doc[`${f}_expires_at`] || null }));
 
@@ -131,7 +148,29 @@ const recordSecurityEvent = async (type, subject, detail = "") => {
   }
 };
 
-/** Recorded events for the weekly report, busiest first, with names. */
+/** Name and owner of each client, by id, so that reports can be acted on. */
+const describeClients = async (clientIds, tenant) => {
+  const clients = await ClientModel(tenant)
+    .find({ _id: { $in: clientIds } })
+    .select("name user_id")
+    .lean();
+  const owners = await UserModel(tenant)
+    .find({ _id: { $in: clients.map((c) => c.user_id).filter(Boolean) } })
+    .select("email")
+    .lean();
+  const emails = new Map(owners.map((u) => [String(u._id), u.email]));
+  return new Map(
+    clients.map((c) => [
+      String(c._id),
+      { name: c.name, owner_email: emails.get(String(c.user_id)) || null },
+    ]),
+  );
+};
+
+/**
+ * Recorded events for the weekly report, busiest first. Those about a client
+ * that still exists carry its name, id and owner.
+ */
 const listSecurityEvents = async (tenant = "airqo") => {
   const events = await SecurityEventTallyModel(tenant)
     .find({ count: { $gt: 0 } })
@@ -140,14 +179,17 @@ const listSecurityEvents = async (tenant = "airqo") => {
   const clientIds = events
     .map((e) => e.subject)
     .filter((subject) => /^[a-f\d]{24}$/i.test(subject));
-  const clients = await ClientModel(tenant)
-    .find({ _id: { $in: clientIds } })
-    .select("name")
-    .lean();
-  const names = new Map(clients.map((c) => [String(c._id), c.name]));
+  const clients = await describeClients(clientIds, tenant);
   return events.map((e) => {
     const { label = e.type, unit = "client" } = SECURITY_EVENTS[e.type] || {};
-    return { ...e, label, unit, name: names.get(e.subject) || e.subject };
+    const client = clients.get(e.subject);
+    return {
+      ...e,
+      label,
+      unit,
+      name: (client && client.name) || e.subject,
+      ...(client && { client_id: e.subject, owner_email: client.owner_email }),
+    };
   });
 };
 
@@ -175,7 +217,7 @@ const clearSecurityEvents = async (events, tenant = "airqo") => {
 const listExemptClients = async (tenant) => {
   const dbTenant = tenant || "airqo";
   const docs = await ClientExemptionModel(dbTenant)
-    .find({ $or: BYPASS_BOOLEAN_FIELDS.map((f) => ({ [f]: true })) })
+    .find({ $or: CLIENT_EXEMPTION_FIELDS.map((f) => ({ [f]: true })) })
     .lean();
   const active = docs
     .map((doc) => ({ doc, bypasses: activeBypasses(doc) }))
@@ -227,9 +269,6 @@ const listIpSpread = async (exemptClients, tenant = "airqo") => {
     c.bypasses.some((b) => b.type === "bypass_ip_blacklist"),
   );
   if (exempt.length === 0) return [];
-  const days = Array.from({ length: 7 }, (_, i) =>
-    new Date(Date.now() - (i + 1) * DAY_MS).toISOString().slice(0, 10),
-  );
   const threshold = Math.min(
     constants.COMPROMISE_SUSPEND_THRESHOLD,
     USAGE_MAX_IPS_PER_DAY,
@@ -237,7 +276,7 @@ const listIpSpread = async (exemptClients, tenant = "airqo") => {
   const usage = await ApiKeyUsageDailyModel(tenant)
     .find({
       tenant,
-      day: { $in: days },
+      day: { $in: lastSevenDays() },
       client_id: { $in: exempt.map((c) => c.client_id) },
     })
     .select("client_id ips calls")
@@ -261,8 +300,67 @@ const listIpSpread = async (exemptClients, tenant = "airqo") => {
     .map((c) => ({
       client_id: c.client_id,
       client_name: c.client_name,
+      owner_email: c.owner_email,
       ...totals.get(String(c.client_id)),
     }));
+};
+
+/**
+ * While plan limits are not enforced, nothing is refused, so this estimates
+ * from the usage counters which clients would have been: those that made more
+ * calls in some hour of the last seven full UTC days than their current plan
+ * allows, busiest first. Our own services marked as internal are left out.
+ * Owners' clients share one allowance, which this doesn't add up, so it can
+ * miss some.
+ */
+const listOverPlan = async (exemptClients, tenant = "airqo") => {
+  if (constants.ENABLE_TOKEN_RATE_LIMITING) return [];
+  const internal = new Set(
+    exemptClients
+      .filter((c) => c.bypasses.some((b) => b.type === "internal_service"))
+      .map((c) => String(c.client_id)),
+  );
+  const usage = await ApiKeyUsageDailyModel(tenant)
+    .find({
+      tenant,
+      day: { $in: lastSevenDays() },
+      // A day with fewer calls than the lowest hourly limit can't exceed one.
+      calls: { $gt: TIER_RATE_LIMITS.Free.hourlyLimit },
+    })
+    .select("client_id hours")
+    .lean();
+  const rows = usage.filter((row) => !internal.has(String(row.client_id)));
+  if (rows.length === 0) return [];
+
+  const clientIds = [...new Set(rows.map((row) => String(row.client_id)))];
+  const [tokens, clients] = await Promise.all([
+    AccessTokenModel(tenant)
+      .find({ client_id: { $in: clientIds } })
+      .select("client_id tier")
+      .lean(),
+    describeClients(clientIds, tenant),
+  ]);
+  const tiers = new Map(tokens.map((t) => [String(t.client_id), t.tier]));
+
+  const totals = new Map();
+  for (const row of rows) {
+    const id = String(row.client_id);
+    const tier = TIER_RATE_LIMITS[tiers.get(id)] ? tiers.get(id) : "Free";
+    const limit = TIER_RATE_LIMITS[tier].hourlyLimit;
+    for (const calls of Object.values(row.hours || {})) {
+      if (calls <= limit) continue;
+      const { name, owner_email = null } = clients.get(id) || {};
+      const total = totals.get(id) || {
+        client_id: id, client_name: name || id, owner_email, tier, limit,
+        hours: 0, max_calls: 0, calls_over: 0,
+      };
+      total.hours += 1;
+      total.max_calls = Math.max(total.max_calls, calls);
+      total.calls_over += calls - limit;
+      totals.set(id, total);
+    }
+  }
+  return [...totals.values()].sort((a, b) => b.calls_over - a.calls_over);
 };
 
 /**
@@ -277,11 +375,11 @@ const endFormerOwnerExemptions = async (client, tenant = "airqo") => {
     .findOne({
       client_id: client._id,
       owner_id: { $ne: client.user_id || null },
-      $or: BYPASS_BOOLEAN_FIELDS.map((f) => ({ [f]: true })),
+      $or: CLIENT_EXEMPTION_FIELDS.map((f) => ({ [f]: true })),
     })
     .lean();
   if (!doc) return;
-  const expired = BYPASS_BOOLEAN_FIELDS.filter(
+  const expired = CLIENT_EXEMPTION_FIELDS.filter(
     (f) => doc[f] && !isBypassActive(true, doc[`${f}_expires_at`]),
   ).map((f) => ({
     field: f,
@@ -292,9 +390,9 @@ const endFormerOwnerExemptions = async (client, tenant = "airqo") => {
   const ended = await model.findOneAndUpdate(
     { _id: doc._id, updatedAt: doc.updatedAt },
     {
-      $set: Object.fromEntries(BYPASS_BOOLEAN_FIELDS.map((f) => [f, false])),
+      $set: Object.fromEntries(CLIENT_EXEMPTION_FIELDS.map((f) => [f, false])),
       $unset: Object.fromEntries(
-        BYPASS_BOOLEAN_FIELDS.map((f) => [`${f}_expires_at`, ""]),
+        CLIENT_EXEMPTION_FIELDS.map((f) => [`${f}_expires_at`, ""]),
       ),
       $push: { pending_expiry_notices: { $each: expired } },
     },
@@ -335,7 +433,7 @@ const updateClientExemption = async (request, next) => {
     };
     const $unset = {};
     if (typeof body.reason === "string") $set.reason = body.reason.trim();
-    for (const field of BYPASS_BOOLEAN_FIELDS) {
+    for (const field of CLIENT_EXEMPTION_FIELDS) {
       const expiryField = `${field}_expires_at`;
       if (body[field] !== undefined) $set[field] = body[field];
       if (body[expiryField] && body[field] !== false) {
@@ -350,7 +448,7 @@ const updateClientExemption = async (request, next) => {
       $pull: {
         pending_expiry_notices: {
           field: {
-            $in: BYPASS_BOOLEAN_FIELDS.filter((f) => body[f] !== undefined),
+            $in: CLIENT_EXEMPTION_FIELDS.filter((f) => body[f] !== undefined),
           },
         },
       },
@@ -400,6 +498,7 @@ const updateClientExemption = async (request, next) => {
 
 module.exports = {
   BYPASS_BOOLEAN_FIELDS,
+  CLIENT_EXEMPTION_FIELDS,
   BYPASS_ADMIN_ONLY_FIELDS,
   isBypassActive,
   activeBypasses,
@@ -409,6 +508,7 @@ module.exports = {
   listSecurityEvents,
   clearSecurityEvents,
   listIpSpread,
+  listOverPlan,
   listExemptClients,
   clientBypasses,
   endFormerOwnerExemptions,

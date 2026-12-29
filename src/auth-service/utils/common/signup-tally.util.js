@@ -26,7 +26,7 @@ const recordSignupEvent = async (event, detail = "", { peak } = {}) => {
       { upsert: true },
     );
   } catch (error) {
-    logger.warn(`sign-up event ${event} not counted: ${error.message}`);
+    logger.warn(`${event} not counted: ${error.message}`);
   }
 };
 

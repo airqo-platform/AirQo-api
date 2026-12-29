@@ -6,6 +6,9 @@ const constants = require("@config/constants");
 const SlackAlertTallyModel = require("@models/SlackAlertTally");
 const { acquireCronLock } = require("@utils/common/cron-lock.util");
 const { summariseSignups } = require("@utils/common/signup-tally.util");
+const {
+  summariseAccountUpdates,
+} = require("@utils/common/account-update-tally.util");
 
 const logger = log4js.getLogger(
   `${constants.ENVIRONMENT} -- /bin/jobs/weekly-slack-summary-job`,
@@ -86,17 +89,18 @@ const describeAlerts = (alerts) => {
   );
 };
 
-// The alert summary is sent even if the sign-up one can't be made.
-const describeSignups = async (tenant) => {
+// The rest of the summary is sent even if one part can't be made.
+const partOrNothing = async (name, summarise, tenant) => {
   try {
-    return await summariseSignups(tenant);
+    return await summarise(tenant);
   } catch (error) {
-    logger.warn(`${JOB_NAME}: no sign-up summary: ${error.message}`);
+    logger.warn(`${JOB_NAME}: no ${name} summary: ${error.message}`);
     return "";
   }
 };
 
-// Posts one Slack message with statistics on sign-ups and on the alerts that
+// Posts one Slack message with statistics on sign-ups, on account updates sent
+// without a token or for someone else, and on the alerts that
 // were repeated, and so held back by config/slack-alert-gate.js, since the last
 // summary. If Slack doesn't accept it, the alert counts are kept for the next
 // one. Nothing is posted when there is nothing to report.
@@ -116,10 +120,16 @@ const sendWeeklySlackSummary = async (tenant = "airqo") => {
       .find({ suppressed: { $gt: 0 } })
       .sort({ suppressed: -1 })
       .lean();
-    const signups = await describeSignups(tenant);
+    const signups = await partOrNothing("sign-up", summariseSignups, tenant);
+    const accountUpdates = await partOrNothing(
+      "account update",
+      summariseAccountUpdates,
+      tenant,
+    );
     const sections = [
       ...(alerts.length ? [describeAlerts(alerts)] : []),
       ...(signups ? [signups] : []),
+      ...(accountUpdates ? [accountUpdates] : []),
     ];
     if (sections.length === 0) return;
     await postToSlack(`[${constants.ENVIRONMENT}] ${sections.join("\n\n")}`);

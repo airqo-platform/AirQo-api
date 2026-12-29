@@ -23,6 +23,7 @@ const BYPASS_LABELS = {
   bypass_anomaly_detection: "Behavioural anomaly detection bypass",
   bypass_compromise_detection: "High-compromise-activity auto-suspension bypass",
   bypass_ip_blacklist: "IP-blacklist request-blocking bypass",
+  internal_service: "Internal service request limit",
 };
 
 const _getOwner = async (tenant, clientId) => {
@@ -196,7 +197,7 @@ const maintainClientExemptions = async (tenant = "airqo") => {
 
   // Tidy the exemptions of clients that changed owner, if that failed then.
   const granted = await model
-    .find({ $or: tokenUtil.BYPASS_BOOLEAN_FIELDS.map((f) => ({ [f]: true })) })
+    .find({ $or: clientExemptionUtil.CLIENT_EXEMPTION_FIELDS.map((f) => ({ [f]: true })) })
     .select("client_id")
     .lean();
   const clients = await ClientModel(tenant)
@@ -209,7 +210,7 @@ const maintainClientExemptions = async (tenant = "airqo") => {
     );
   }
 
-  for (const field of tokenUtil.BYPASS_BOOLEAN_FIELDS) {
+  for (const field of clientExemptionUtil.CLIENT_EXEMPTION_FIELDS) {
     const expiresField = `${field}_expires_at`;
     const due = await model
       .find({ [field]: true, [expiresField]: { $lte: windowEnd } })
@@ -299,12 +300,20 @@ const sendWeeklyBypassDigest = async (tenant = "airqo") => {
   const ipSpread = await clientExemptionUtil
     .listIpSpread(exemptClients || [], tenant)
     .catch(unavailable("IP usage"));
+  // Informative only: like internal services, it isn't sent on its own. Without
+  // the exempt clients, our internal services would wrongly be listed.
+  const overPlan = exemptClients && await clientExemptionUtil
+    .listOverPlan(exemptClients, tenant)
+    .catch(unavailable("usage above plan limits"));
+  // Marking our own services as internal is a standing setting, not a security
+  // bypass to review, so on its own it doesn't call for a report.
+  const isBypass = (b) => b.type !== "internal_service";
   if (
     bypasses.length === 0 &&
-    exemptClients && exemptClients.length === 0 &&
+    exemptClients && !exemptClients.some((c) => c.bypasses.some(isBypass)) &&
     events && events.length === 0
   ) {
-    logText("No active security bypasses this week — skipping digest email.");
+    logText("No active security bypasses this week — skipping the weekly report.");
     return;
   }
   const recipients = constants.SUPER_ADMIN_EMAIL_ALLOWLIST || [];
@@ -320,6 +329,7 @@ const sendWeeklyBypassDigest = async (tenant = "airqo") => {
     exemptClients,
     events,
     ipSpread,
+    overPlan,
   });
   if (!result || result.success === false) {
     // The events stay recorded, so the next report includes them.

@@ -6,6 +6,7 @@ const preferenceValidations = require("@validators/preferences.validators");
 const groupChartConfigController = require("@controllers/group-chart-config.controller");
 const groupChartConfigValidations = require("@validators/group-chart-config.validators");
 const { enhancedJWTAuth } = require("@middleware/passport");
+const { accountUpdateAccess } = require("@middleware/account-update-access");
 const { requireGroupManagerAccess } = require("@middleware/groupNetworkAuth");
 const { requireGroupMembership } = require("@middleware/permissionAuth");
 const { validate, headers, pagination } = require("@validators/common");
@@ -15,6 +16,7 @@ router.use(headers); // Keep headers global
 router.post(
   "/upsert",
   preferenceValidations.upsert,
+  accountUpdateAccess("preferences"),
   preferenceController.upsert
 );
 
@@ -27,16 +29,23 @@ router.post(
 router.patch(
   "/replace",
   preferenceValidations.replace,
+  accountUpdateAccess("preferences"),
   preferenceController.replace
 );
 
 router.put(
   "/:user_id",
   preferenceValidations.update,
+  accountUpdateAccess("preferences"),
   preferenceController.update
 );
 
-router.post("/", preferenceValidations.create, preferenceController.create);
+router.post(
+  "/",
+  preferenceValidations.create,
+  accountUpdateAccess("preferences"),
+  preferenceController.create
+);
 
 router.get(
   "/",

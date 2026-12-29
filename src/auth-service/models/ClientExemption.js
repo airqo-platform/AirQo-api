@@ -30,6 +30,10 @@ const ClientExemptionSchema = new Schema(
     bypass_compromise_detection_expires_at: { type: Date },
     bypass_ip_blacklist: { type: Boolean, default: false },
     bypass_ip_blacklist_expires_at: { type: Date },
+    // One of our own services: once its plan's request limit is used up, it
+    // continues on INTERNAL_SERVICE_LIMITS. Exists at client level only.
+    internal_service: { type: Boolean, default: false },
+    internal_service_expires_at: { type: Date },
     reason: { type: String, trim: true, maxlength: 500 },
     updated_by: { type: String, trim: true },
     // Exemptions that ended but whose owner hasn't been emailed yet. Kept until

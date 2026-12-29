@@ -19,6 +19,7 @@ const {
   enhancedJWTAuth,
   refreshTokenAuth,
 } = require("@middleware/passport");
+const { accountUpdateAccess } = require("@middleware/account-update-access");
 const rateLimiter = require("@middleware/rate-limiter");
 const captchaMiddleware = require("@middleware/captcha");
 const { signupProtection } = require("@middleware/signup-protection");
@@ -719,12 +720,22 @@ router.post(
   userController.verifyMobileEmail,
 );
 
-router.put("/", userValidations.updateUser, userController.update);
+router.put(
+  "/",
+  userValidations.updateUser,
+  accountUpdateAccess("profile"),
+  userController.update,
+);
 
 router.put("/setPassword", (req, res) =>
   res.status(405).json({ success: false, message: "Method not allowed. Use POST /setPassword." })
 );
-router.put("/:user_id", userValidations.updateUserById, userController.update);
+router.put(
+  "/:user_id",
+  userValidations.updateUserById,
+  accountUpdateAccess("profile"),
+  userController.update,
+);
 
 router.delete(
   "/",

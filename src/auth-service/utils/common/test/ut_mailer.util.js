@@ -807,6 +807,13 @@ describe("mailer", () => {
         expect(mailOptions.to).to.equal("undisclosed-recipients:;");
       });
     });
+
+    it("bypassReportDigest is named after everything it covers", async () => {
+      await mailer.bypassReportDigest({ recipients, overPlan: [{ client_name: "Pipeline", tier: "Free", limit: 100, hours: 1, max_calls: 101 }] });
+      const { mailOptions } = queueSaveStub.firstCall.args[0];
+      expect(mailOptions.subject).to.equal("Weekly API Security and Usage Report");
+      expect(mailOptions.html).to.include("Pipeline");
+    });
   });
 
   describe("verifyMobileEmail", () => {
