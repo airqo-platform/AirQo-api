@@ -25,6 +25,8 @@
  *    that name a Mongoose model reference a schema built from that model.
  *  - docs/openapi.overrides.json patches what code can't express (e.g. the
  *    CSV upload option of POST /soft/bulk). It is merged in last.
+ *  - scripts/openapi-examples.js then gives every JSON request body without an
+ *    example a made-up one.
  *
  * Safety: the process points MongoDB at a closed local port and exits as soon
  * as the file is written. Loading the routes schedules cron jobs, and nothing
@@ -51,6 +53,7 @@ process.env.NODE_ENV = "production";
 
 const path = require("path");
 const fs = require("fs");
+const { addRequestExamples } = require("./openapi-examples");
 
 const SERVICE_ROOT = path.resolve(__dirname, "..");
 process.chdir(SERVICE_ROOT);
@@ -901,6 +904,7 @@ function buildSpec(analyzer) {
   Object.assign(spec.components.schemas, analyzer.componentSchemas());
   ensureArrayItems(spec.components.schemas);
   applyOverrides(spec);
+  addRequestExamples(spec);
 
   spec.tags = [...tags].sort().map((name) => ({ name }));
   spec.paths = Object.fromEntries(

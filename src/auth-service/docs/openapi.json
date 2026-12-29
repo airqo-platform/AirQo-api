@@ -2860,6 +2860,13 @@
                   "lastName",
                   "password"
                 ]
+              },
+              "example": {
+                "firstName": "Jane",
+                "lastName": "Doe",
+                "category": "individual",
+                "email": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -2960,6 +2967,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "firstName": "Jane",
+                "lastName": "Doe",
+                "phoneNumber": "+256700000000"
               }
             }
           }
@@ -3470,6 +3482,10 @@
                 "required": [
                   "operation"
                 ]
+              },
+              "example": {
+                "operation": "setup_super_admin",
+                "dry_run": true
               }
             }
           }
@@ -3535,6 +3551,10 @@
                 "required": [
                   "cleanupType"
                 ]
+              },
+              "example": {
+                "cleanupType": "fix-missing-group-roles",
+                "dryRun": true
               }
             }
           }
@@ -3661,6 +3681,9 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "secret": "example secret"
               }
             }
           }
@@ -3721,6 +3744,11 @@
                     "description": "dry_run is recommended for production operations"
                   }
                 }
+              },
+              "example": {
+                "secret": "example secret",
+                "confirm_production": "false",
+                "dry_run": "true"
               }
             }
           }
@@ -3778,6 +3806,10 @@
                     "description": "dry_run is recommended for production operations"
                   }
                 }
+              },
+              "example": {
+                "confirm_production": "false",
+                "dry_run": "true"
               }
             }
           }
@@ -3835,6 +3867,10 @@
                     "description": "dry_run is recommended for production operations"
                   }
                 }
+              },
+              "example": {
+                "confirm_production": "false",
+                "dry_run": "true"
               }
             }
           }
@@ -3991,6 +4027,11 @@
                     "description": "rollback_on_failure must be a boolean"
                   }
                 }
+              },
+              "example": {
+                "secret": "example secret",
+                "confirm_production": "false",
+                "dry_run": "true"
               }
             }
           }
@@ -4095,6 +4136,10 @@
                     "description": "force must be a boolean"
                   }
                 }
+              },
+              "example": {
+                "secret": "example secret",
+                "force": false
               }
             }
           }
@@ -4167,6 +4212,11 @@
                     "description": "confirm_production must be 'true' to proceed in production"
                   }
                 }
+              },
+              "example": {
+                "secret": "example secret",
+                "dry_run": "true",
+                "reset_permissions": true
               }
             }
           }
@@ -4284,6 +4334,9 @@
                 "required": [
                   "user_id"
                 ]
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -4348,6 +4401,11 @@
                     "description": "include_before_after must be a boolean"
                   }
                 }
+              },
+              "example": {
+                "secret": "example secret",
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "include_before_after": true
               }
             }
           }
@@ -4643,6 +4701,9 @@
                 "required": [
                   "adminCCEmails"
                 ]
+              },
+              "example": {
+                "adminCCEmails": "jane.doe@example.com"
               }
             }
           }
@@ -4725,6 +4786,15 @@
                     "items": {}
                   }
                 }
+              },
+              "example": {
+                "adminCCEmails": "jane.doe@example.com",
+                "applicationEmails": [
+                  "jane.doe@example.com"
+                ],
+                "addApplicationEmails": [
+                  "jane.doe@example.com"
+                ]
               }
             }
           }
@@ -4907,6 +4977,9 @@
                 "required": [
                   "code"
                 ]
+              },
+              "example": {
+                "code": "example-code-from-the-redirect"
               }
             }
           }
@@ -5031,6 +5104,11 @@
                   "respondedAt",
                   "responseType"
                 ]
+              },
+              "example": {
+                "alertId": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "responseType": "followed",
+                "respondedAt": "2030-01-01T00:00:00.000Z"
               }
             }
           }
@@ -5307,6 +5385,13 @@
                     "description": "status must be active or archived"
                   }
                 }
+              },
+              "example": {
+                "name": "Example name",
+                "contact_name": "Jane Doe",
+                "billing_emails": [
+                  "jane.doe@example.com"
+                ]
               }
             }
           }
@@ -5626,6 +5711,13 @@
                     "description": "status must be active or archived"
                   }
                 }
+              },
+              "example": {
+                "name": "Example name",
+                "contact_name": "Jane Doe",
+                "billing_emails": [
+                  "jane.doe@example.com"
+                ]
               }
             }
           }
@@ -6301,6 +6393,16 @@
                   "customer_id",
                   "line_items"
                 ]
+              },
+              "example": {
+                "customer_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "line_items": [
+                  {
+                    "description": "A short description of this item",
+                    "quantity": 1,
+                    "unit_price": 100
+                  }
+                ]
               }
             }
           }
@@ -6696,6 +6798,11 @@
                     "description": "metadata must be an object"
                   }
                 }
+              },
+              "example": {
+                "customer_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "kind": "invoice",
+                "currency": "USD"
               }
             }
           }
@@ -6878,6 +6985,11 @@
                     "description": "message must be text"
                   }
                 }
+              },
+              "example": {
+                "issue_date": "2030-01-01",
+                "due_date": "2030-01-31",
+                "invoice_number": "example invoice number"
               }
             }
           }
@@ -6949,6 +7061,10 @@
                     "description": "note must be text"
                   }
                 }
+              },
+              "example": {
+                "sent_at": "2026-01-01",
+                "note": "Example note"
               }
             }
           }
@@ -7054,6 +7170,9 @@
                 "required": [
                   "amount"
                 ]
+              },
+              "example": {
+                "amount": 100
               }
             }
           }
@@ -7184,6 +7303,14 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "to": [
+                  "jane.doe@example.com"
+                ],
+                "cc": [
+                  "jane.doe@example.com"
+                ]
               }
             }
           }
@@ -7271,6 +7398,15 @@
                     "description": "message must be text"
                   }
                 }
+              },
+              "example": {
+                "to": [
+                  "jane.doe@example.com"
+                ],
+                "cc": [
+                  "jane.doe@example.com"
+                ],
+                "message": "This is an example message"
               }
             }
           }
@@ -7338,6 +7474,9 @@
                     "description": "reason must be text"
                   }
                 }
+              },
+              "example": {
+                "reason": "Requested by the account owner"
               }
             }
           }
@@ -7676,6 +7815,14 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "to": [
+                  "jane.doe@example.com"
+                ],
+                "cc": [
+                  "jane.doe@example.com"
+                ]
               }
             }
           }
@@ -7743,6 +7890,9 @@
                     "description": "reason must be text"
                   }
                 }
+              },
+              "example": {
+                "reason": "Requested by the account owner"
               }
             }
           }
@@ -8037,6 +8187,21 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "seller": {
+                  "name": "Example name",
+                  "address_lines": [
+                    "example address line"
+                  ],
+                  "email": "jane.doe@example.com"
+                },
+                "payment_instructions": [
+                  {
+                    "value": "example value"
+                  }
+                ],
+                "default_currency": "USD"
               }
             }
           }
@@ -8255,6 +8420,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "currency": "USD",
+                "title": "Example title",
+                "description": "A short description of this item"
               }
             }
           }
@@ -8744,6 +8914,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "title": "Example title",
+                "description": "A short description of this item",
+                "status": "draft"
               }
             }
           }
@@ -8816,6 +8991,10 @@
                     "description": "content must be a string"
                   }
                 }
+              },
+              "example": {
+                "title": "Example title",
+                "content": "This is example content"
               }
             }
           }
@@ -8935,6 +9114,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -8999,6 +9181,12 @@
                 "required": [
                   "items",
                   "user_id"
+                ]
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "items": [
+                  "example item"
                 ]
               }
             }
@@ -9136,6 +9324,12 @@
                   "items",
                   "user_id"
                 ]
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "items": [
+                  "example item"
+                ]
               }
             }
           }
@@ -9206,6 +9400,11 @@
                 },
                 "required": [
                   "items"
+                ]
+              },
+              "example": {
+                "items": [
+                  "example item"
                 ]
               }
             }
@@ -9451,6 +9650,10 @@
                   "name",
                   "user_id"
                 ]
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "name": "Example name"
               }
             }
           }
@@ -9566,6 +9769,9 @@
                 "required": [
                   "isActive"
                 ]
+              },
+              "example": {
+                "isActive": true
               }
             }
           }
@@ -9633,6 +9839,9 @@
                     "description": "reason must be a string"
                   }
                 }
+              },
+              "example": {
+                "reason": "Requested by the account owner"
               }
             }
           }
@@ -9723,6 +9932,13 @@
                     "description": "require_secret must be a boolean value"
                   }
                 }
+              },
+              "example": {
+                "name": "Example name",
+                "ip_address": "192.0.2.10",
+                "ip_addresses": [
+                  "192.0.2.10"
+                ]
               }
             }
           }
@@ -10212,6 +10428,13 @@
                   "name",
                   "site_ids"
                 ]
+              },
+              "example": {
+                "group_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "name": "Example name",
+                "site_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -10463,6 +10686,17 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "name": "Example name",
+                "site_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ],
+                "sites": [
+                  {
+                    "id": "64a1f0c2e4b0a1b2c3d4e5f6"
+                  }
+                ]
               }
             }
           }
@@ -10576,6 +10810,10 @@
                   "email",
                   "token"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com",
+                "token": "example-token"
               }
             }
           }
@@ -10635,6 +10873,9 @@
                 "required": [
                   "analytics"
                 ]
+              },
+              "example": {
+                "analytics": true
               }
             }
           }
@@ -10934,6 +11175,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -10995,6 +11239,9 @@
                 "required": [
                   "token"
                 ]
+              },
+              "example": {
+                "token": 12345
               }
             }
           }
@@ -11054,6 +11301,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -11281,6 +11531,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -11341,6 +11594,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -11408,6 +11664,12 @@
                   }
                 },
                 "description": "Provide at least one of: senderEmail, recepientEmails, recepientEmails.*."
+              },
+              "example": {
+                "senderEmail": "jane.doe@example.com",
+                "recepientEmails": [
+                  "jane.doe@example.com"
+                ]
               }
             }
           }
@@ -11557,6 +11819,14 @@
                   "name",
                   "place_id"
                 ]
+              },
+              "example": {
+                "name": "Example name",
+                "location": "Kampala",
+                "place_id": "example-place-id",
+                "firebase_user_id": "example-firebase-uid",
+                "latitude": 0.3476,
+                "longitude": 32.5825
               }
             }
           }
@@ -11670,6 +11940,18 @@
                 },
                 "required": [
                   "favorite_places"
+                ]
+              },
+              "example": {
+                "favorite_places": [
+                  {
+                    "name": "Example name",
+                    "location": "Kampala",
+                    "place_id": "example-place-id",
+                    "firebase_user_id": "example-firebase-uid",
+                    "latitude": 0.3476,
+                    "longitude": 32.5825
+                  }
                 ]
               }
             }
@@ -11834,6 +12116,11 @@
                     "description": "the longitude provided is not valid. Decimal degrees; numeric strings are also accepted."
                   }
                 }
+              },
+              "example": {
+                "name": "Example name",
+                "location": "Kampala",
+                "place_id": "example-place-id"
               }
             }
           }
@@ -11959,7 +12246,9 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "deprecated": true,
+        "description": "No longer available: always answers 410 Gone. Use `POST /api/v2/users/feedback/submit` instead."
       }
     },
     "/api/v2/users/feedback/staff": {
@@ -12261,6 +12550,12 @@
                   "feedback_ids",
                   "status"
                 ]
+              },
+              "example": {
+                "feedback_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ],
+                "status": "pending"
               }
             }
           }
@@ -12385,6 +12680,9 @@
                     "nullable": true
                   }
                 }
+              },
+              "example": {
+                "userId": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -12459,6 +12757,9 @@
                 "required": [
                   "adminNotes"
                 ]
+              },
+              "example": {
+                "adminNotes": "example admin notes"
               }
             }
           }
@@ -12533,6 +12834,9 @@
                 "required": [
                   "message"
                 ]
+              },
+              "example": {
+                "message": "This is an example message"
               }
             }
           }
@@ -12606,6 +12910,9 @@
                 "required": [
                   "status"
                 ]
+              },
+              "example": {
+                "status": "pending"
               }
             }
           }
@@ -12685,6 +12992,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -12856,6 +13166,11 @@
                   "message",
                   "subject"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com",
+                "subject": "Example subject",
+                "message": "This is an example message"
               }
             }
           }
@@ -12976,6 +13291,14 @@
                   "secret",
                   "url"
                 ]
+              },
+              "example": {
+                "name": "Example webhook",
+                "url": "https://example.com/webhook",
+                "events": [
+                  "feedback.submitted"
+                ],
+                "secret": "example-webhook-secret"
               }
             }
           }
@@ -13131,6 +13454,12 @@
                     "description": "active must be a boolean if provided"
                   }
                 }
+              },
+              "example": {
+                "name": "Example webhook",
+                "events": [
+                  "feedback.submitted"
+                ]
               }
             }
           }
@@ -13257,6 +13586,9 @@
                   }
                 ],
                 "description": "Provide at least one of: email, phoneNumber."
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -13331,6 +13663,9 @@
                   }
                 ],
                 "description": "Provide at least one of: email, phoneNumber."
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -13407,6 +13742,9 @@
                   }
                 ],
                 "description": "Provide at least one of: email, phoneNumber."
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -13483,6 +13821,9 @@
                   }
                 ],
                 "description": "Provide at least one of: email, phoneNumber."
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -13563,6 +13904,10 @@
                   }
                 ],
                 "description": "Provide at least one of: email, phoneNumber."
+              },
+              "example": {
+                "token": "example-token",
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -13631,6 +13976,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -13712,6 +14060,9 @@
                 "required": [
                   "userId"
                 ]
+              },
+              "example": {
+                "userId": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -13905,6 +14256,10 @@
                   "grp_description",
                   "grp_title"
                 ]
+              },
+              "example": {
+                "grp_title": "Example Group",
+                "grp_description": "A group used as an example"
               }
             }
           }
@@ -14429,6 +14784,11 @@
                     "description": "the grp_status value is not among the expected ones, use ACTIVE or INACTIVE"
                   }
                 }
+              },
+              "example": {
+                "grp_description": "A group used as an example",
+                "grp_country": "example grp country",
+                "grp_timezone": "Africa/Kampala"
               }
             }
           }
@@ -14743,6 +15103,13 @@
                     "description": "send_notifications must be a boolean"
                   }
                 }
+              },
+              "example": {
+                "request_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ],
+                "decision": "approved",
+                "request_id": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -15250,6 +15617,11 @@
                 "required": [
                   "user_ids"
                 ]
+              },
+              "example": {
+                "user_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -15501,6 +15873,15 @@
                 "required": [
                   "actions"
                 ]
+              },
+              "example": {
+                "actions": [
+                  {
+                    "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                    "action_type": "assign_role",
+                    "role_id": "64a1f0c2e4b0a1b2c3d4e5f6"
+                  }
+                ]
               }
             }
           }
@@ -15643,6 +16024,11 @@
                 "required": [
                   "cohort_ids"
                 ]
+              },
+              "example": {
+                "cohort_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -15716,6 +16102,11 @@
                 },
                 "required": [
                   "cohort_ids"
+                ]
+              },
+              "example": {
+                "cohort_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
                 ]
               }
             }
@@ -15810,6 +16201,11 @@
                     "description": "reason must not exceed 500 characters"
                   }
                 }
+              },
+              "example": {
+                "assign_manager_role": true,
+                "notify_user": true,
+                "transition_previous_manager": true
               }
             }
           }
@@ -16196,6 +16592,13 @@
                 },
                 "required": [
                   "invitations"
+                ]
+              },
+              "example": {
+                "invitations": [
+                  {
+                    "email": "jane.doe@example.com"
+                  }
                 ]
               }
             }
@@ -16761,6 +17164,9 @@
                 "required": [
                   "role_id"
                 ]
+              },
+              "example": {
+                "role_id": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -16838,6 +17244,10 @@
                 "required": [
                   "action"
                 ]
+              },
+              "example": {
+                "action": "mark_step_complete",
+                "step_id": "example-step"
               }
             }
           }
@@ -17070,6 +17480,10 @@
                     "description": "regenerate must be a boolean value"
                   }
                 }
+              },
+              "example": {
+                "slug": "example-organisation",
+                "regenerate": true
               }
             }
           }
@@ -17176,6 +17590,9 @@
                 "required": [
                   "status"
                 ]
+              },
+              "example": {
+                "status": "ACTIVE"
               }
             }
           }
@@ -17312,6 +17729,9 @@
                 "required": [
                   "grp_title"
                 ]
+              },
+              "example": {
+                "grp_title": "Example Group"
               }
             }
           }
@@ -17384,6 +17804,11 @@
                 },
                 "required": [
                   "user_ids"
+                ]
+              },
+              "example": {
+                "user_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
                 ]
               }
             }
@@ -17537,6 +17962,10 @@
                     "description": "lastName cannot exceed 100 characters"
                   }
                 }
+              },
+              "example": {
+                "firstName": "Jane",
+                "lastName": "Doe"
               }
             }
           }
@@ -17675,6 +18104,11 @@
                   "guest_id",
                   "password"
                 ]
+              },
+              "example": {
+                "guest_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "email": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -18003,6 +18437,9 @@
                     "description": "the status value is not among the expected ones which include: rejected and pending"
                   }
                 }
+              },
+              "example": {
+                "status": "pending"
               }
             }
           }
@@ -18087,6 +18524,12 @@
                   "fullName",
                   "message"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com",
+                "category": "general",
+                "message": "This is an example message",
+                "fullName": "Jane Doe"
               }
             }
           }
@@ -18282,6 +18725,15 @@
                   "name",
                   "place_id"
                 ]
+              },
+              "example": {
+                "name": "Example name",
+                "location": "Kampala",
+                "place_id": "example-place-id",
+                "firebase_user_id": "example-firebase-uid",
+                "latitude": 0.3476,
+                "longitude": 32.5825,
+                "date_time": "2030-01-01T00:00:00.000Z"
               }
             }
           }
@@ -18401,6 +18853,19 @@
                 },
                 "required": [
                   "location_histories"
+                ]
+              },
+              "example": {
+                "location_histories": [
+                  {
+                    "name": "Example name",
+                    "location": "Kampala",
+                    "place_id": "example-place-id",
+                    "firebase_user_id": "example-firebase-uid",
+                    "latitude": 0.3476,
+                    "longitude": 32.5825,
+                    "date_time": "2030-01-01T00:00:00.000Z"
+                  }
                 ]
               }
             }
@@ -18570,6 +19035,11 @@
                     "description": "startTime must be a valid datetime."
                   }
                 }
+              },
+              "example": {
+                "name": "Example name",
+                "location": "Kampala",
+                "place_id": "example-place-id"
               }
             }
           }
@@ -18743,6 +19213,10 @@
                   "password",
                   "userName"
                 ]
+              },
+              "example": {
+                "userName": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -18827,6 +19301,10 @@
                   "email",
                   "password"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -18890,6 +19368,10 @@
                   "email",
                   "password"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -18947,6 +19429,10 @@
                   "password",
                   "userName"
                 ]
+              },
+              "example": {
+                "userName": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -19016,10 +19502,16 @@
                   "password",
                   "userName"
                 ]
+              },
+              "example": {
+                "userName": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
-        }
+        },
+        "deprecated": true,
+        "description": "Deprecated: use `POST /api/v2/users/login` instead. It takes the same request and gives the same response."
       }
     },
     "/api/v2/users/logout": {
@@ -19148,6 +19640,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "startDate": "2030-01-01T00:00:00.000Z",
+                "endDate": "2030-01-31T00:00:00.000Z",
+                "isActive": true
               }
             }
           }
@@ -19196,6 +19693,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "startDate": "2030-01-01T00:00:00.000Z",
+                "endDate": "2030-01-31T00:00:00.000Z",
+                "isActive": true
               }
             }
           }
@@ -19327,6 +19829,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "startDate": "2030-01-01T00:00:00.000Z",
+                "endDate": "2030-01-31T00:00:00.000Z",
+                "isActive": true
               }
             }
           }
@@ -19375,6 +19882,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "startDate": "2030-01-01T00:00:00.000Z",
+                "endDate": "2030-01-31T00:00:00.000Z",
+                "isActive": true
               }
             }
           }
@@ -19506,6 +20018,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "startDate": "2030-01-01T00:00:00.000Z",
+                "endDate": "2030-01-31T00:00:00.000Z",
+                "isActive": true
               }
             }
           }
@@ -19554,6 +20071,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "startDate": "2030-01-01T00:00:00.000Z",
+                "endDate": "2030-01-31T00:00:00.000Z",
+                "isActive": true
               }
             }
           }
@@ -19691,6 +20213,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -19774,6 +20299,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -19830,6 +20358,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -19918,6 +20449,9 @@
                   }
                 ],
                 "description": "Provide at least one of: email, user_id."
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -20125,6 +20659,11 @@
                   "message",
                   "title"
                 ]
+              },
+              "example": {
+                "title": "Example title",
+                "message": "This is an example message",
+                "audience": "all"
               }
             }
           }
@@ -20238,6 +20777,10 @@
                   "message",
                   "title"
                 ]
+              },
+              "example": {
+                "title": "Example title",
+                "message": "This is an example message"
               }
             }
           }
@@ -20474,6 +21017,10 @@
                 "required": [
                   "action"
                 ]
+              },
+              "example": {
+                "action": "mark_step_complete",
+                "step_id": "example-step"
               }
             }
           }
@@ -20580,6 +21127,14 @@
                   "organization_type",
                   "use_case"
                 ]
+              },
+              "example": {
+                "organization_name": "Example Organisation",
+                "contact_email": "jane.doe@example.com",
+                "contact_name": "Jane Doe",
+                "use_case": "Air quality research",
+                "country": "Uganda",
+                "organization_type": "academic"
               }
             }
           }
@@ -20713,6 +21268,10 @@
                   "password",
                   "token"
                 ]
+              },
+              "example": {
+                "token": "header.payload.signature",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -20939,6 +21498,13 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "useOnboardingFlow": true,
+                "onboardingOptions": {
+                  "tokenExpiryDays": 1,
+                  "sendWelcomeEmail": true
+                }
               }
             }
           }
@@ -21005,6 +21571,9 @@
                 "required": [
                   "rejection_reason"
                 ]
+              },
+              "example": {
+                "rejection_reason": "example rejection reason"
               }
             }
           }
@@ -21180,6 +21749,10 @@
                   "description",
                   "permission"
                 ]
+              },
+              "example": {
+                "permission": "DEVICE_VIEW",
+                "description": "A short description of this item"
               }
             }
           }
@@ -21244,6 +21817,9 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "description": "A short description of this item"
               }
             }
           }
@@ -21541,6 +22117,11 @@
                   }
                 },
                 "description": "Provide at least one of: user_id."
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "pollutant": "no2",
+                "frequency": "daily"
               }
             }
           }
@@ -22157,6 +22738,16 @@
                 "required": [
                   "chartConfig"
                 ]
+              },
+              "example": {
+                "site_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ],
+                "chartConfig": {
+                  "fieldId": 1,
+                  "title": "Example chart",
+                  "chartType": "Line"
+                }
               }
             }
           }
@@ -22670,6 +23261,15 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "device_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ],
+                "site_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ],
+                "fieldId": 1
               }
             }
           }
@@ -23200,6 +23800,16 @@
                 "required": [
                   "chartConfig"
                 ]
+              },
+              "example": {
+                "site_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ],
+                "chartConfig": {
+                  "fieldId": 1,
+                  "title": "Example chart",
+                  "chartType": "Line"
+                }
               }
             }
           }
@@ -23669,6 +24279,15 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "device_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ],
+                "site_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ],
+                "fieldId": 1
               }
             }
           }
@@ -24036,6 +24655,11 @@
                   }
                 },
                 "description": "Provide at least one of: user_id."
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "pollutant": "no2",
+                "frequency": "daily"
               }
             }
           }
@@ -24456,6 +25080,13 @@
                 "required": [
                   "theme"
                 ]
+              },
+              "example": {
+                "theme": {
+                  "primaryColor": "#145FFF",
+                  "mode": "light",
+                  "interfaceStyle": "default"
+                }
               }
             }
           }
@@ -24570,6 +25201,13 @@
                 "required": [
                   "theme"
                 ]
+              },
+              "example": {
+                "theme": {
+                  "primaryColor": "#145FFF",
+                  "mode": "light",
+                  "interfaceStyle": "default"
+                }
               }
             }
           }
@@ -24684,6 +25322,13 @@
                 "required": [
                   "theme"
                 ]
+              },
+              "example": {
+                "theme": {
+                  "primaryColor": "#145FFF",
+                  "mode": "light",
+                  "interfaceStyle": "default"
+                }
               }
             }
           }
@@ -24818,6 +25463,13 @@
                 "required": [
                   "theme"
                 ]
+              },
+              "example": {
+                "theme": {
+                  "primaryColor": "#145FFF",
+                  "mode": "light",
+                  "interfaceStyle": "default"
+                }
               }
             }
           }
@@ -25018,6 +25670,11 @@
                   }
                 },
                 "description": "Provide at least one of: user_id."
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "pollutant": "no2",
+                "frequency": "daily"
               }
             }
           }
@@ -25215,6 +25872,11 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "pollutant": "no2",
+                "frequency": "daily"
               }
             }
           }
@@ -25424,6 +26086,11 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "pollutant": "no2",
+                "frequency": "daily"
               }
             }
           }
@@ -25718,6 +26385,10 @@
                   "endDate",
                   "startDate"
                 ]
+              },
+              "example": {
+                "startDate": "2030-01-01T00:00:00.000Z",
+                "endDate": "2030-01-31T00:00:00.000Z"
               }
             }
           }
@@ -25923,6 +26594,12 @@
                   "name",
                   "radius"
                 ]
+              },
+              "example": {
+                "name": "Example name",
+                "latitude": 0.3476,
+                "longitude": 32.5825,
+                "radius": 1
               }
             }
           }
@@ -26046,6 +26723,11 @@
                     "description": "radius must be a number greater than 0"
                   }
                 }
+              },
+              "example": {
+                "name": "Example name",
+                "latitude": 0.3476,
+                "longitude": 32.5825
               }
             }
           }
@@ -26127,6 +26809,11 @@
                     "description": "radius must be a number greater than 0"
                   }
                 }
+              },
+              "example": {
+                "name": "Example name",
+                "latitude": 0.3476,
+                "longitude": 32.5825
               }
             }
           }
@@ -26241,6 +26928,10 @@
                     "description": "Invalid token strategy provided. Valid strategies are: legacy, standard, ultra_compressed, compressed, hash_based, role_only, optimized_hash, bit_flags, optimized_bit_flags, optimized_role_only, no_roles_and_permissions"
                   }
                 }
+              },
+              "example": {
+                "userId": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "strategy": "legacy"
               }
             }
           }
@@ -26349,6 +27040,13 @@
                   "lastName",
                   "password"
                 ]
+              },
+              "example": {
+                "firstName": "Jane",
+                "lastName": "Doe",
+                "category": "individual",
+                "email": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -26452,6 +27150,12 @@
                   "lastName",
                   "password"
                 ]
+              },
+              "example": {
+                "firstName": "Jane",
+                "lastName": "Doe",
+                "email": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -26575,6 +27279,13 @@
                   "long_organization",
                   "organization"
                 ]
+              },
+              "example": {
+                "firstName": "Jane",
+                "lastName": "Doe",
+                "email": "jane.doe@example.com",
+                "organization": "airqo",
+                "long_organization": "AirQo"
               }
             }
           }
@@ -26712,6 +27423,9 @@
                 "required": [
                   "target_id"
                 ]
+              },
+              "example": {
+                "target_id": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -26784,6 +27498,11 @@
                 },
                 "required": [
                   "emails"
+                ]
+              },
+              "example": {
+                "emails": [
+                  "jane.doe@example.com"
                 ]
               }
             }
@@ -27160,6 +27879,9 @@
                     "description": "the status value is not among the expected ones which include: rejected, approved and pending"
                   }
                 }
+              },
+              "example": {
+                "status": "pending"
               }
             }
           }
@@ -27230,6 +27952,9 @@
                     "description": "the status value is not among the expected ones which include: rejected, approved and pending"
                   }
                 }
+              },
+              "example": {
+                "status": "pending"
               }
             }
           }
@@ -27384,6 +28109,9 @@
                     "description": "the status value is not among the expected ones which include: rejected, approved and pending"
                   }
                 }
+              },
+              "example": {
+                "status": "pending"
               }
             }
           }
@@ -27454,6 +28182,9 @@
                     "description": "the status value is not among the expected ones which include: rejected, approved and pending"
                   }
                 }
+              },
+              "example": {
+                "status": "pending"
               }
             }
           }
@@ -27573,6 +28304,9 @@
                     "description": "the status value is not among the expected ones which include: rejected, approved and pending"
                   }
                 }
+              },
+              "example": {
+                "status": "pending"
               }
             }
           }
@@ -27705,6 +28439,16 @@
                   "timestamp",
                   "userId"
                 ]
+              },
+              "example": {
+                "userId": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "consentTypes": {
+                  "locationTracking": "granted",
+                  "surveyParticipation": "granted",
+                  "alertResponses": "granted"
+                },
+                "consentVersion": "example consent version",
+                "timestamp": "2030-01-01T00:00:00.000Z"
               }
             }
           }
@@ -27820,6 +28564,10 @@
                   "consentTypes",
                   "timestamp"
                 ]
+              },
+              "example": {
+                "consentTypes": {},
+                "timestamp": "2030-01-01T00:00:00.000Z"
               }
             }
           }
@@ -27888,6 +28636,10 @@
                   "confirmDeletion",
                   "withdrawalReason"
                 ]
+              },
+              "example": {
+                "withdrawalReason": "example withdrawal reason",
+                "confirmDeletion": true
               }
             }
           }
@@ -27943,6 +28695,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -28020,6 +28775,10 @@
                   "confirmPassword",
                   "password"
                 ]
+              },
+              "example": {
+                "password": "ChangeMe123#",
+                "confirmPassword": "ChangeMe123#"
               }
             }
           }
@@ -28161,6 +28920,10 @@
                   "group_id",
                   "role_name"
                 ]
+              },
+              "example": {
+                "group_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "role_name": "example role name"
               }
             }
           }
@@ -28306,6 +29069,13 @@
                   "role_id",
                   "user_ids"
                 ]
+              },
+              "example": {
+                "operation": "assign",
+                "user_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ],
+                "role_id": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -28636,6 +29406,11 @@
                 },
                 "required": [
                   "group_ids"
+                ]
+              },
+              "example": {
+                "group_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
                 ]
               }
             }
@@ -29399,6 +30174,11 @@
                 "required": [
                   "group_ids"
                 ]
+              },
+              "example": {
+                "group_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -29553,6 +30333,11 @@
                 },
                 "required": [
                   "actions"
+                ]
+              },
+              "example": {
+                "actions": [
+                  "example action"
                 ]
               }
             }
@@ -30005,6 +30790,10 @@
                   "role_code",
                   "role_name"
                 ]
+              },
+              "example": {
+                "role_name": "example role name",
+                "role_code": "example role code"
               }
             }
           }
@@ -30387,6 +31176,11 @@
                 "required": [
                   "permissions"
                 ]
+              },
+              "example": {
+                "permissions": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -30457,6 +31251,11 @@
                 "required": [
                   "permission_ids"
                 ]
+              },
+              "example": {
+                "permission_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -30526,6 +31325,11 @@
                 },
                 "required": [
                   "permission_ids"
+                ]
+              },
+              "example": {
+                "permission_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
                 ]
               }
             }
@@ -30666,6 +31470,9 @@
                 "required": [
                   "user"
                 ]
+              },
+              "example": {
+                "user": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -30751,6 +31558,9 @@
                 "required": [
                   "user"
                 ]
+              },
+              "example": {
+                "user": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -31124,6 +31934,11 @@
                 "required": [
                   "user_ids"
                 ]
+              },
+              "example": {
+                "user_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -31193,6 +32008,11 @@
                 },
                 "required": [
                   "user_ids"
+                ]
+              },
+              "example": {
+                "user_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
                 ]
               }
             }
@@ -31319,6 +32139,10 @@
                   "pattern",
                   "scope"
                 ]
+              },
+              "example": {
+                "pattern": "example pattern",
+                "scope": "read:recent_measurements"
               }
             }
           }
@@ -31434,6 +32258,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "pattern": "example pattern",
+                "scope": "read:recent_measurements",
+                "priority": 1
               }
             }
           }
@@ -31637,6 +32466,10 @@
                   "description",
                   "scope"
                 ]
+              },
+              "example": {
+                "scope": "read:recent_measurements",
+                "description": "A short description of this item"
               }
             }
           }
@@ -31754,6 +32587,14 @@
                 "required": [
                   "scopes"
                 ]
+              },
+              "example": {
+                "scopes": [
+                  {
+                    "scope": "read:recent_measurements",
+                    "description": "A short description of this item"
+                  }
+                ]
               }
             }
           }
@@ -31856,6 +32697,10 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "network_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "description": "A short description of this item"
               }
             }
           }
@@ -32113,6 +32958,15 @@
                   "name",
                   "place_id"
                 ]
+              },
+              "example": {
+                "name": "Example name",
+                "location": "Kampala",
+                "place_id": "example-place-id",
+                "firebase_user_id": "example-firebase-uid",
+                "latitude": 0.3476,
+                "longitude": 32.5825,
+                "date_time": "2030-01-01T00:00:00.000Z"
               }
             }
           }
@@ -32227,6 +33081,19 @@
                 },
                 "required": [
                   "search_histories"
+                ]
+              },
+              "example": {
+                "search_histories": [
+                  {
+                    "name": "Example name",
+                    "location": "Kampala",
+                    "place_id": "example-place-id",
+                    "firebase_user_id": "example-firebase-uid",
+                    "latitude": 0.3476,
+                    "longitude": 32.5825,
+                    "date_time": "2030-01-01T00:00:00.000Z"
+                  }
                 ]
               }
             }
@@ -32391,6 +33258,11 @@
                     "description": "startTime must be a valid datetime."
                   }
                 }
+              },
+              "example": {
+                "name": "Example name",
+                "location": "Kampala",
+                "place_id": "example-place-id"
               }
             }
           }
@@ -32586,6 +33458,10 @@
                   "eventId",
                   "imageUrl"
                 ]
+              },
+              "example": {
+                "eventId": "example-event",
+                "imageUrl": "https://res.cloudinary.com/example/image/upload/v1/clean_air_forum_selfies/example.jpg"
               }
             }
           }
@@ -32812,6 +33688,9 @@
                     "description": "keepCurrentSession must be true or false"
                   }
                 }
+              },
+              "example": {
+                "keepCurrentSession": true
               }
             }
           }
@@ -32858,6 +33737,10 @@
                   "confirmPassword",
                   "password"
                 ]
+              },
+              "example": {
+                "password": "ChangeMe123#",
+                "confirmPassword": "ChangeMe123#"
               }
             }
           }
@@ -33173,6 +34056,9 @@
                   }
                 ],
                 "description": "Provide at least one of: email, user_id."
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -33325,6 +34211,22 @@
                   "title",
                   "trigger"
                 ]
+              },
+              "example": {
+                "title": "Example survey",
+                "description": "A short description of this survey",
+                "questions": [
+                  {
+                    "id": "q1",
+                    "question": "How is the air today?",
+                    "type": "text",
+                    "isRequired": true
+                  }
+                ],
+                "trigger": {
+                  "type": "manual",
+                  "conditions": {}
+                }
               }
             }
           }
@@ -33544,6 +34446,16 @@
                   "surveyId",
                   "userId"
                 ]
+              },
+              "example": {
+                "surveyId": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "userId": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "answers": [
+                  {
+                    "questionId": "q1",
+                    "answer": "Clear"
+                  }
+                ]
               }
             }
           }
@@ -33743,6 +34655,17 @@
                     "description": "expiresAt must be a valid ISO 8601 date"
                   }
                 }
+              },
+              "example": {
+                "title": "Example survey",
+                "questions": [
+                  {
+                    "id": "q1",
+                    "question": "How is the air today?",
+                    "type": "text",
+                    "isRequired": true
+                  }
+                ]
               }
             }
           }
@@ -33901,6 +34824,9 @@
                   }
                 ],
                 "description": "Provide at least one of: firebase_uid, email."
+              },
+              "example": {
+                "firebase_uid": "example-firebase-uid"
               }
             }
           }
@@ -34024,6 +34950,10 @@
                   "defaultGroup",
                   "defaultGroupRole"
                 ]
+              },
+              "example": {
+                "defaultGroup": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "defaultGroupRole": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -34097,6 +35027,10 @@
                     "description": "the defaultGroupRole should be a valid object ID"
                   }
                 }
+              },
+              "example": {
+                "defaultGroup": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "defaultGroupRole": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -34291,6 +35225,9 @@
                 "required": [
                   "strategy"
                 ]
+              },
+              "example": {
+                "strategy": "legacy"
               }
             }
           }
@@ -34398,6 +35335,34 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
+        },
+        "description": "Creates a token for one of your API clients, replacing the client's current token. Only the client's owner or an admin can do this.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "client_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-fA-F]{24}$"
+                  }
+                },
+                "required": [
+                  "client_id",
+                  "name"
+                ]
+              },
+              "example": {
+                "name": "Example token",
+                "client_id": "64a1f0c2e4b0a1b2c3d4e5f6"
+              }
+            }
+          }
         }
       }
     },
@@ -34431,6 +35396,27 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ip"
+                ]
+              },
+              "example": {
+                "ip": "192.0.2.10"
+              }
+            }
           }
         }
       },
@@ -34519,6 +35505,27 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prefix": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "prefix"
+                ]
+              },
+              "example": {
+                "prefix": "/24"
+              }
+            }
+          }
         }
       },
       "get": {
@@ -34606,6 +35613,33 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prefixes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "prefixes"
+                ]
+              },
+              "example": {
+                "prefixes": [
+                  "/24"
+                ]
+              }
+            }
+          }
         }
       }
     },
@@ -34683,6 +35717,27 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "range": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "range"
+                ]
+              },
+              "example": {
+                "range": "192.0.2.0-192.0.2.255"
+              }
+            }
           }
         }
       },
@@ -34770,6 +35825,33 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ranges": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "ranges"
+                ]
+              },
+              "example": {
+                "ranges": [
+                  "192.0.2.0-192.0.2.255"
+                ]
+              }
+            }
           }
         }
       }
@@ -34893,6 +35975,33 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ips": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "ips"
+                ]
+              },
+              "example": {
+                "ips": [
+                  "192.0.2.10"
+                ]
+              }
+            }
+          }
         }
       }
     },
@@ -34963,6 +36072,9 @@
                 "required": [
                   "provider"
                 ]
+              },
+              "example": {
+                "provider": "example provider"
               }
             }
           }
@@ -35119,6 +36231,9 @@
                 "required": [
                   "domain"
                 ]
+              },
+              "example": {
+                "domain": "example.com"
               }
             }
           }
@@ -35329,6 +36444,33 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ips": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "ips"
+                ]
+              },
+              "example": {
+                "ips": [
+                  "192.0.2.10"
+                ]
+              }
+            }
           }
         }
       }
@@ -35660,6 +36802,9 @@
                     "description": "note must be a string"
                   }
                 }
+              },
+              "example": {
+                "note": "Example note"
               }
             }
           }
@@ -35696,6 +36841,27 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prefix": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "prefix"
+                ]
+              },
+              "example": {
+                "prefix": "/24"
+              }
+            }
           }
         }
       },
@@ -35783,6 +36949,33 @@
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prefixes": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "prefixes"
+                ]
+              },
+              "example": {
+                "prefixes": [
+                  "/24"
+                ]
+              }
+            }
           }
         }
       }
@@ -36153,6 +37346,27 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ip": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ip"
+                ]
+              },
+              "example": {
+                "ip": "192.0.2.10"
+              }
+            }
+          }
         }
       },
       "get": {
@@ -36352,6 +37566,58 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "client_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-fA-F]{24}$"
+                  },
+                  "bypass_anomaly_detection": {
+                    "type": "boolean",
+                    "description": "Admin only."
+                  },
+                  "bypass_anomaly_detection_expires_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true,
+                    "description": "Admin only. Must be in the future; null removes the end date."
+                  },
+                  "bypass_compromise_detection": {
+                    "type": "boolean",
+                    "description": "Admin only."
+                  },
+                  "bypass_compromise_detection_expires_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true,
+                    "description": "Admin only. Must be in the future; null removes the end date."
+                  },
+                  "bypass_ip_blacklist": {
+                    "type": "boolean",
+                    "description": "Admin only."
+                  },
+                  "bypass_ip_blacklist_expires_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true,
+                    "description": "Admin only. Must be in the future; null removes the end date."
+                  }
+                }
+              },
+              "example": {
+                "name": "Example token"
+              }
+            }
+          }
         }
       },
       "delete": {
@@ -36530,6 +37796,58 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "client_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-fA-F]{24}$"
+                  },
+                  "bypass_anomaly_detection": {
+                    "type": "boolean",
+                    "description": "Admin only."
+                  },
+                  "bypass_anomaly_detection_expires_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true,
+                    "description": "Admin only. Must be in the future; null removes the end date."
+                  },
+                  "bypass_compromise_detection": {
+                    "type": "boolean",
+                    "description": "Admin only."
+                  },
+                  "bypass_compromise_detection_expires_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true,
+                    "description": "Admin only. Must be in the future; null removes the end date."
+                  },
+                  "bypass_ip_blacklist": {
+                    "type": "boolean",
+                    "description": "Admin only."
+                  },
+                  "bypass_ip_blacklist_expires_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true,
+                    "description": "Admin only. Must be in the future; null removes the end date."
+                  }
+                }
+              },
+              "example": {
+                "name": "Example token"
+              }
+            }
+          }
         }
       }
     },
@@ -36639,6 +37957,9 @@
                 "required": [
                   "tier"
                 ]
+              },
+              "example": {
+                "tier": "Standard"
               }
             }
           }
@@ -36709,6 +38030,11 @@
                     "description": "amount must be a number"
                   }
                 }
+              },
+              "example": {
+                "tier": "Standard",
+                "currency": "USD",
+                "amount": 100
               }
             }
           }
@@ -36768,6 +38094,10 @@
                     "description": "customer_id must be a valid ObjectId"
                   }
                 }
+              },
+              "example": {
+                "plan_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "customer_id": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -36963,6 +38293,10 @@
                     "description": "base_amount must be a number"
                   }
                 }
+              },
+              "example": {
+                "currency": "USD",
+                "base_amount": 1
               }
             }
           }
@@ -37443,6 +38777,9 @@
                   }
                 ],
                 "description": "Provide at least one of: email, user_id."
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -37511,6 +38848,10 @@
                   "old_password",
                   "password"
                 ]
+              },
+              "example": {
+                "old_password": "OldPassword123#",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -37579,6 +38920,10 @@
                   "password",
                   "resetPasswordToken"
                 ]
+              },
+              "example": {
+                "resetPasswordToken": "example-reset-token",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -37989,6 +39334,13 @@
                 },
                 "required": [
                   "events"
+                ]
+              },
+              "example": {
+                "events": [
+                  {
+                    "path": "/example"
+                  }
                 ]
               }
             }
@@ -38819,6 +40171,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -38981,6 +40336,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "firstName": "Jane",
+                "lastName": "Doe",
+                "phoneNumber": "+256700000000"
               }
             }
           }
@@ -39255,6 +40615,11 @@
                 "required": [
                   "cohort_ids"
                 ]
+              },
+              "example": {
+                "cohort_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -39463,6 +40828,13 @@
                   "lastName",
                   "password"
                 ]
+              },
+              "example": {
+                "firstName": "Jane",
+                "lastName": "Doe",
+                "category": "individual",
+                "email": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -39563,6 +40935,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "firstName": "Jane",
+                "lastName": "Doe",
+                "phoneNumber": "+256700000000"
               }
             }
           }
@@ -39680,6 +41057,10 @@
                 "required": [
                   "cleanupType"
                 ]
+              },
+              "example": {
+                "cleanupType": "fix-missing-group-roles",
+                "dryRun": true
               }
             }
           }
@@ -39919,6 +41300,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -40041,6 +41425,10 @@
                   "email",
                   "token"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com",
+                "token": "example-token"
               }
             }
           }
@@ -40375,6 +41763,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -40435,6 +41826,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -40502,6 +41896,12 @@
                   }
                 },
                 "description": "Provide at least one of: senderEmail, recepientEmails, recepientEmails.*."
+              },
+              "example": {
+                "senderEmail": "jane.doe@example.com",
+                "recepientEmails": [
+                  "jane.doe@example.com"
+                ]
               }
             }
           }
@@ -40526,7 +41926,9 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "deprecated": true,
+        "description": "No longer available: always answers 410 Gone. Use `POST /api/v2/users/feedback/submit` instead."
       }
     },
     "/api/v3/users/firebase/create": {
@@ -40599,6 +42001,9 @@
                   }
                 ],
                 "description": "Provide at least one of: email, phoneNumber."
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -40673,6 +42078,9 @@
                   }
                 ],
                 "description": "Provide at least one of: email, phoneNumber."
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -40749,6 +42157,9 @@
                   }
                 ],
                 "description": "Provide at least one of: email, phoneNumber."
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -40825,6 +42236,9 @@
                   }
                 ],
                 "description": "Provide at least one of: email, phoneNumber."
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -40905,6 +42319,10 @@
                   }
                 ],
                 "description": "Provide at least one of: email, phoneNumber."
+              },
+              "example": {
+                "token": "example-token",
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -40973,6 +42391,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -41054,6 +42475,9 @@
                 "required": [
                   "userId"
                 ]
+              },
+              "example": {
+                "userId": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -41228,6 +42652,10 @@
                   "grp_description",
                   "grp_title"
                 ]
+              },
+              "example": {
+                "grp_title": "Example Group",
+                "grp_description": "A group used as an example"
               }
             }
           }
@@ -41740,6 +43168,11 @@
                     "description": "the grp_status value is not among the expected ones, use ACTIVE or INACTIVE"
                   }
                 }
+              },
+              "example": {
+                "grp_description": "A group used as an example",
+                "grp_country": "example grp country",
+                "grp_timezone": "Africa/Kampala"
               }
             }
           }
@@ -42035,6 +43468,13 @@
                     "description": "send_notifications must be a boolean"
                   }
                 }
+              },
+              "example": {
+                "request_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ],
+                "decision": "approved",
+                "request_id": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -42502,6 +43942,11 @@
                 "required": [
                   "user_ids"
                 ]
+              },
+              "example": {
+                "user_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -42715,6 +44160,15 @@
                 "required": [
                   "actions"
                 ]
+              },
+              "example": {
+                "actions": [
+                  {
+                    "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                    "action_type": "assign_role",
+                    "role_id": "64a1f0c2e4b0a1b2c3d4e5f6"
+                  }
+                ]
               }
             }
           }
@@ -42838,6 +44292,11 @@
                 "required": [
                   "cohort_ids"
                 ]
+              },
+              "example": {
+                "cohort_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -42912,6 +44371,11 @@
                 "required": [
                   "cohort_ids"
                 ]
+              },
+              "example": {
+                "cohort_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
+                ]
               }
             }
           }
@@ -42984,6 +44448,11 @@
                 },
                 "required": [
                   "email_domains"
+                ]
+              },
+              "example": {
+                "email_domains": [
+                  "example.com"
                 ]
               }
             }
@@ -43078,6 +44547,11 @@
                     "description": "reason must not exceed 500 characters"
                   }
                 }
+              },
+              "example": {
+                "assign_manager_role": true,
+                "notify_user": true,
+                "transition_previous_manager": true
               }
             }
           }
@@ -43465,6 +44939,13 @@
                 "required": [
                   "invitations"
                 ]
+              },
+              "example": {
+                "invitations": [
+                  {
+                    "email": "jane.doe@example.com"
+                  }
+                ]
               }
             }
           }
@@ -43590,6 +45071,11 @@
                     "description": "requires_approval must be a boolean"
                   }
                 }
+              },
+              "example": {
+                "label": "example label",
+                "expires_at": "2030-01-31T00:00:00.000Z",
+                "max_uses": 1
               }
             }
           }
@@ -44156,6 +45642,9 @@
                 "required": [
                   "role_id"
                 ]
+              },
+              "example": {
+                "role_id": "64a1f0c2e4b0a1b2c3d4e5f6"
               }
             }
           }
@@ -44233,6 +45722,10 @@
                 "required": [
                   "action"
                 ]
+              },
+              "example": {
+                "action": "mark_step_complete",
+                "step_id": "example-step"
               }
             }
           }
@@ -44446,6 +45939,10 @@
                     "description": "regenerate must be a boolean value"
                   }
                 }
+              },
+              "example": {
+                "slug": "example-organisation",
+                "regenerate": true
               }
             }
           }
@@ -44552,6 +46049,9 @@
                 "required": [
                   "status"
                 ]
+              },
+              "example": {
+                "status": "ACTIVE"
               }
             }
           }
@@ -44672,6 +46172,11 @@
                 },
                 "required": [
                   "user_ids"
+                ]
+              },
+              "example": {
+                "user_ids": [
+                  "64a1f0c2e4b0a1b2c3d4e5f6"
                 ]
               }
             }
@@ -44896,6 +46401,10 @@
                   "password",
                   "userName"
                 ]
+              },
+              "example": {
+                "userName": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -44980,6 +46489,10 @@
                   "email",
                   "password"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -45043,6 +46556,10 @@
                   "email",
                   "password"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -45100,6 +46617,10 @@
                   "password",
                   "userName"
                 ]
+              },
+              "example": {
+                "userName": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -45169,10 +46690,16 @@
                   "password",
                   "userName"
                 ]
+              },
+              "example": {
+                "userName": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
-        }
+        },
+        "deprecated": true,
+        "description": "Deprecated: use `POST /api/v3/users/login` instead. It takes the same request and gives the same response."
       }
     },
     "/api/v3/users/logout": {
@@ -45286,6 +46813,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -45369,6 +46899,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -45425,6 +46958,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -45513,6 +47049,9 @@
                   }
                 ],
                 "description": "Provide at least one of: email, user_id."
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -45619,6 +47158,14 @@
                   "organization_type",
                   "use_case"
                 ]
+              },
+              "example": {
+                "organization_name": "Example Organisation",
+                "contact_email": "jane.doe@example.com",
+                "contact_name": "Jane Doe",
+                "use_case": "Air quality research",
+                "country": "Uganda",
+                "organization_type": "academic"
               }
             }
           }
@@ -45733,6 +47280,10 @@
                   "password",
                   "token"
                 ]
+              },
+              "example": {
+                "token": "header.payload.signature",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -45959,6 +47510,13 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "useOnboardingFlow": true,
+                "onboardingOptions": {
+                  "tokenExpiryDays": 1,
+                  "sendWelcomeEmail": true
+                }
               }
             }
           }
@@ -46025,6 +47583,9 @@
                 "required": [
                   "rejection_reason"
                 ]
+              },
+              "example": {
+                "rejection_reason": "example rejection reason"
               }
             }
           }
@@ -46187,6 +47748,10 @@
                     "description": "Invalid token strategy provided. Valid strategies are: legacy, standard, ultra_compressed, compressed, hash_based, role_only, optimized_hash, bit_flags, optimized_bit_flags, optimized_role_only, no_roles_and_permissions"
                   }
                 }
+              },
+              "example": {
+                "userId": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "strategy": "legacy"
               }
             }
           }
@@ -46295,6 +47860,13 @@
                   "lastName",
                   "password"
                 ]
+              },
+              "example": {
+                "firstName": "Jane",
+                "lastName": "Doe",
+                "category": "individual",
+                "email": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -46398,6 +47970,12 @@
                   "lastName",
                   "password"
                 ]
+              },
+              "example": {
+                "firstName": "Jane",
+                "lastName": "Doe",
+                "email": "jane.doe@example.com",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -46521,6 +48099,13 @@
                   "long_organization",
                   "organization"
                 ]
+              },
+              "example": {
+                "firstName": "Jane",
+                "lastName": "Doe",
+                "email": "jane.doe@example.com",
+                "organization": "airqo",
+                "long_organization": "AirQo"
               }
             }
           }
@@ -46576,6 +48161,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -46653,6 +48241,10 @@
                   "confirmPassword",
                   "password"
                 ]
+              },
+              "example": {
+                "password": "ChangeMe123#",
+                "confirmPassword": "ChangeMe123#"
               }
             }
           }
@@ -46781,6 +48373,9 @@
                   }
                 ],
                 "description": "Provide at least one of: email, user_id."
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -46890,6 +48485,9 @@
                   }
                 ],
                 "description": "Provide at least one of: firebase_uid, email."
+              },
+              "example": {
+                "firebase_uid": "example-firebase-uid"
               }
             }
           }
@@ -46967,6 +48565,9 @@
                 "required": [
                   "strategy"
                 ]
+              },
+              "example": {
+                "strategy": "legacy"
               }
             }
           }
@@ -47055,6 +48656,9 @@
                   }
                 ],
                 "description": "Provide at least one of: email, user_id."
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -47123,6 +48727,10 @@
                   "old_password",
                   "password"
                 ]
+              },
+              "example": {
+                "old_password": "OldPassword123#",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -47191,6 +48799,10 @@
                   "password",
                   "resetPasswordToken"
                 ]
+              },
+              "example": {
+                "resetPasswordToken": "example-reset-token",
+                "password": "ChangeMe123#"
               }
             }
           }
@@ -47282,6 +48894,9 @@
                 "required": [
                   "email"
                 ]
+              },
+              "example": {
+                "email": "jane.doe@example.com"
               }
             }
           }
@@ -47444,6 +49059,11 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "firstName": "Jane",
+                "lastName": "Doe",
+                "phoneNumber": "+256700000000"
               }
             }
           }
