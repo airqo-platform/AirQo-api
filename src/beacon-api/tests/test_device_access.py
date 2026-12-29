@@ -1,8 +1,9 @@
 """
 Device access: devices call /device-access/... with their number and read key
 (X-Device-Number, X-Device-Key) instead of a person's sign-in. They learn the
-firmware Beacon assigned to them and download it; nothing else. Wrong keys are
-rate-limited per device number and per address.
+firmware Beacon assigned to them, download it, and report the version they run.
+Wrong keys are rate-limited per device number and per address. Sending data has
+its own tests (test_device_data.py).
 """
 import unittest
 import uuid
@@ -20,6 +21,8 @@ from app.api.v1 import device_access
 from app.core.config import settings
 from app.db.session import Base, get_db
 from app.models.firmware import Firmware, FirmwareType
+from app.models.sync import SyncDevice
+from app.services import device_service
 from main import app
 from tests.collocation_fixtures import add_device
 
@@ -100,6 +103,20 @@ class DeviceAccessTest(unittest.TestCase):
         if key is not None:
             headers["X-Device-Key"] = key
         return self.client.get(path, headers=headers, **kw)
+
+    def report(self, version, number=1001, key=KEY_A, **body):
+        return self.client.post("/device-access/firmware", json={"firmware_version": version, **body},
+                                headers={"X-Device-Number": str(number), "X-Device-Key": key})
+
+    def saved(self, device_id="aq_a"):
+        """What Beacon has on record: the version running now, the one before, and the assigned one."""
+        with self.Session() as db:
+            device = db.get(SyncDevice, device_id)
+            return device.current_firmware, device.previous_firmware, device.target_firmware
+
+    def devices_in_state(self, state, version=V2):
+        with self.Session() as db:
+            return [d["device_id"] for d in device_service.list_firmware_devices(db, version, state=state)["devices"]]
 
     # --- who gets in -------------------------------------------------------
 
@@ -220,6 +237,60 @@ class DeviceAccessTest(unittest.TestCase):
                             params={"firmware_version": V1})
         self.assertEqual(response.status_code, 409)
         self.assertIn(V2, response.json()["detail"])
+
+    # --- reporting the version it runs --------------------------------------
+
+    def test_a_device_reports_the_version_it_installed(self):
+        self.assertEqual(self.devices_in_state("pending"), ["aq_a", "aq_d"])
+        response = self.report(V2)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.saved(), (V2, V1, V2))
+        self.assertEqual(self.devices_in_state("installed"), ["aq_a"])
+        self.assertEqual(self.devices_in_state("pending"), ["aq_d"])
+
+    def test_the_answer_is_the_one_a_check_gives(self):
+        body = self.report(V1).json()
+        self.assertEqual(body["current_firmware"], V1)
+        self.assertEqual(body["target_firmware"], V2)
+        self.assertEqual(body, self.get("/device-access/firmware", number=1001, key=KEY_A).json())
+
+    def test_reporting_the_same_version_again_keeps_the_one_before(self):
+        for _ in range(3):
+            self.assertEqual(self.report(V2).status_code, 200)
+        self.assertEqual(self.saved(), (V2, V1, V2))
+
+    def test_a_rolled_back_update_is_waiting_again(self):
+        self.report(V2)
+        self.report(V1)
+        self.assertEqual(self.saved(), (V1, V2, V2))
+        self.assertIn("aq_a", self.devices_in_state("pending"))
+
+    def test_a_first_report_has_no_version_before_it(self):
+        self.assertEqual(self.report(V1, key=KEY_C).status_code, 200)
+        self.assertEqual(self.saved("aq_c"), (V1, None, V1))
+        # aq_a has the same number on another network
+        self.assertEqual(self.saved("aq_a"), (V1, None, V2))
+
+    def test_a_version_beacon_does_not_have_is_saved_too(self):
+        body = self.report("  flashed-by-hand 1  ").json()
+        self.assertEqual(body["current_firmware"], "flashed-by-hand 1")
+        self.assertEqual(body["target_firmware"], V2)
+
+    def test_a_report_that_makes_no_sense_changes_nothing(self):
+        for version in ("", "   ", "x" * 101, "a\nb", "a\x00b", None, 2, ["a"]):
+            self.assertEqual(self.report(version).status_code, 422, repr(version))
+        self.assertEqual(self.report(V2, target_firmware=V1).status_code, 422)
+        headers = {"X-Device-Number": "1001", "X-Device-Key": KEY_A}
+        for content in (b"", b"{}", b"not json", b'"a"'):
+            response = self.client.post("/device-access/firmware", content=content, headers=headers)
+            self.assertEqual(response.status_code, 422, content)
+        huge = b" " * (device_access.MAX_DATA_BYTES + 1)
+        self.assertEqual(self.client.post("/device-access/firmware", content=huge, headers=headers).status_code, 413)
+        self.assertEqual(self.saved(), (V1, None, V2))
+
+    def test_a_report_with_a_wrong_key_changes_nothing(self):
+        self.assertEqual(self.report(V2, key="guess").status_code, 401)
+        self.assertEqual(self.saved(), (V1, None, V2))
 
     # --- guessing -----------------------------------------------------------
 

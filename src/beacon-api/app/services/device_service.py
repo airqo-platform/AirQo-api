@@ -1361,6 +1361,22 @@ def set_target_firmware(db: Session, devices: List[SyncDevice], firmware_version
     }
 
 
+def record_running_firmware(db: Session, device: SyncDevice, version: str) -> None:
+    """Save the version a device says it runs, and keep the one it ran before.
+
+    The target stays as it is: it reads as installed once the two match, and
+    as still waiting when a device reports the old version after a failed update.
+    """
+    if device.current_firmware == version:
+        return
+    logger.info("Device %s now runs firmware %s (before: %s)", device.device_id, version, device.current_firmware)
+    if device.current_firmware:
+        device.previous_firmware = device.current_firmware
+    device.current_firmware = version
+    db.commit()
+    db.refresh(device)
+
+
 FIRMWARE_DEVICE_STATES = ("all", "installed", "pending", "available")
 
 

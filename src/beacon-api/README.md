@@ -181,6 +181,27 @@ Called by devices themselves. On staging, the gateway lets this path through wit
 |--------|----------|-------------|
 | `GET` | `/api/v1/device-access/firmware` | The firmware assigned to this device (its target firmware), or null |
 | `GET` | `/api/v1/device-access/firmware/download` | Download that firmware. `file_type` is `bin`, `hex` or `bootloader`; 409 if `firmware_version` is no longer the assigned one |
+| `POST` | `/api/v1/device-access/firmware` | Report the version this device runs. Answers like the `GET` |
+| `POST` | `/api/v1/device-access/data` | Save this device's readings, metadata and config |
+
+`POST /device-access/firmware` takes `{"firmware_version": "esp32-ota-sample-2"}`, spelled as in Beacon. A device sends it after every start, so Beacon hears about a finished update and about one that was rolled back. The version it ran before moves to `previous_firmware`, and the update shows as installed once the reported version matches the assigned one. The assigned version doesn't change. A version that was never uploaded to Beacon is saved too. Sending the same version again changes nothing. 422 means the version is missing, longer than 100 characters or not plain text.
+
+`POST /device-access/data` takes any or all of three groups, and saves everything in the request or nothing:
+
+```json
+{
+  "created_at": "2026-12-29T09:00:00Z",
+  "field_data": {"field1": 21.4, "field2": 30.1, "field7": 3.9},
+  "metadata": {"metadata1": "v5.2"},
+  "config_data": {"config1": 120}
+}
+```
+
+- `created_at` is optional (ISO 8601 or Unix seconds; the time of arrival when left out). It can be up to 14 days old, so a device can send readings it held while offline. Sending a reading again with the same `created_at` replaces it.
+- `field_data` takes `field1` to `field20`. `field8` may instead be the comma-separated list sent to ThingSpeak, which fills `field8` to `field20`. A value that isn't a number is stored as empty.
+- `metadata` takes `metadata1` to `metadata15` and `config_data` takes `config1` to `config10`, as text of up to 100 characters. Each request adds a new dated row holding only what was sent, and Beacon uses the newest config row, so send every config value each time.
+- 201 returns how many values were saved from each group. 422 says which name or value is wrong. 413 means the body is over 16 KB.
+- The readings join the ones synced from ThingSpeak, in the same averages. Send each reading to one or the other, or it counts twice.
 
 #### Data Management (`/api/v1/data`)
 | Method | Endpoint | Description |

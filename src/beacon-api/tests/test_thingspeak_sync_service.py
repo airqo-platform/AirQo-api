@@ -54,7 +54,7 @@ class TestThingSpeakSyncService(unittest.IsolatedAsyncioTestCase):
                 "643676",
                 500,
             )
-            self.assertEqual(results, [{"channel_id": "643676", "feeds": []}])
+            self.assertEqual(results, [{"channel_id": "643676", "feeds": [], "failed": True}])
 
 
 if __name__ == "__main__":

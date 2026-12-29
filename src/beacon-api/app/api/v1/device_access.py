@@ -6,7 +6,7 @@ sign-in or API token, so there these routes are the only check. Production's doe
 not yet: requests there need an API token as well. Every route here sits
 behind authenticated_device (set on the router, so a new route cannot skip it):
 the device sends its number (ThingSpeak channel ID) and its read key in the
-X-Device-Number and X-Device-Key headers, and gets answers about itself only.
+X-Device-Number and X-Device-Key headers, and reads and saves its own data only.
 
 Wrong keys are counted for each device number from each client address, and for
 the address as a whole. Past MAX_FAILURES for one number, or MAX_ADDRESS_FAILURES in
@@ -20,15 +20,19 @@ import logging
 import threading
 import time
 from collections import defaultdict, deque
-from typing import Deque, Dict, Optional
+from typing import Deque, Dict, Optional, Type, TypeVar
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
 from app.api.v1.firmware import download_firmware_file_by_id
 from app.db.session import get_db
 from app.models.firmware import Firmware
 from app.models.sync import SyncDevice
+from app.schemas.device_ingest import DeviceDataIn, DeviceFirmwareIn
+from app.services import device_ingest_service, device_service
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +44,9 @@ MAX_TRACKED = 10_000
 
 # device_number is a 32-bit column: a bigger number is nobody's, and the database refuses it
 MAX_DEVICE_NUMBER = 2**31 - 1
+
+# Every field, metadata and config value at its longest fits well within this
+MAX_DATA_BYTES = 16 * 1024
 
 _failures: Dict[str, Deque[float]] = defaultdict(deque)
 _failures_lock = threading.Lock()
@@ -156,17 +163,8 @@ def _assigned_firmware(db: Session, device: SyncDevice) -> Optional[Firmware]:
     return db.query(Firmware).filter(Firmware.firmware_version == device.target_firmware).first()
 
 
-@router.get("/firmware")
-def get_assigned_firmware(
-    device: SyncDevice = Depends(authenticated_device),
-    db: Session = Depends(get_db),
-):
-    """The firmware Beacon wants this device to run (its target firmware), if any.
-
-    A flat object so small devices can read it without a JSON library:
-    target_firmware is null when nothing is assigned. The device compares it
-    with the version it runs, then downloads it from /firmware/download.
-    """
+def _firmware_answer(db: Session, device: SyncDevice) -> dict:
+    # Flat, so small devices can read it without a JSON library
     firmware = _assigned_firmware(db, device)
     return {
         "device_number": device.device_number,
@@ -180,6 +178,19 @@ def get_assigned_firmware(
         "has_hex": bool(firmware and firmware.firmware_string_hex),
         "has_bootloader": bool(firmware and firmware.firmware_string_bootloader),
     }
+
+
+@router.get("/firmware")
+def get_assigned_firmware(
+    device: SyncDevice = Depends(authenticated_device),
+    db: Session = Depends(get_db),
+):
+    """The firmware Beacon wants this device to run (its target firmware), if any.
+
+    target_firmware is null when nothing is assigned. The device compares it
+    with the version it runs, then downloads it from /firmware/download.
+    """
+    return _firmware_answer(db, device)
 
 
 @router.get("/firmware/download")
@@ -204,3 +215,82 @@ def download_assigned_firmware(
             detail=f"This device is now assigned {firmware.firmware_version}; check again.",
         )
     return download_firmware_file_by_id(request, str(firmware.id), file_type, db)
+
+
+Body = TypeVar("Body", bound=BaseModel)
+
+
+async def _read_body(request: Request, schema: Type[Body]) -> Body:
+    """The request's body, checked.
+
+    Read here rather than declared as a body parameter: FastAPI reads those in
+    full before it runs any dependency, so anyone could make Beacon load a huge
+    body without a key. Call it from a dependency that needs authenticated_device.
+    """
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_DATA_BYTES:
+            raise HTTPException(status_code=413, detail=f"Send at most {MAX_DATA_BYTES} bytes.")
+    try:
+        return schema.model_validate_json(bytes(body))
+    except ValidationError as e:
+        # Short answers for small devices: what is wrong and where, without echoing the body
+        raise RequestValidationError(e.errors(include_url=False, include_context=False, include_input=False))
+
+
+def _body_docs(schema: Type[BaseModel]) -> dict:
+    """Shows the body in the API docs, which FastAPI can't work out from _read_body."""
+    return {"requestBody": {"required": True, "content": {"application/json": {"schema": schema.model_json_schema()}}}}
+
+
+async def _reported_firmware(request: Request, _: SyncDevice = Depends(authenticated_device)) -> DeviceFirmwareIn:
+    return await _read_body(request, DeviceFirmwareIn)
+
+
+@router.post("/firmware", openapi_extra=_body_docs(DeviceFirmwareIn))
+def report_running_firmware(
+    report: DeviceFirmwareIn = Depends(_reported_firmware),
+    device: SyncDevice = Depends(authenticated_device),
+    db: Session = Depends(get_db),
+):
+    """Save the firmware version this device runs.
+
+    Send it after every start: that covers a finished update and one that was
+    rolled back. The answer is the one GET /firmware gives, so the same request
+    also tells the device whether another version is waiting for it.
+    """
+    device_service.record_running_firmware(db, device, report.firmware_version)
+    return _firmware_answer(db, device)
+
+
+async def _device_data(request: Request, _: SyncDevice = Depends(authenticated_device)) -> DeviceDataIn:
+    return await _read_body(request, DeviceDataIn)
+
+
+@router.post("/data", status_code=201, openapi_extra=_body_docs(DeviceDataIn))
+def post_device_data(
+    background_tasks: BackgroundTasks,
+    data: DeviceDataIn = Depends(_device_data),
+    device: SyncDevice = Depends(authenticated_device),
+    db: Session = Depends(get_db),
+):
+    """Save readings (field_data), metadata and config_data from this device, any or all of them.
+
+    All of it is saved, or none. saved counts the values kept from each group;
+    a reading that isn't a number is kept as empty and not counted.
+    """
+    stored = device_ingest_service.save_device_data(db, device, data)
+    if data.field_data:
+        background_tasks.add_task(
+            device_ingest_service.refresh_averages,
+            stored["channel_id"], stored["device_id"], stored["created_at"],
+        )
+    return {
+        "device_number": stored["device_number"],
+        "created_at": stored["created_at"],
+        "saved": {
+            group: sum(value is not None for value in getattr(data, group).values())
+            for group in ("field_data", "metadata", "config_data")
+        },
+    }
