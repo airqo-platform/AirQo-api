@@ -549,6 +549,22 @@ describe("email.msgs", () => {
       expect(result).to.not.include("<x>");
     });
 
+    it("identifies each client by name, ID and owner, but not a network", () => {
+      const who = { client_id: "c42", owner_email: "<o>@example.com" };
+      const event = { count: 3, last_at: new Date(), label: "Refused", type: "plan_limit_refused" };
+      const expected = "<strong>Pipe</strong> (client ID c42, owned by &lt;o&gt;@example.com)";
+      for (const params of [
+        { events: [{ ...event, ...who, name: "Pipe" }] },
+        { overPlan: [{ ...who, client_name: "Pipe", tier: "Free", limit: 100, hours: 1, max_calls: 101 }] },
+        { ipSpread: [{ ...who, client_name: "Pipe", days: 1, max_ips: 9, calls: 9 }] },
+        { exemptClients: [{ ...who, client_name: "Pipe", bypasses: [] }] },
+      ]) {
+        expect(msgs.bypassReportDigest(params)).to.include(expected);
+      }
+      const network = msgs.bypassReportDigest({ events: [{ ...event, name: "41.75", unit: "network" }] });
+      expect(network).to.include("<strong>41.75</strong>: 3").and.not.include("client ID");
+    });
+
     it("opens with a summary that leaves out what is zero", () => {
       const event = { name: "c", last_at: new Date(), count: 3 };
       const result = msgs.bypassReportDigest({

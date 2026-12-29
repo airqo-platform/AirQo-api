@@ -674,7 +674,7 @@ describe("client-level security exemptions", function () {
         await Promise.all(Array.from({ length: 5 }, () => exemption.recordSecurityEvent("suspended_token_replaced", client._id, "x")));
         await job.sendWeeklyBypassDigest("airqo");
         expect(sent().events).to.have.length(1);
-        expect(sent().events[0]).to.include({ count: 5, name: "Partner" });
+        expect(sent().events[0]).to.include({ count: 5, name: "Partner", client_id: String(client._id), owner_email: owner.email });
         await job.sendWeeklyBypassDigest("airqo");
         expect(mailer.bypassReportDigest.callCount).to.equal(1);
       });
@@ -696,6 +696,7 @@ describe("client-level security exemptions", function () {
         await exemption.recordSecurityEvent("bot_ip_blocked", "41.75", "ip=41.75.1.1");
         await job.sendWeeklyBypassDigest("airqo");
         expect(sent().events[0]).to.include({ name: "41.75", unit: "network", count: 1 });
+        expect(sent().events[0]).to.not.have.any.keys("client_id", "owner_email");
       });
 
       it("keeps the events when sending fails, and those counted while it is sent", async () => {
@@ -736,7 +737,7 @@ describe("client-level security exemptions", function () {
           await use(paying._id, 1, { 1: 500, 2: 700 });
           const list = await exemption.listOverPlan([]);
           expect(list.map((c) => c.client_name)).to.deep.equal(["Paying", "Partner"]);
-          expect(list[1]).to.include({ tier: "Free", limit: 100, hours: 2, max_calls: 150, calls_over: 51 });
+          expect(list[1]).to.include({ tier: "Free", limit: 100, hours: 2, max_calls: 150, calls_over: 51, client_id: String(client._id), owner_email: owner.email });
           expect(list[0]).to.include({ hours: 1, calls_over: 200 });
         });
 

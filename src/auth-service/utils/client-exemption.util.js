@@ -148,7 +148,29 @@ const recordSecurityEvent = async (type, subject, detail = "") => {
   }
 };
 
-/** Recorded events for the weekly report, busiest first, with names. */
+/** Name and owner of each client, by id, so that reports can be acted on. */
+const describeClients = async (clientIds, tenant) => {
+  const clients = await ClientModel(tenant)
+    .find({ _id: { $in: clientIds } })
+    .select("name user_id")
+    .lean();
+  const owners = await UserModel(tenant)
+    .find({ _id: { $in: clients.map((c) => c.user_id).filter(Boolean) } })
+    .select("email")
+    .lean();
+  const emails = new Map(owners.map((u) => [String(u._id), u.email]));
+  return new Map(
+    clients.map((c) => [
+      String(c._id),
+      { name: c.name, owner_email: emails.get(String(c.user_id)) || null },
+    ]),
+  );
+};
+
+/**
+ * Recorded events for the weekly report, busiest first. Those about a client
+ * that still exists carry its name, id and owner.
+ */
 const listSecurityEvents = async (tenant = "airqo") => {
   const events = await SecurityEventTallyModel(tenant)
     .find({ count: { $gt: 0 } })
@@ -157,14 +179,17 @@ const listSecurityEvents = async (tenant = "airqo") => {
   const clientIds = events
     .map((e) => e.subject)
     .filter((subject) => /^[a-f\d]{24}$/i.test(subject));
-  const clients = await ClientModel(tenant)
-    .find({ _id: { $in: clientIds } })
-    .select("name")
-    .lean();
-  const names = new Map(clients.map((c) => [String(c._id), c.name]));
+  const clients = await describeClients(clientIds, tenant);
   return events.map((e) => {
     const { label = e.type, unit = "client" } = SECURITY_EVENTS[e.type] || {};
-    return { ...e, label, unit, name: names.get(e.subject) || e.subject };
+    const client = clients.get(e.subject);
+    return {
+      ...e,
+      label,
+      unit,
+      name: (client && client.name) || e.subject,
+      ...(client && { client_id: e.subject, owner_email: client.owner_email }),
+    };
   });
 };
 
@@ -275,6 +300,7 @@ const listIpSpread = async (exemptClients, tenant = "airqo") => {
     .map((c) => ({
       client_id: c.client_id,
       client_name: c.client_name,
+      owner_email: c.owner_email,
       ...totals.get(String(c.client_id)),
     }));
 };
@@ -311,13 +337,9 @@ const listOverPlan = async (exemptClients, tenant = "airqo") => {
       .find({ client_id: { $in: clientIds } })
       .select("client_id tier")
       .lean(),
-    ClientModel(tenant)
-      .find({ _id: { $in: clientIds } })
-      .select("name")
-      .lean(),
+    describeClients(clientIds, tenant),
   ]);
   const tiers = new Map(tokens.map((t) => [String(t.client_id), t.tier]));
-  const names = new Map(clients.map((c) => [String(c._id), c.name]));
 
   const totals = new Map();
   for (const row of rows) {
@@ -326,8 +348,9 @@ const listOverPlan = async (exemptClients, tenant = "airqo") => {
     const limit = TIER_RATE_LIMITS[tier].hourlyLimit;
     for (const calls of Object.values(row.hours || {})) {
       if (calls <= limit) continue;
+      const { name, owner_email = null } = clients.get(id) || {};
       const total = totals.get(id) || {
-        client_id: id, client_name: names.get(id) || id, tier, limit,
+        client_id: id, client_name: name || id, owner_email, tier, limit,
         hours: 0, max_calls: 0, calls_over: 0,
       };
       total.hours += 1;

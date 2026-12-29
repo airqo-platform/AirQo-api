@@ -1007,6 +1007,14 @@ module.exports = {
         })
         .join("; ");
 
+    // The name alone may not be unique, and an admin needs the ID to change a
+    // client's settings.
+    const describeClient = (name, { client_id, owner_email }) =>
+      `<strong>${escapeHtml(name || String(client_id))}</strong>` +
+      (client_id
+        ? ` (client ID ${escapeHtml(String(client_id))}, owned by ${escapeHtml(owner_email || "unknown user")})`
+        : "");
+
     // Statistics per event type: totals first, then the busiest sources.
     const MAX_SOURCES_PER_EVENT = 10;
     const eventsByLabel = (events || []).reduce((acc, event) => {
@@ -1021,7 +1029,7 @@ module.exports = {
           .slice(0, MAX_SOURCES_PER_EVENT)
           .map(
             (e) =>
-              `<li>${escapeHtml(e.name)}: ${e.count}, last on ${new Date(e.last_at).toUTCString()}${e.last_detail ? ` (${escapeHtml(e.last_detail)})` : ""}</li>`,
+              `<li>${describeClient(e.name, e)}: ${e.count}, last on ${new Date(e.last_at).toUTCString()}${e.last_detail ? ` (${escapeHtml(e.last_detail)})` : ""}</li>`,
           )
           .join("");
         const more = list.length - MAX_SOURCES_PER_EVENT;
@@ -1041,7 +1049,7 @@ module.exports = {
       .map(
         (e) => `
     <li style="margin-bottom: 8px;">
-      Exempt client <strong>${escapeHtml(e.client_name)}</strong> was used from many IPs on ${e.days} of the
+      Exempt client ${describeClient(e.client_name, e)} was used from many IPs on ${e.days} of the
       last 7 days: at least ${e.max_ips} IPs on the busiest day, ${e.calls} calls on those days
     </li>`,
       )
@@ -1051,7 +1059,7 @@ module.exports = {
       .map(
         (e) => `
     <li style="margin-bottom: 8px;">
-      <strong>${escapeHtml(e.client_name)}</strong> (${escapeHtml(e.tier)} plan, ${e.limit} requests an hour):
+      ${describeClient(e.client_name, e)}: on the ${escapeHtml(e.tier)} plan (${e.limit} requests an hour),
       over the limit in ${e.hours} hour(s), up to ${e.max_calls} requests in one hour
     </li>`,
       )
@@ -1085,8 +1093,7 @@ module.exports = {
       .map(
         (entry) => `
     <li style="margin-bottom: 8px;">
-      Client <strong>${escapeHtml(entry.client_name || String(entry.client_id))}</strong>
-      owned by <strong>${escapeHtml(entry.owner_email || "unknown user")}</strong>
+      Client ${describeClient(entry.client_name, entry)}
       — ${describeBypasses(entry.bypasses)}${entry.reason ? `. Reason: ${escapeHtml(entry.reason)}` : ""}
     </li>`,
       )
