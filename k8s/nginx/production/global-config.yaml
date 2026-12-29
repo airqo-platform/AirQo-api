@@ -1,4 +1,4 @@
-# Last updated: 2026-10-02
+# Last updated: 2026-12-29
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -9,7 +9,10 @@ data:
   client-max-body-size: "350m"
   proxy-protocol: "True"
   real-ip-header: "proxy_protocol"
-  set-real-ip-from: "10.250.0.65"
+  # Where PROXY protocol headers are accepted from: the production network. Most
+  # nodes replace the front proxy's address (10.250.0.65) with their own, and
+  # node addresses change as the cluster scales.
+  set-real-ip-from: "10.250.0.0/21"
   location-snippets: "
     auth_request /auth;
     auth_request_set $auth_user_id $upstream_http_x_auth_user_id;
@@ -19,6 +22,8 @@ data:
     auth_request_set $auth_retry_after $upstream_http_retry_after;
     proxy_set_header X-Auth-User-Id $auth_user_id;
     proxy_set_header X-Auth-User-Groups $auth_user_groups;
+    proxy_set_header X-Client-IP $remote_addr;
+    proxy_set_header X-Client-Original-IP $remote_addr;
     error_page 500 = @custom_internal_server_error;
     error_page 404 = @custom_page_not_found;
     error_page 403 = @custom_access_denied;
