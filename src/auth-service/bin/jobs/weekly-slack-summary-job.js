@@ -5,6 +5,7 @@ const slack = require("slack");
 const constants = require("@config/constants");
 const SlackAlertTallyModel = require("@models/SlackAlertTally");
 const { acquireCronLock } = require("@utils/common/cron-lock.util");
+const { summariseSignups } = require("@utils/common/signup-tally.util");
 
 const logger = log4js.getLogger(
   `${constants.ENVIRONMENT} -- /bin/jobs/weekly-slack-summary-job`,
@@ -68,9 +69,37 @@ const upgradeTallies = async (model) => {
   );
 };
 
-// Posts one Slack message with statistics on the alerts that were repeated,
-// and so held back by config/slack-alert-gate.js, since the last summary. If
-// Slack doesn't accept it, the counts are kept for the next one.
+const describeAlerts = (alerts) => {
+  const total = alerts.reduce((sum, a) => sum + a.suppressed, 0);
+  const lines = alerts
+    .slice(0, MAX_LISTED)
+    .map(
+      (a) =>
+        `• ${a.suppressed}x [${a.level}] ${(a.sample || "").slice(0, 160)} (last: ${a.last_at.toISOString()})`,
+    );
+  if (alerts.length > MAX_LISTED) {
+    lines.push(`• and ${alerts.length - MAX_LISTED} more alert(s)`);
+  }
+  return (
+    `Weekly auth-service alert summary: ${alerts.length} alert(s) occurred ` +
+    `${total} more time(s) without being posted here. Full details are in the logs.\n${lines.join("\n")}`
+  );
+};
+
+// The alert summary is sent even if the sign-up one can't be made.
+const describeSignups = async (tenant) => {
+  try {
+    return await summariseSignups(tenant);
+  } catch (error) {
+    logger.warn(`${JOB_NAME}: no sign-up summary: ${error.message}`);
+    return "";
+  }
+};
+
+// Posts one Slack message with statistics on sign-ups and on the alerts that
+// were repeated, and so held back by config/slack-alert-gate.js, since the last
+// summary. If Slack doesn't accept it, the alert counts are kept for the next
+// one. Nothing is posted when there is nothing to report.
 const sendWeeklySlackSummary = async (tenant = "airqo") => {
   try {
     if (
@@ -87,22 +116,14 @@ const sendWeeklySlackSummary = async (tenant = "airqo") => {
       .find({ suppressed: { $gt: 0 } })
       .sort({ suppressed: -1 })
       .lean();
+    const signups = await describeSignups(tenant);
+    const sections = [
+      ...(alerts.length ? [describeAlerts(alerts)] : []),
+      ...(signups ? [signups] : []),
+    ];
+    if (sections.length === 0) return;
+    await postToSlack(`[${constants.ENVIRONMENT}] ${sections.join("\n\n")}`);
     if (alerts.length === 0) return;
-
-    const total = alerts.reduce((sum, a) => sum + a.suppressed, 0);
-    const lines = alerts
-      .slice(0, MAX_LISTED)
-      .map(
-        (a) =>
-          `• ${a.suppressed}x [${a.level}] ${(a.sample || "").slice(0, 160)} (last: ${a.last_at.toISOString()})`,
-      );
-    if (alerts.length > MAX_LISTED) {
-      lines.push(`• and ${alerts.length - MAX_LISTED} more alert(s)`);
-    }
-    await postToSlack(
-      `[${constants.ENVIRONMENT}] Weekly auth-service alert summary: ${alerts.length} alert(s) occurred ` +
-        `${total} more time(s) without being posted here. Full details are in the logs.\n${lines.join("\n")}`,
-    );
 
     await model.bulkWrite(alerts.flatMap(subtractReported));
   } catch (error) {

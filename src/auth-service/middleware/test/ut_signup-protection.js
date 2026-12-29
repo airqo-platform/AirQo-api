@@ -5,9 +5,15 @@ const proxyquire = require("proxyquire").noCallThru();
 const constants = require("@config/constants");
 
 describe("Middleware: signup-protection", () => {
+  let recordSignupEvent;
   let mod, rateLimiter, captcha, resolveTxt, saved, logs;
 
-  const req = (body = {}) => ({ body, originalUrl: "/api/v2/users/register?x=1" });
+  const req = (body = {}) => ({
+    body,
+    headers: { "x-client-ip": "203.0.113.5" },
+    route: { path: "/register" },
+    originalUrl: "/api/v2/users/register?x=1",
+  });
 
   beforeEach(() => {
     saved = {
@@ -18,7 +24,11 @@ describe("Middleware: signup-protection", () => {
     constants.SIGNUP_PROTECTION_MODE = "monitor";
     constants.SIGNUP_CAPTCHA_REQUIRED = false;
     constants.SIGNUP_RISKY_EMAIL_DOMAINS = [];
-    rateLimiter = { signup: sinon.stub().callsFake((q, s, n) => n()) };
+    rateLimiter = {
+      ...require("@middleware/rate-limiter"),
+      signup: sinon.stub().callsFake((q, s, n) => n()),
+    };
+    recordSignupEvent = sinon.stub().resolves();
     captcha = { verify: sinon.stub().callsFake((q, s, n) => n()) };
     resolveTxt = sinon.stub().rejects(new Error("ENODATA"));
     logs = [];
@@ -26,6 +36,7 @@ describe("Middleware: signup-protection", () => {
     mod = proxyquire("@middleware/signup-protection", {
       "@middleware/rate-limiter": rateLimiter,
       "@middleware/captcha": captcha,
+      "@utils/common/signup-tally.util": { recordSignupEvent },
       dns: { promises: { resolveTxt } },
     });
   });
@@ -60,7 +71,7 @@ describe("Middleware: signup-protection", () => {
   describe("signupRateLimit", () => {
     it("delegates to the sign-up limiter when not off", () => {
       const next = sinon.spy();
-      mod.signupRateLimit(req(), {}, next);
+      mod.signupRateLimit(req(), { once: sinon.spy() }, next);
       expect(rateLimiter.signup.calledOnce).to.equal(true);
       expect(next.calledOnce).to.equal(true);
     });

@@ -4,6 +4,7 @@ const rateLimit = require("express-rate-limit");
 const { RedisStore } = require("rate-limit-redis"); // Named import
 const redis = require("@config/redis");
 const constants = require("@config/constants");
+const { recordSignupEvent } = require("@utils/common/signup-tally.util");
 const log4js = require("log4js");
 const logger = log4js.getLogger(`${constants.ENVIRONMENT} -- rate-limiter`);
 
@@ -26,6 +27,26 @@ const whitelistEntries = () => {
   return list.map((entry) => String(entry).trim()).filter(Boolean);
 };
 
+// Addresses inside the cluster or a private network. One of them can stand for
+// many people, when the gateway passes on its own address.
+const INTERNAL_RANGES = [
+  "10.0.0.0/8",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+  "100.64.0.0/10",
+  "127.0.0.0/8",
+  "::1/128",
+  "fc00::/7",
+];
+
+const isInternalIp = (ip) => {
+  try {
+    return rangeCheck(String(ip || "").replace(/^::ffff:/, ""), INTERNAL_RANGES);
+  } catch (error) {
+    return false;
+  }
+};
+
 const isWhitelistedIp = (ip) => {
   if (!ip) return false;
   const candidates = [...new Set([String(ip), String(ip).replace(/^::ffff:/, "")])];
@@ -41,6 +62,9 @@ const isWhitelistedIp = (ip) => {
     }),
   );
 };
+
+// The matched route, not the URL: a caller can write that in endless ways.
+const signupRouteOf = (req) => (req.route && req.route.path) || "unknown";
 
 // The client IP as set by HAProxy (never x-forwarded-for, which clients can
 // inject), falling back to req.ip.
@@ -159,6 +183,8 @@ const createLimiterConfig = (options, useRedis = false) => {
         return next();
       }
 
+      if (typeof options.onBlocked === "function") options.onBlocked(req);
+
       const retryAfter = Math.ceil(options.windowMs / 1000);
 
       logger.warn(`Rate limit exceeded for ${req.ip} on ${options.prefix}`, {
@@ -191,6 +217,10 @@ const createLimiterConfig = (options, useRedis = false) => {
         req.headers["x-client-original-ip"] ||
         req.ip;
       if (isWhitelistedIp(clientIp)) {
+        return true;
+      }
+
+      if (options.skipInternalIps && isInternalIp(clientIp)) {
         return true;
       }
 
@@ -332,8 +362,13 @@ const signupLimiter = createDynamicLimiter({
   monitorOnly: () => constants.SIGNUP_PROTECTION_MODE !== "enforce",
   // Count by client IP only: a bot can rotate its User-Agent freely.
   keyGenerator: (req) => `signup:${trustedClientIp(req)}`,
+  // Limiting a shared internal address would block unrelated people.
+  skipInternalIps: true,
+  onBlocked: (req) =>
+    recordSignupEvent("rate_limit_exceeded", signupRouteOf(req)),
   // stdout, so `kubectl logs` shows it (the app log goes to a file).
-  onMonitor: (req) =>
+  onMonitor: (req) => {
+    recordSignupEvent("rate_limit_exceeded", signupRouteOf(req));
     console.log(
       JSON.stringify({
         tag: "signup-protection",
@@ -341,7 +376,8 @@ const signupLimiter = createDynamicLimiter({
         mode: "monitor",
         path: String(req.originalUrl || req.path || "").split("?")[0],
       }),
-    ),
+    );
+  },
 });
 
 const loginLimiter = createDynamicLimiter({
@@ -486,6 +522,9 @@ module.exports = {
   registration: conditionalRateLimiter(registrationLimiter),
   signup: conditionalRateLimiter(signupLimiter),
   isWhitelistedIp,
+  isInternalIp,
+  trustedClientIp,
+  signupRouteOf,
   passwordReset: conditionalRateLimiter(passwordResetLimiter),
   apiGeneral: conditionalRateLimiter(apiLimiter),
   emailVerification: conditionalRateLimiter(emailVerificationLimiter),
