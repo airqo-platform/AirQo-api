@@ -126,8 +126,23 @@ const removeProtectedUserFields = (body) => {
   return { update, dropped: [...dropped] };
 };
 
+// The saved values of the profile fields that a request sent, plus the user's
+// id: the reply to an update that came without a user's token.
+const pickSentProfileFields = (body, savedUser) => {
+  const saved = savedUser || {};
+  const sent = PROFILE_UPDATE_FIELDS.filter(
+    (field) =>
+      Object.prototype.hasOwnProperty.call(body || {}, field) &&
+      saved[field] !== undefined,
+  );
+  return Object.fromEntries(
+    ["_id", ...sent].map((field) => [field, saved[field]]),
+  );
+};
+
 module.exports = {
   PROTECTED_USER_FIELDS,
   PROFILE_UPDATE_FIELDS,
   removeProtectedUserFields,
+  pickSentProfileFields,
 };

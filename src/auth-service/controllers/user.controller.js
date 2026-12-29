@@ -12,6 +12,9 @@ const analyticsService = require("@services/analytics.service");
 const tokenUtil = require("@utils/token.util");
 const constants = require("@config/constants");
 const { AbstractTokenFactory } = require("@services/atf.service");
+const {
+  pickSentProfileFields,
+} = require("@utils/common/protected-user-fields.util");
 const log4js = require("log4js");
 const UserModel = require("@models/User");
 const OAuthCodeModel = require("@models/OAuthCode");
@@ -869,6 +872,9 @@ const userController = {
       const request = handleRequest(req, next);
       if (!request) return;
       const result = await userUtil.update(request, next);
+      if (result && result.success && result.data && !req.user) {
+        result.data = pickSentProfileFields(req.body, result.data);
+      }
       sendResponse(res, result, "user");
     } catch (error) {
       handleError(error, next);
