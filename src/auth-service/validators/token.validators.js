@@ -37,6 +37,20 @@ function _isDateInFuture(dateStr) {
   return new Date(dateStr) > new Date();
 }
 
+// new Date() turns a day that doesn't exist, such as 30 February, into one that does.
+function _isImpossibleDate(dateStr) {
+  const match = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/.exec(dateStr);
+  if (!match) return false;
+  const [year, month, day] = match.slice(1).map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDate() !== day;
+}
+
+// Impossible dates in the past have always been accepted, so they still are.
+function _isValidExpiry(expires) {
+  if (!_isValidISO8601(expires)) return false;
+  return !(_isImpossibleDate(expires) && _isDateInFuture(expires));
+}
+
 function _mwError(next, msg) {
   return next(new HttpError("Validation Error", httpStatus.BAD_REQUEST, { msg }));
 }
@@ -121,7 +135,7 @@ function _validateTokenCreateItems(items) {
     if ("expires" in item) {
       const exp = item.expires;
       // How far ahead it may be depends on who asks: see createAccessToken.
-      if (!_isValidISO8601(exp)) {
+      if (!_isValidExpiry(exp)) {
         return { msg: "expires must be a valid datetime." };
       }
     }
@@ -152,7 +166,7 @@ function _validateTokenUpdateItems(items) {
       const exp = item.expires;
       // Checked but never saved: updateAccessToken ignores it, so a token read
       // from the API can be sent back as it is.
-      if (!_isValidISO8601(exp)) {
+      if (!_isValidExpiry(exp)) {
         return { msg: "expires must be a valid datetime." };
       }
     }
