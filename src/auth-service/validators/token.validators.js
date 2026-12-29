@@ -120,11 +120,9 @@ function _validateTokenCreateItems(items) {
     }
     if ("expires" in item) {
       const exp = item.expires;
+      // How far ahead it may be depends on who asks: see createAccessToken.
       if (!_isValidISO8601(exp)) {
         return { msg: "expires must be a valid datetime." };
-      }
-      if (_isDateInFuture(exp)) {
-        return { msg: "the date should not be before the current date" };
       }
     }
   }
@@ -152,11 +150,10 @@ function _validateTokenUpdateItems(items) {
   for (const item of items) {
     if ("expires" in item) {
       const exp = item.expires;
+      // Checked but never saved: updateAccessToken ignores it, so a token read
+      // from the API can be sent back as it is.
       if (!_isValidISO8601(exp)) {
         return { msg: "expires must be a valid datetime." };
-      }
-      if (_isDateInFuture(exp)) {
-        return { msg: "the date should not be before the current date" };
       }
     }
     if ("bypass_anomaly_detection" in item) {

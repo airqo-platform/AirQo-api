@@ -133,11 +133,8 @@ describe("Validation Functions", () => {
         .that.equals("expires must be a valid datetime.");
     });
 
-    it("should reject future dates", () => {
-      const result = validateTokenCreate([{ expires: "2050-01-01T00:00:00Z" }]);
-      expect(result)
-        .to.have.property("msg")
-        .that.equals("the date should not be before the current date");
+    it("should accept a date in the future", () => {
+      expect(validateTokenCreate([{ expires: "2050-01-01T00:00:00Z" }])).to.be.undefined;
     });
   });
 
@@ -154,11 +151,8 @@ describe("Validation Functions", () => {
         .that.equals("expires must be a valid datetime.");
     });
 
-    it("should reject future dates", () => {
-      const result = validateTokenUpdate([{ expires: "2050-01-01T00:00:00Z" }]);
-      expect(result)
-        .to.have.property("msg")
-        .that.equals("the date should not be before the current date");
+    it("should accept a date in the future", () => {
+      expect(validateTokenUpdate([{ expires: "2050-01-01T00:00:00Z" }])).to.be.undefined;
     });
 
     it("should accept bypass_anomaly_detection true", () => {

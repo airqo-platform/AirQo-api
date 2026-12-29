@@ -69,7 +69,11 @@ describe("generated OpenAPI spec (auth-service)", () => {
       expect(fits(schema, { email: "jane.doe@example.com" })).to.equal(true);
       expect(fits(schema, { email: "not-an-email" })).to.equal(false);
       expect(fits({ type: "string", format: "uri" }, "example.com")).to.equal(false);
-      expect(fits({ type: "string", format: "date-time" }, "tomorrow")).to.equal(false);
+      const dateTime = { type: "string", format: "date-time" };
+      expect(fits(dateTime, "2028-02-29T23:59:59+03:00")).to.equal(true);
+      ["tomorrow", "2026-01-99T00:00:00.000Z", "2026-02-30T00:00:00.000Z"].forEach((value) =>
+        expect(fits(dateTime, value), value).to.equal(false)
+      );
     });
 
     it("only uses made-up email addresses", () => {

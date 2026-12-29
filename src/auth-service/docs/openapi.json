@@ -37412,6 +37412,11 @@
                   "client_id": {
                     "type": "string",
                     "pattern": "^[0-9a-fA-F]{24}$"
+                  },
+                  "expires": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Optional. When the token stops working. It lasts about 7 months when this is left out, and only an administrator can ask for longer."
                   }
                 },
                 "required": [
@@ -37583,6 +37588,7 @@
             "$ref": "#/components/responses/ServerError"
           }
         },
+        "deprecated": true,
         "description": "`prefix` is a prefix length, such as `/24`, not an address. To block a range of addresses, use `POST /api/v2/users/tokens/blocked-asns` with `cidr_ranges`.",
         "requestBody": {
           "required": true,
@@ -37702,6 +37708,7 @@
             "$ref": "#/components/responses/ServerError"
           }
         },
+        "deprecated": true,
         "description": "`prefixes` lists prefix lengths, such as `/24`, not addresses. To block a range of addresses, use `POST /api/v2/users/tokens/blocked-asns` with `cidr_ranges`.",
         "requestBody": {
           "required": true,
