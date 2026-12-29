@@ -153,6 +153,17 @@ describe("profile and preference updates (in-memory MongoDB)", function () {
         expect(await tallies()).to.deep.equal([]);
       });
 
+      it("recognises the user's own id in capital letters", async () => {
+        const res = await send(
+          "put",
+          `/${version}?id=${me._id}`,
+          { user_id: String(me._id).toUpperCase(), city: "Jinja" },
+          token,
+        );
+        expect(res.status).to.equal(200);
+        expect(await cityOf(me)).to.equal("Jinja");
+      });
+
       it("refuses another user's profile, however it is named", async () => {
         const id = String(other._id);
         for (const [path, body] of [
@@ -267,6 +278,8 @@ describe("profile and preference updates (in-memory MongoDB)", function () {
     const name = (headers) => appOf({ headers });
     expect(name({ "user-agent": "AirQo-Mobile/3.0 (Flutter)" })).to.equal("mobile app");
     expect(name({ origin: "https://platform.airqo.net" })).to.equal("platform.airqo.net");
+    expect(name({ origin: "https://staging-nexus.airqo.net" })).to.equal("staging-nexus.airqo.net");
+    expect(name({ origin: "https://app-17.airqo.net" })).to.equal("another website");
     expect(name({ origin: "http://localhost:3000" })).to.equal("localhost");
     expect(name({ origin: "https://airqo.net.evil.example" })).to.equal("another website");
     expect(name({ "user-agent": "axios/1.7.2" })).to.equal("server or script (axios)");

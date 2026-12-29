@@ -26,6 +26,7 @@ const TARGETS = {
   preferences: (req) => [merged(req).user_id, (req.body || {}).user_id],
 };
 
+const KNOWN_SITES = /^((staging-)?(nexus|platform|analytics|vertex|beacon|ai|airqalibrate|docs)\.|www\.)?airqo\.net$/;
 const KNOWN_CLIENTS = /^(axios|node|undici|python-requests|okhttp|dart|curl|postmanruntime)\b/i;
 
 // A short, fixed set of names, so that callers can't add endless rows.
@@ -35,7 +36,7 @@ const appOf = (req) => {
   const origin = String(req.headers.origin || "").toLowerCase();
   const [, host] = origin.match(/^https?:\/\/([a-z0-9.-]+)(?::\d+)?$/) || [];
   if (host === "localhost") return "localhost";
-  if (host && /^([a-z0-9-]{1,40}\.){0,2}airqo\.net$/.test(host)) return host;
+  if (KNOWN_SITES.test(host)) return host;
   if (origin) return "another website";
   const [, client] = agent.match(KNOWN_CLIENTS) || [];
   return client ? `server or script (${client.toLowerCase()})` : "unknown";
@@ -55,8 +56,9 @@ const checkCaller = (kind) => async (req, res, next) => {
       countWhenSaved(req, res, kind);
       return next();
     }
+    // An id's letters may be in either case.
     const others = TARGETS[kind](req).filter(
-      (id) => id && String(id) !== caller,
+      (id) => id && String(id).toLowerCase() !== caller,
     );
     if (others.length === 0) return next();
 
