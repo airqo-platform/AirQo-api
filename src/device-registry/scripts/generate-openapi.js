@@ -26,6 +26,8 @@
  *    that name a Mongoose model reference a schema built from that model.
  *  - docs/openapi.overrides.json patches what code can't express (e.g. the
  *    CSV upload option of POST /soft/bulk). It is merged in last.
+ *  - scripts/openapi-examples.js then gives every JSON request body without an
+ *    example a made-up one.
  *
  * Safety: the process points MongoDB at a closed local port and exits as soon
  * as the file is written. Loading the routes schedules cron jobs, and nothing
@@ -48,6 +50,7 @@ process.env.NODE_ENV = "production";
 
 const path = require("path");
 const fs = require("fs");
+const { addRequestExamples } = require("./openapi-examples");
 
 const SERVICE_ROOT = path.resolve(__dirname, "..");
 process.chdir(SERVICE_ROOT);
@@ -176,6 +179,26 @@ function toOpenApiPath(expressPath) {
     .replace(/:([A-Za-z0-9_]+)/g, "{$1}")
     .replace(/(.)\/$/, "$1");
 }
+
+// These take the API token in the address; the gateway refuses the
+// Authorization header on them.
+const QUERY_TOKEN_PATHS = /^\/api\/v2\/devices\/(events|measurements|readings)(\/|$)/;
+// A certificate is checked from its public link, and a guest session starts
+// before there is any account.
+const NO_TOKEN_PATHS = new Set([
+  `${BASE_PATH}/learn/certificates/verify/{verification_code}`,
+  `${BASE_PATH}/learn/sessions/anonymous`,
+]);
+
+/**
+ * Stated on every operation, not left to the spec-wide default: Apidog keeps
+ * that default as a setting of the whole project, which several services
+ * share, so its endpoints would offer nowhere to enter a token.
+ */
+const securityFor = (fullPath) => {
+  if (NO_TOKEN_PATHS.has(fullPath)) return [];
+  return QUERY_TOKEN_PATHS.test(fullPath) ? [{ ApiToken: [] }] : [{ JWT: [] }];
+};
 
 function humanize(name) {
   if (!name) return undefined;
@@ -786,6 +809,14 @@ function buildSpec(analyzer) {
           name: "Authorization",
           description: "Send as `Authorization: JWT <token>`.",
         },
+        ApiToken: {
+          type: "apiKey",
+          in: "query",
+          name: "token",
+          description:
+            "The API token of one of your clients, sent as `?token=<token>`. " +
+            "Used by the events, measurements and readings endpoints.",
+        },
       },
       responses: {
         Success: { description: "Successful response." },
@@ -914,6 +945,7 @@ function buildSpec(analyzer) {
               ? `${humanize(entry.name)}: ${humanize(controllerName).toLowerCase()}`
               : `${method.toUpperCase()} ${fullPath}`,
             operationId: id,
+            security: securityFor(fullPath),
             ...(rules.length ? { description: rules.join(" ") } : {}),
             ...(parameters.length ? { parameters } : {}),
             responses: {
@@ -966,6 +998,7 @@ function buildSpec(analyzer) {
   Object.assign(spec.components.schemas, analyzer.componentSchemas());
   ensureArrayItems(spec.components.schemas);
   applyOverrides(spec);
+  addRequestExamples(spec);
 
   spec.tags = [...tags].sort().map((name) => ({ name }));
   spec.paths = Object.fromEntries(
