@@ -32,6 +32,7 @@ path works for every manufacturer.
 from __future__ import annotations
 
 import asyncio
+import html
 import logging
 import re
 from collections import defaultdict
@@ -336,6 +337,24 @@ def build_hourly_data_payload(
 
 # ── HTTP helpers ──────────────────────────────────────────────────────────────
 
+_HTML_PAGE_RE = re.compile(r"\s*<(!doctype\s+html|html)\b", re.IGNORECASE)
+_HTML_TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+
+
+def _body_snippet(response: httpx.Response, limit: int = 300) -> str:
+    """
+    The start of a response body for a log line. An HTML error page (the
+    platform answers a 500 with a styled one) is reduced to its title, so the
+    alert says what went wrong instead of quoting markup.
+    """
+    text = response.text if isinstance(response.text, str) else ""
+    if _HTML_PAGE_RE.match(text):
+        match = _HTML_TITLE_RE.search(text)
+        title = " ".join(html.unescape(match.group(1)).split()) if match else ""
+        return f"HTML page: {title[:limit]}" if title else "HTML page"
+    return text[:limit]
+
+
 def _retry_delay(response: httpx.Response, attempt: int) -> float:
     """Seconds to wait before retrying ``response``: Retry-After if sent, else by status."""
     retry_after = (response.headers or {}).get("Retry-After") if hasattr(response, "headers") else None
@@ -452,7 +471,7 @@ async def _fetch_analytics(
             logger.error(
                 f"[External Sync] {label} HTTP {response.status_code} for "
                 f"{len(body.get('device_names', []))} devices "
-                f"({body.get('startDateTime')} → {body.get('endDateTime')}): {response.text[:300]}"
+                f"({body.get('startDateTime')} → {body.get('endDateTime')}): {_body_snippet(response)}"
             )
             return records, False
         try:
@@ -1022,7 +1041,7 @@ async def fetch_live_feed(
     if response.status_code != 200:
         logger.warning(
             f"[External Feed] HTTP {response.status_code} for {dev.device_name} "
-            f"({dev.network_id}): {response.text[:200]}"
+            f"({dev.network_id}): {_body_snippet(response, 200)}"
         )
         return None, "failed"
     try:

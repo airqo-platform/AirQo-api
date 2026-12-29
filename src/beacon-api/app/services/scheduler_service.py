@@ -1,5 +1,7 @@
 import asyncio
 import logging
+import socket
+from datetime import datetime
 from zoneinfo import ZoneInfo
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.schedulers import SchedulerAlreadyRunningError
@@ -7,7 +9,7 @@ from app.services.thingspeak_sync_service import sync_device_data
 from app.services.external_sync_service import sync_external_device_data, poll_external_feeds
 from app.services.diagnostics.daily import run_daily_diagnostics_async, cleanup_old_daily_diagnostics
 from app.core.config import settings
-from app.db.locks import advisory_lock
+from app.db.locks import claim_run
 from app.db.session import engine
 
 logger = logging.getLogger(__name__)
@@ -16,18 +18,24 @@ logger = logging.getLogger(__name__)
 # and unaffected by host timezone or DST transitions.
 SCHEDULER_TIMEZONE = ZoneInfo(getattr(settings, "SCHEDULER_TIMEZONE", "UTC"))
 
-# PostgreSQL advisory lock key for the nightly sync. Every replica runs its own
-# scheduler, so only the replica that takes this lock runs the job.
-NIGHTLY_SYNC_LOCK_KEY = 820261103001
+# Every replica runs its own scheduler, so every replica fires the nightly sync.
+# Only the replica that claims the night's row in scheduled_job_run runs it.
+NIGHTLY_SYNC_JOB = "nightly_sync"
 
 scheduler = AsyncIOScheduler(timezone=SCHEDULER_TIMEZONE)
 
 async def scheduled_thingspeak_sync():
-    with advisory_lock(engine, NIGHTLY_SYNC_LOCK_KEY) as acquired:
-        if not acquired:
-            logger.info("Nightly sync is already running on another replica; skipping.")
-            return
-        await _run_nightly_sync()
+    run_key = datetime.now(SCHEDULER_TIMEZONE).date().isoformat()
+    try:
+        claimed = await asyncio.to_thread(claim_run, engine, NIGHTLY_SYNC_JOB, run_key, socket.gethostname())
+    except Exception as exc:
+        logger.error(f"Could not claim the nightly sync for {run_key}, so it was not run: {exc}")
+        return
+    if not claimed:
+        logger.info(f"Nightly sync for {run_key} was claimed by another replica; skipping.")
+        return
+    logger.info(f"Claimed the nightly sync for {run_key}.")
+    await _run_nightly_sync()
 
 async def _run_nightly_sync():
     logger.info("Starting scheduled ThingSpeak data sync...")

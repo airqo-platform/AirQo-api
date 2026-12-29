@@ -6,6 +6,13 @@
 
 ## [Unreleased]
 
+### Fix: The nightly sync runs on one replica, and its alerts are readable
+
+Since November every production replica ran the nightly sync at the same time. Each analytics failure reached #notifs-beacon-api twice, and on 2026-11-23 three replicas deadlocked on the retention cleanup. The sync was guarded by a PostgreSQL advisory lock, but production still let two or three replicas take it at once.
+
+- **One replica per night**: each replica now inserts the night's row (`job_name`, `run_key` = the date) into the new `scheduled_job_run` table. The replica whose insert lands runs the sync; the others skip. It is one `INSERT ... ON CONFLICT DO NOTHING`, so nothing has to stay open for the length of the run (`app/db/locks.py: claim_run`). If the replica that claimed a night stops during the run, the next night's 14-day lookback fills the gap. Migration `3094e7abbb71`.
+- **HTML error pages in alerts**: when analytics or the registry feed answers with an HTML error page, the log line now gives the page's title (`HTML page: 500 - Internal Server Error`) instead of 300 characters of markup.
+
 ### Feature: Next steps and data impact on diagnosed issues
 
 Fleet Health and Network Health in Beacon now read as a care plan: what to do next and what a finding means for the data, rather than a list of faults. The state and severity codes are unchanged.

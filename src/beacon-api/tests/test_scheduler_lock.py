@@ -1,10 +1,13 @@
+import asyncio
 import unittest
-from contextlib import contextmanager
+from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
+from sqlalchemy.pool import StaticPool
 
-from app.db.locks import advisory_lock
+from app.db.locks import advisory_lock, claim_run
+from app.models.scheduler import ScheduledJobRun
 from app.services import scheduler_service
 
 
@@ -72,27 +75,77 @@ class AdvisoryLockTests(unittest.TestCase):
         conn.close.assert_called_once()
 
 
-class NightlySyncLockTests(unittest.IsolatedAsyncioTestCase):
-    def _lock(self, acquired: bool):
-        @contextmanager
-        def fake_lock(bind, key):
-            self.assertEqual(key, scheduler_service.NIGHTLY_SYNC_LOCK_KEY)
-            yield acquired
-        return fake_lock
+class ClaimRunTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine("sqlite://")
+        ScheduledJobRun.__table__.create(self.engine)
 
-    async def test_replica_holding_the_lock_runs_the_sync(self):
+    def test_first_claim_wins_and_later_claims_lose(self):
+        self.assertTrue(claim_run(self.engine, "nightly_sync", "2026-12-14", "pod-a"))
+        self.assertFalse(claim_run(self.engine, "nightly_sync", "2026-12-14", "pod-b"))
+        self.assertFalse(claim_run(self.engine, "nightly_sync", "2026-12-14", "pod-a"))
+        with self.engine.connect() as conn:
+            owners = conn.execute(select(ScheduledJobRun.claimed_by)).scalars().all()
+        self.assertEqual(owners, ["pod-a"])
+
+    def test_each_night_and_each_job_is_claimed_separately(self):
+        self.assertTrue(claim_run(self.engine, "nightly_sync", "2026-12-14"))
+        self.assertTrue(claim_run(self.engine, "nightly_sync", "2026-12-15"))
+        self.assertTrue(claim_run(self.engine, "other_job", "2026-12-14"))
+
+
+class NightlySyncClaimTests(unittest.IsolatedAsyncioTestCase):
+    def _claim(self, claimed=True, error=None):
+        calls = []
+
+        def fake_claim(bind, job_name, run_key, owner=None):
+            calls.append((job_name, run_key, owner))
+            if error:
+                raise error
+            return claimed
+        return fake_claim, calls
+
+    async def test_replica_that_claims_the_night_runs_the_sync(self):
         run = AsyncMock()
-        with patch.object(scheduler_service, "advisory_lock", self._lock(True)), \
+        claim, calls = self._claim(True)
+        with patch.object(scheduler_service, "claim_run", claim), \
                 patch.object(scheduler_service, "_run_nightly_sync", run):
             await scheduler_service.scheduled_thingspeak_sync()
         run.assert_awaited_once()
+        self.assertEqual(len(calls), 1)
+        job_name, run_key, owner = calls[0]
+        self.assertEqual(job_name, scheduler_service.NIGHTLY_SYNC_JOB)
+        self.assertEqual(run_key, datetime.now(scheduler_service.SCHEDULER_TIMEZONE).date().isoformat())
+        self.assertTrue(owner)
 
     async def test_other_replicas_skip_the_sync(self):
         run = AsyncMock()
-        with patch.object(scheduler_service, "advisory_lock", self._lock(False)), \
+        claim, _ = self._claim(False)
+        with patch.object(scheduler_service, "claim_run", claim), \
                 patch.object(scheduler_service, "_run_nightly_sync", run):
             await scheduler_service.scheduled_thingspeak_sync()
         run.assert_not_awaited()
+
+    async def test_a_failed_claim_skips_the_sync_and_logs_an_error(self):
+        run = AsyncMock()
+        claim, _ = self._claim(error=RuntimeError("database unreachable"))
+        with patch.object(scheduler_service, "claim_run", claim), \
+                patch.object(scheduler_service, "_run_nightly_sync", run), \
+                self.assertLogs(scheduler_service.logger, level="ERROR"):
+            await scheduler_service.scheduled_thingspeak_sync()
+        run.assert_not_awaited()
+
+    async def test_two_replicas_firing_together_run_the_sync_once(self):
+        engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        ScheduledJobRun.__table__.create(engine)
+        run = AsyncMock()
+        with patch.object(scheduler_service, "engine", engine), \
+                patch.object(scheduler_service, "_run_nightly_sync", run):
+            await asyncio.gather(
+                scheduler_service.scheduled_thingspeak_sync(),
+                scheduler_service.scheduled_thingspeak_sync(),
+            )
+        run.assert_awaited_once()
 
 
 if __name__ == "__main__":

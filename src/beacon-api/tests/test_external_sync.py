@@ -278,6 +278,32 @@ class TestFetchRawData(unittest.TestCase):
         self.assertFalse(ok)
         self.assertEqual(records, [])
 
+    def test_html_error_page_is_logged_by_its_title(self):
+        # What the platform sent on 2026-12-12, which reached Slack as markup.
+        page = (
+            "<!DOCTYPE html>\n<html>\n<head>\n<title>500 - Internal Server Error</title>\n"
+            "<style> * { margin: 0; padding: 0; box-sizing: border-box; } body { font-family: "
+            "-apple-system, BlinkMacSystemFont; background: #f5f7fa; }</style>\n</head><body>...</body></html>"
+        )
+        client = MagicMock()
+        client.post = AsyncMock(return_value=_response(500, text=page))
+        payload = {"network": "airqo", "device_names": ["a", "b"],
+                   "startDateTime": "2026-12-01T00:00:00Z", "endDateTime": "2026-12-07T23:59:59Z"}
+        with self.assertLogs(ext.logger, level="ERROR") as logs:
+            self._run(ext.fetch_hourly_data(client, payload, {}, {}, max_retries=1))
+        message = logs.records[-1].getMessage()
+        self.assertTrue(message.endswith("data-download HTTP 500 for 2 devices "
+                                         "(2026-12-01T00:00:00Z → 2026-12-07T23:59:59Z): "
+                                         "HTML page: 500 - Internal Server Error"), message)
+        self.assertNotIn("<", message)
+
+    def test_body_snippet_keeps_non_html_bodies(self):
+        body = '{"message":"Rate limit exceeded","status":"error"}'
+        self.assertEqual(ext._body_snippet(_response(429, text=body)), body)
+        self.assertEqual(ext._body_snippet(_response(500, text="x" * 500)), "x" * 300)
+        self.assertEqual(ext._body_snippet(_response(500, text="<html><body>oops</body></html>")), "HTML page")
+        self.assertEqual(ext._body_snippet(_response(502, text="")), "")
+
 
 class TestOrchestrator(_DbTestCase):
     def setUp(self):

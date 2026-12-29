@@ -59,3 +59,4 @@ from app.models.collocation import (
     CollocationSessionResult,
     CollocationDeviceResult,
 )
+from app.models.scheduler import ScheduledJobRun
