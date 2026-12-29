@@ -375,8 +375,9 @@ const _incrementUsageCounters = (userId) => {
   ]).catch(() => {});
 };
 
-// Name under which our own services are limited; never stored on a token.
-const INTERNAL_TIER = "Internal";
+// Stands for our own services' limits. A Symbol, so that no `tier` stored on a
+// token can ever match it.
+const INTERNAL_TIER = Symbol("internal service");
 const _limitsFor = (tier) =>
   tier === INTERNAL_TIER
     ? INTERNAL_SERVICE_LIMITS
@@ -435,8 +436,10 @@ const checkMonthlyRateLimit = async (userId, tier) => {
 /**
  * True when the client is one of our own services and still within its
  * internal limit. Only called once a request is over its plan's limit, so
- * ordinary requests cost no extra read. The service has its own counter: it
- * neither uses up nor is held back by its owner's other clients.
+ * ordinary requests cost no extra read. Requests count towards the plan first,
+ * which the owner's clients share; only what exceeds it counts towards the
+ * service's own limit, which no other client uses. While Redis is down, both
+ * are counted per process, so the totals can exceed them.
  */
 const _withinInternalLimit = async (clientId, check, period) => {
   try {
@@ -468,6 +471,7 @@ const _keepWithinPlan = (update, tokenRecord) => {
     if (key === "tier" || key.startsWith("scopes.")) delete update[key];
   }
   const current = tokenRecord.scopes || [];
+  // Unrestricted until now, so any list gives less access, not more.
   if (update.scopes === undefined || current.length === 0) return;
   const allowed = new Set([
     ...current,

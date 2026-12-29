@@ -390,6 +390,25 @@ describe("client-level security exemptions", function () {
       expect(await statuses(4)).to.deep.equal([200, 200, 200, 429]);
     });
 
+    it("each have a limit of their own, even with the same owner", async () => {
+      constants.ENABLE_TOKEN_RATE_LIMITING = true;
+      await grant({ internal_service: true });
+      const other = await ClientModel("airqo").create({ user_id: owner._id, name: "Other", isActive: true });
+      await AccessTokenModel("airqo").create({ client_id: other._id, name: "o", token: "OTHER", expires: new Date(Date.now() + DAY) });
+      await ClientExemptionModel("airqo").create({ client_id: other._id, owner_id: owner._id, reason: "x", internal_service: true });
+      expect(await statuses(6)).to.deep.equal([200, 200, 200, 200, 200, 429]);
+      expect(await statuses(4, "OTHER")).to.deep.equal([200, 200, 200, 429]);
+    });
+
+    it("can't be imitated by a tier stored on the token", async () => {
+      constants.ENABLE_TOKEN_RATE_LIMITING = true;
+      for (const tier of ["Internal", "Symbol(internal service)"]) {
+        tokenUtil.__get__("_rlMemoryStore").clear();
+        await AccessTokenModel("airqo").collection.updateOne({ token }, { $set: { tier } });
+        expect(await statuses(3)).to.deep.equal([200, 200, 429]);
+      }
+    });
+
     it("fall back to the plan's limit when the setting can't be read", async () => {
       constants.ENABLE_TOKEN_RATE_LIMITING = true;
       await grant({ internal_service: true });
