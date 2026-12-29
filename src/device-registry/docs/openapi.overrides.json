@@ -4,6 +4,18 @@
     "description": "Imports up to 500 devices in one request, either as a JSON `devices` array or as an uploaded CSV file. Responds with 207 and one result per row, so successes and failures can be told apart without retrying the whole batch.",
     "requestBody": {
       "content": {
+        "application/json": {
+            "example": {
+              "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+              "devices": [
+                {
+                  "long_name": "Example device 01",
+                  "network": "airqo",
+                  "serial_number": "EXAMPLE-0001"
+                }
+              ]
+            }
+          },
         "multipart/form-data": {
           "schema": {
             "type": "object",
@@ -54,6 +66,1041 @@
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/grids": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "shape": {
+                "properties": {
+                  "coordinates": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "description": "GeoJSON coordinates as [longitude, latitude]. A Polygon is a list of rings; each ring has at least 4 points and ends where it starts."
+                  }
+                }
+              }
+            }
+          },
+          "example": {
+            "name": "Example name",
+            "shape": {
+              "type": "Polygon",
+              "coordinates": [
+                [
+                  [
+                    32.55,
+                    0.3
+                  ],
+                  [
+                    32.65,
+                    0.3
+                  ],
+                  [
+                    32.65,
+                    0.38
+                  ],
+                  [
+                    32.55,
+                    0.38
+                  ],
+                  [
+                    32.55,
+                    0.3
+                  ]
+                ]
+              ]
+            },
+            "admin_level": "country"
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/grids/{grid_id}/shape": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "shape": {
+                "properties": {
+                  "coordinates": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {}
+                    },
+                    "description": "GeoJSON coordinates as [longitude, latitude]. A Polygon is a list of rings; each ring has at least 4 points and ends where it starts."
+                  }
+                }
+              }
+            }
+          },
+          "example": {
+            "shape": {
+              "type": "Polygon",
+              "coordinates": [
+                [
+                  [
+                    32.55,
+                    0.3
+                  ],
+                  [
+                    32.65,
+                    0.3
+                  ],
+                  [
+                    32.65,
+                    0.38
+                  ],
+                  [
+                    32.55,
+                    0.38
+                  ],
+                  [
+                    32.55,
+                    0.3
+                  ]
+                ]
+              ]
+            },
+            "confirm_update": true,
+            "update_reason": "Correcting the boundary"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/locations": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "name": "Example_name",
+            "location": {
+              "type": "Polygon",
+              "coordinates": [
+                [
+                  [
+                    32.55,
+                    0.3
+                  ],
+                  [
+                    32.65,
+                    0.3
+                  ],
+                  [
+                    32.65,
+                    0.38
+                  ],
+                  [
+                    32.55,
+                    0.38
+                  ],
+                  [
+                    32.55,
+                    0.3
+                  ]
+                ]
+              ]
+            },
+            "admin_level": "village"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/activities/deploy": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "height": 3,
+            "isPrimaryInLocation": true,
+            "network": "airqo",
+            "mountType": "pole",
+            "powerType": "solar",
+            "site_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+            "deployment_type": "static"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/activities/deploy-owned": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+            "height": 3,
+            "isPrimaryInLocation": true,
+            "network": "airqo",
+            "mountType": "pole",
+            "powerType": "solar",
+            "site_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+            "deployment_type": "static"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/activities/deploy/static": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "height": 3,
+            "isPrimaryInLocation": true,
+            "network": "airqo",
+            "mountType": "pole",
+            "powerType": "solar",
+            "site_id": "64a1f0c2e4b0a1b2c3d4e5f6"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/activities/deploy/mobile": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "height": 3,
+            "isPrimaryInLocation": true,
+            "network": "airqo",
+            "mountType": "vehicle",
+            "powerType": "alternator",
+            "grid_id": "64a1f0c2e4b0a1b2c3d4e5f6"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/activities/deploy/batch": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": [
+            {
+              "deviceName": "example_device_01",
+              "deployment_type": "static",
+              "date": "2026-01-01T00:00:00.000Z",
+              "height": 3,
+              "isPrimaryInLocation": true,
+              "network": "airqo",
+              "mountType": "pole",
+              "powerType": "solar",
+              "site_name": "Example site",
+              "latitude": 0.34762,
+              "longitude": 32.58253
+            }
+          ]
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/aqi-ranges": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "ranges": {
+                "type": "array",
+                "minItems": 6,
+                "maxItems": 6,
+                "description": "All six categories, in order. Each starts where the previous one ends; the last has no maximum.",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "max_value",
+                    "color",
+                    "label"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "moderate",
+                        "u4sg",
+                        "unhealthy",
+                        "very_unhealthy",
+                        "hazardous"
+                      ]
+                    },
+                    "max_value": {
+                      "type": "number",
+                      "nullable": true
+                    },
+                    "color": {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "color_name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "example": {
+            "admin_secret": "example admin secret",
+            "ranges": [
+              {
+                "key": "good",
+                "max_value": 9.1,
+                "color": "#34C759",
+                "label": "Good"
+              },
+              {
+                "key": "moderate",
+                "max_value": 35.49,
+                "color": "#ECAA06",
+                "label": "Moderate"
+              },
+              {
+                "key": "u4sg",
+                "max_value": 55.49,
+                "color": "#FF851F",
+                "label": "Unhealthy for Sensitive Groups"
+              },
+              {
+                "key": "unhealthy",
+                "max_value": 125.49,
+                "color": "#F7453C",
+                "label": "Unhealthy"
+              },
+              {
+                "key": "very_unhealthy",
+                "max_value": 225.49,
+                "color": "#AC5CD9",
+                "label": "Very Unhealthy"
+              },
+              {
+                "key": "hazardous",
+                "max_value": null,
+                "color": "#D95BA3",
+                "label": "Hazardous"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/bulk": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "deviceIds": [
+              "64a1f0c2e4b0a1b2c3d4e5f6"
+            ],
+            "updateData": {
+              "description": "A short description of this item"
+            }
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/sites/bulk": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "updateData": {
+                "type": "object",
+                "description": "Only `groups` and `site_category` can be updated in bulk.",
+                "properties": {
+                  "groups": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "site_category": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "example": {
+            "siteIds": [
+              "64a1f0c2e4b0a1b2c3d4e5f6"
+            ],
+            "updateData": {
+              "groups": [
+                "example-group"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/bulk-update-jobs": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "name": "Example name",
+            "filter": {
+              "network": "airqo"
+            },
+            "updateData": {
+              "description": "A short description of this item"
+            },
+            "dryRun": true
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/bulk-update-jobs/{jobId}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "description": "A short description of this item",
+            "dryRun": true
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/learn/admin/lessons/{lesson_id}/activities": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "type": "quiz",
+            "order": 1,
+            "payload": {
+              "format": "single_choice",
+              "question": "Which particles does PM2.5 describe?",
+              "options": [
+                "Fine particles",
+                "Large dust grains"
+              ],
+              "correct_index": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "PATCH /api/v2/devices/learn/admin/activities/{activity_id}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "type": "quiz",
+            "order": 1,
+            "payload": {
+              "format": "single_choice",
+              "question": "Which particles does PM2.5 describe?",
+              "options": [
+                "Fine particles",
+                "Large dust grains"
+              ],
+              "correct_index": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/tips": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "title": "Example title",
+            "tag_line": "Good air today",
+            "description": "A short description of this item",
+            "image": "https://example.com/image.png",
+            "aqi_category": {
+              "min": 0,
+              "max": 9.1
+            }
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/tips/bulk": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "updates": [
+              {
+                "aqi_category": {
+                  "min": 0,
+                  "max": 9.1
+                },
+                "tips": [
+                  {
+                    "title": "Example title",
+                    "tag_line": "Good air today",
+                    "description": "A short description of this item",
+                    "image": "https://example.com/image.png"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/forecasts": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "device_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+            "site_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+            "forecast_created_at": "2026-01-01T00:00:00.000Z",
+            "model_version": "v1.0.0",
+            "values": [
+              {
+                "time": "2026-01-02T00:00:00.000Z",
+                "forecast_horizon": 24,
+                "pm2_5": {
+                  "value": 18.4,
+                  "confidence_lower": 14.1,
+                  "confidence_upper": 22.7
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/events": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": [
+            {
+              "device": "example_device_01",
+              "device_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+              "site_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+              "network": "airqo",
+              "time": "2026-01-01T00:00:00.000Z",
+              "frequency": "hourly",
+              "pm2_5_raw_value": 18.4,
+              "pm2_5_calibrated_value": 16.9,
+              "pm10_raw_value": 27.3,
+              "pm10_calibrated_value": 25.8
+            }
+          ]
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/events/transform": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": [
+            {
+              "device": "example_device_01",
+              "device_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+              "site_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+              "network": "airqo",
+              "time": "2026-01-01T00:00:00.000Z",
+              "frequency": "hourly",
+              "pm2_5_raw_value": 18.4,
+              "pm2_5_calibrated_value": 16.9,
+              "pm10_raw_value": 27.3,
+              "pm10_calibrated_value": 25.8
+            }
+          ]
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/events/transmit/single": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "time": "2026-01-01T00:00:00.000Z",
+            "s1_pm2_5": "18.4",
+            "s1_pm10": "27.3",
+            "s2_pm2_5": "18.9",
+            "s2_pm10": "26.8"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/events/transmit/bulk": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": [
+            {
+              "time": "2026-01-01T00:00:00.000Z",
+              "s1_pm2_5": "18.4",
+              "s1_pm10": "27.3",
+              "s2_pm2_5": "18.9",
+              "s2_pm10": "26.8"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/network-status": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "checked_at": "2026-01-01T00:00:00.000Z",
+            "total_deployed_devices": 100,
+            "not_transmitting_devices_count": 10,
+            "not_transmitting_percentage": 10,
+            "status": "OK",
+            "message": "10 of 100 devices are not transmitting",
+            "threshold_exceeded": false,
+            "threshold_value": 35
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/network-coverage/registry": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              }
+            }
+          },
+          "example": {
+            "name": "Example monitor",
+            "country": "Uganda",
+            "latitude": 0.34762,
+            "longitude": 32.58253,
+            "city": "Kampala",
+            "type": "LCS",
+            "status": "active"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/network-coverage/cities": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "city": "Example city",
+            "country": "Uganda",
+            "population": 100000
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/sdg/pm-annual/cities": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "city_id": "example-city",
+            "name": "Example city",
+            "country": "UG",
+            "population": 100000,
+            "pop_weight": 0.5,
+            "year": 2025
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/metadata/routes/directions": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "origin_latitude": 0.34762,
+            "origin_longitude": 32.58253,
+            "destination_latitude": 0.05124,
+            "destination_longitude": 32.46372
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/metadata/routes/nearest-locations": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "polyline": [
+              {
+                "lat": 0.34762,
+                "lng": 32.58253
+              },
+              {
+                "lat": 0.05124,
+                "lng": 32.46372
+              }
+            ],
+            "radius": 1
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/cohorts/filterNonPrivateDevices": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "device_ids": [
+              "64a1f0c2e4b0a1b2c3d4e5f6"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/grids/filterNonPrivateSites": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "site_ids": [
+              "64a1f0c2e4b0a1b2c3d4e5f6"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/learn/progress/lessons/{lesson_id}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "furthest_activity_index": 1,
+            "completed": false,
+            "quiz_attempts": [
+              {
+                "activity_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+                "format": "single_choice",
+                "selected_index": 0
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/kya/quizzes/questions/{question_id}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "title": "Example title"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/transfer": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "device_name": "example_device_01",
+            "from_user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+            "to_user_id": "64a1f0c2e4b0a1b2c3d4e5f7"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/activities/decommission": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "date": {
+                "description": "When it happened: not in the future and not more than one month ago. Change the sample date before sending."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/activities/maintain": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "date": {
+                "description": "When it happened: not in the future and not more than one month ago. Change the sample date before sending."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/activities/recall": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "date": {
+                "description": "When it happened: not in the future and not more than one month ago. Change the sample date before sending."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "description": "A short description of this item"
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/soft": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "description": "A short description of this item"
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/cohorts/{cohort_id}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "description": "A short description of this item"
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/locations": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "description": "A short description of this item"
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/sites": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "name": "Example name"
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/cohorts/public/config": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "admin_secret": "example admin secret",
+            "devices_per_grid": 5
+          }
+        }
+      }
+    }
+  },
+  "PATCH /api/v2/devices/learn/admin/courses/{course_id}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "title": "Example title"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/kya/progress": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "active_task": {
+                "type": "integer",
+                "description": "Position of the task the user has reached."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/kya/progress/{progress_id}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "active_task": {
+                "type": "integer",
+                "description": "Position of the task the user has reached."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/kya/progress/sync/{user_id}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "kya_user_progress": {
+                "items": {
+                  "properties": {
+                    "active_task": {
+                      "type": "integer",
+                      "description": "Position of the task the user has reached."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/kya/quizzes/progress": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "active_question": {
+                "type": "integer",
+                "description": "Position of the question the user has reached."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/devices/kya/quizzes/progress/{progress_id}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "active_question": {
+                "type": "integer",
+                "description": "Position of the question the user has reached."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/kya/quizzes/progress/sync/{user_id}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "properties": {
+              "kya_quiz_user_progress": {
+                "items": {
+                  "properties": {
+                    "active_question": {
+                      "type": "integer",
+                      "description": "Position of the question the user has reached."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "name": "example_device_01"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/devices/soft": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "name": "example_device_01"
           }
         }
       }
