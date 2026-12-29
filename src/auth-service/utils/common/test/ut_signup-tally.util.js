@@ -29,9 +29,16 @@ describe("sign-up counts and weekly summary (in-memory MongoDB)", function () {
   let original;
 
   const model = () => SignupTallyModel("airqo");
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
   const saved = async (event) =>
     (await model().find({ event }).lean()).reduce((sum, r) => sum + r.count, 0);
+  // Counting isn't awaited by the request, so wait for the total to be reached.
+  const expectSaved = async (event, expected) => {
+    const deadline = Date.now() + 10000;
+    while ((await saved(event)) < expected && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(await saved(event)).to.equal(expected);
+  };
   const add = (daysAgo, event, detail, count, peak) => {
     const day = moment.utc().startOf("day").subtract(daysAgo, "days").toDate();
     return model().create({
@@ -79,7 +86,6 @@ describe("sign-up counts and weekly summary (in-memory MongoDB)", function () {
       const res = await request(app).post("/registerUser").set("x-client-ip", ip).send({});
       statuses.push(res.status);
     }
-    await settle();
     return statuses;
   };
 
@@ -94,6 +100,13 @@ describe("sign-up counts and weekly summary (in-memory MongoDB)", function () {
     expect(rows[0]).to.include({ count: 20, peak: 19, detail: "/register" });
   });
 
+  it("keeps long domains that start the same apart", async () => {
+    const start = `${"a".repeat(60)}.${"b".repeat(60)}`;
+    await recordSignupEvent("risky_email_domain", `${start}.one.example`);
+    await recordSignupEvent("risky_email_domain", `${start}.two.example`);
+    expect(await model().countDocuments({})).to.equal(2);
+  });
+
   it("never fails a sign-up when counting fails", async () => {
     sinon.stub(model(), "updateOne").rejects(new Error("down"));
     await recordSignupEvent("signup_attempt", "/register");
@@ -105,9 +118,9 @@ describe("sign-up counts and weekly summary (in-memory MongoDB)", function () {
     const max = constants.SIGNUP_RATE_LIMIT_MAX;
     const statuses = await signUp("203.0.113.61", max + 2);
     expect(statuses.filter((s) => s === 429)).to.have.length(2);
-    expect(await saved("signup_attempt")).to.equal(max + 2);
-    expect(await saved("rate_limit_exceeded")).to.equal(2);
-    expect(await saved("captcha_missing")).to.equal(max);
+    await expectSaved("signup_attempt", max + 2);
+    await expectSaved("rate_limit_exceeded", 2);
+    await expectSaved("captcha_missing", max);
     const { peak } = await model().findOne({ event: "signup_attempt" }).lean();
     expect(peak).to.equal(max + 2);
   });
@@ -119,7 +132,8 @@ describe("sign-up counts and weekly summary (in-memory MongoDB)", function () {
       const statuses = await signUp(ip, times);
       expect(statuses.every((s) => s === 201)).to.equal(true);
     }
-    expect(await saved("internal_address")).to.equal(times * 2);
+    await expectSaved("internal_address", times * 2);
+    await expectSaved("signup_attempt", times * 2);
   });
 
   it("summarises the last seven full days only", async () => {

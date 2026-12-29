@@ -8,13 +8,14 @@ const logger = log4js.getLogger(`${constants.ENVIRONMENT} -- signup-tally-util`)
 const TENANT = "airqo";
 const DAYS = 7;
 const MAX_DOMAINS = 10;
+const MAX_DETAIL = 253; // The longest a domain name can be.
 
 // Adds one to today's count for an event. Never throws, so that a sign-up can't
 // fail because of it.
 const recordSignupEvent = async (event, detail = "", { peak } = {}) => {
   try {
     const day = moment.utc().startOf("day");
-    const key = String(detail).slice(0, 100);
+    const key = String(detail).slice(0, MAX_DETAIL);
     await SignupTallyModel(TENANT).updateOne(
       { _id: `${day.format("YYYY-MM-DD")}|${event}|${key}` },
       {
