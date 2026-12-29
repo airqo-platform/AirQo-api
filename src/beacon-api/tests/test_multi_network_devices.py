@@ -258,14 +258,15 @@ class TestDeviceSyncRefreshesSites(unittest.TestCase):
     def _run(self, device_sync, site_result=None):
         import asyncio
         from app.api.v1 import devices as devices_api
+        from app.services import device_sync_runner
 
         calls = []
         device_sync.side_effect = device_sync.side_effect or (lambda *a: calls.append("devices"))
         site_result = site_result or {"success": True, "message": "ok"}
         site_sync = AsyncMock(side_effect=lambda *a: calls.append("sites") or site_result)
-        with patch.object(devices_api, "SessionLocal", MagicMock()), \
+        with patch.object(device_sync_runner, "SessionLocal", MagicMock()), \
                 patch.object(device_service, "sync_devices", device_sync), \
-                patch.object(devices_api.site_service, "sync_sites", site_sync):
+                patch.object(device_sync_runner.site_service, "sync_sites", site_sync):
             asyncio.run(devices_api._run_sync_devices("token"))
         return calls, site_sync
 
@@ -278,7 +279,7 @@ class TestDeviceSyncRefreshesSites(unittest.TestCase):
         site_sync.assert_awaited_once()
 
     def test_returned_site_sync_failure_is_logged_as_error(self):
-        with self.assertLogs("app.api.v1.devices", level="ERROR") as logs:
+        with self.assertLogs("app.services.device_sync_runner", level="ERROR") as logs:
             self._run(AsyncMock(), {"success": False, "message": "Platform API returned HTTP 401 on page 1"})
         self.assertIn("Sync after device sync failed", logs.output[0])
 
