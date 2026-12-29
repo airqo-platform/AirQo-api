@@ -133,11 +133,22 @@ describe("Validation Functions", () => {
         .that.equals("expires must be a valid datetime.");
     });
 
-    it("should reject future dates", () => {
-      const result = validateTokenCreate([{ expires: "2050-01-01T00:00:00Z" }]);
-      expect(result)
-        .to.have.property("msg")
-        .that.equals("the date should not be before the current date");
+    it("should accept a date in the future", () => {
+      expect(validateTokenCreate([{ expires: "2050-01-01T00:00:00Z" }])).to.be.undefined;
+    });
+
+    it("should reject a future date that doesn't exist", () => {
+      for (const expires of ["2050-02-30T00:00:00Z", "2049-02-29", "2050-04-31T10:00:00+03:00"]) {
+        expect(validateTokenCreate([{ expires }]))
+          .to.have.property("msg")
+          .that.equals("expires must be a valid datetime.");
+      }
+    });
+
+    it("should accept a leap day, a UTC offset and past dates as before", () => {
+      for (const expires of ["2052-02-29T00:00:00Z", "2050-01-01T01:00:00+03:00", "2023-02-30T00:00:00Z"]) {
+        expect(validateTokenCreate([{ expires }])).to.be.undefined;
+      }
     });
   });
 
@@ -154,11 +165,22 @@ describe("Validation Functions", () => {
         .that.equals("expires must be a valid datetime.");
     });
 
-    it("should reject future dates", () => {
-      const result = validateTokenUpdate([{ expires: "2050-01-01T00:00:00Z" }]);
-      expect(result)
-        .to.have.property("msg")
-        .that.equals("the date should not be before the current date");
+    it("should accept a date in the future", () => {
+      expect(validateTokenUpdate([{ expires: "2050-01-01T00:00:00Z" }])).to.be.undefined;
+    });
+
+    it("should reject a future date that doesn't exist", () => {
+      for (const expires of ["2050-02-30T00:00:00Z", "2049-02-29", "2050-04-31T10:00:00+03:00"]) {
+        expect(validateTokenUpdate([{ expires }]))
+          .to.have.property("msg")
+          .that.equals("expires must be a valid datetime.");
+      }
+    });
+
+    it("should accept a leap day, a UTC offset and past dates as before", () => {
+      for (const expires of ["2052-02-29T00:00:00Z", "2050-01-01T01:00:00+03:00", "2023-02-30T00:00:00Z"]) {
+        expect(validateTokenUpdate([{ expires }])).to.be.undefined;
+      }
     });
 
     it("should accept bypass_anomaly_detection true", () => {
