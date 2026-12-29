@@ -308,9 +308,10 @@ const listIpSpread = async (exemptClients, tenant = "airqo") => {
 /**
  * While plan limits are not enforced, nothing is refused, so this estimates
  * from the usage counters which clients would have been: those that made more
- * calls in some hour of the last seven full UTC days than their plan allows,
- * busiest first. Our own services marked as internal are left out. Owners'
- * clients share one allowance, which this doesn't add up, so it is a minimum.
+ * calls in some hour of the last seven full UTC days than their current plan
+ * allows, busiest first. Our own services marked as internal are left out.
+ * Owners' clients share one allowance, which this doesn't add up, so it can
+ * miss some.
  */
 const listOverPlan = async (exemptClients, tenant = "airqo") => {
   if (constants.ENABLE_TOKEN_RATE_LIMITING) return [];

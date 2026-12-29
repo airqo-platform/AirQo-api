@@ -300,9 +300,10 @@ const sendWeeklyBypassDigest = async (tenant = "airqo") => {
   const ipSpread = await clientExemptionUtil
     .listIpSpread(exemptClients || [], tenant)
     .catch(unavailable("IP usage"));
-  // Informative only: like internal services, it isn't sent on its own.
-  const overPlan = await clientExemptionUtil
-    .listOverPlan(exemptClients || [], tenant)
+  // Informative only: like internal services, it isn't sent on its own. Without
+  // the exempt clients, our internal services would wrongly be listed.
+  const overPlan = exemptClients && await clientExemptionUtil
+    .listOverPlan(exemptClients, tenant)
     .catch(unavailable("usage above plan limits"));
   // Marking our own services as internal is a standing setting, not a security
   // bypass to review, so on its own it doesn't call for a report.

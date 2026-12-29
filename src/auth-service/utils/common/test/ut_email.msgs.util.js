@@ -580,7 +580,7 @@ describe("email.msgs", () => {
         client_name: `<c${i}>`, tier: "Free", limit: 100, hours: 5, max_calls: 340, calls_over: 1,
       }));
       const result = msgs.bypassReportDigest({ overPlan });
-      expect(result).to.include("not enforced here yet").and.include("up to 340 requests in one hour");
+      expect(result).to.include("not enforced here yet").and.include("up to 340 requests in one hour").and.include("This is an estimate");
       expect(result).to.include("&lt;c9&gt;").and.include("and 2 more client(s)").and.not.include("c10");
       expect(msgs.bypassReportDigest({ overPlan: null })).to.include("could not be loaded");
     });

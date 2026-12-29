@@ -1069,7 +1069,9 @@ module.exports = {
       ? `
         <p>
           Request limits are not enforced here yet. If they were, these clients would have been refused in
-          the last 7 days. If one of them is our own service, mark it as internal before turning the limits on.
+          the last 7 days. This is an estimate: it uses each client's current plan, and can miss clients that
+          share one owner's allowance. If one of them is our own service, mark it as internal before turning the
+          limits on.
         </p>
         <ul>${overPlanRows}${moreOverPlan > 0 ? `<li>and ${moreOverPlan} more client(s)</li>` : ""}</ul>`
       : "";

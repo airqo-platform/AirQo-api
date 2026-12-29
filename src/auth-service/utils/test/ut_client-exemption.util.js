@@ -758,6 +758,13 @@ describe("client-level security exemptions", function () {
           await job.sendWeeklyBypassDigest("airqo");
           expect(sent().overPlan[0]).to.include({ client_name: "Partner", max_calls: 5000 });
         });
+
+        it("reports them as unavailable when internal services can't be told apart", async () => {
+          await use(client._id, 1, { 3: 5000 });
+          job.__set__("clientExemptionUtil", { ...exemption, listExemptClients: sinon.stub().rejects(new Error("down")) });
+          await job.sendWeeklyBypassDigest("airqo");
+          expect(sent()).to.include({ exemptClients: null, overPlan: null });
+        });
       });
 
       it("summarises a week of use from many IPs per exempt client", async () => {
