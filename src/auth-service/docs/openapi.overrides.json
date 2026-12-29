@@ -2,7 +2,7 @@
   "$comment": "Hand-maintained patches merged into docs/openapi.json by `npm run openapi:generate`, for what the code can't express. Keys are \"<METHOD> <full path>\". Objects merge deeply, other values replace, and null removes a key. An override for an operation that no longer exists fails generation.",
   "PATCH /api/v2/users/clients/{client_id}/exemptions": {
     "summary": "Clients: update security exemptions",
-    "description": "Admin only. Grants, changes or revokes the security exemptions of an API client; they apply to every token the client has or creates. Send at least one exemption field; the ones left out don't change. A reason is required when granting. Granting without an end date means the exemption has none. This does not lift an existing token suspension.",
+    "description": "Admin only. Grants, changes or revokes the security exemptions of an API client; they apply to every token the client has or creates. Send at least one exemption field; the ones left out don't change. A reason is required when granting. Granting without an end date means the exemption has none. This does not lift an existing token suspension. `internal_service` marks one of our own services: once its plan's request limit is used up, it continues on a separate, higher internal limit.",
     "requestBody": {
       "required": true,
       "content": {
@@ -57,7 +57,8 @@
                             "enum": [
                               "bypass_anomaly_detection",
                               "bypass_compromise_detection",
-                              "bypass_ip_blacklist"
+                              "bypass_ip_blacklist",
+                              "internal_service"
                             ]
                           },
                           "expires_at": {
@@ -123,7 +124,8 @@
                               "enum": [
                                 "bypass_anomaly_detection",
                                 "bypass_compromise_detection",
-                                "bypass_ip_blacklist"
+                                "bypass_ip_blacklist",
+                                "internal_service"
                               ]
                             },
                             "expires_at": {
@@ -241,7 +243,8 @@
                               "enum": [
                                 "bypass_anomaly_detection",
                                 "bypass_compromise_detection",
-                                "bypass_ip_blacklist"
+                                "bypass_ip_blacklist",
+                                "internal_service"
                               ]
                             },
                             "expires_at": {
@@ -264,7 +267,8 @@
                               "enum": [
                                 "bypass_anomaly_detection",
                                 "bypass_compromise_detection",
-                                "bypass_ip_blacklist"
+                                "bypass_ip_blacklist",
+                                "internal_service"
                               ]
                             },
                             "expires_at": {

@@ -823,6 +823,13 @@ describe("v2 clients route", () => {
       expect((await send({ bypass_ip_blacklist_expires_at: null })).status).to.equal(200);
     });
 
+    it("accepts the internal service setting, which also needs a reason", async () => {
+      expect((await send({ internal_service: true, reason: "Data pipeline" })).status).to.equal(200);
+      expect((await send({ internal_service: true })).status).to.equal(400);
+      expect((await send({ internal_service: "yes", reason: "x" })).status).to.equal(400);
+      expect((await send({ internal_service_expires_at: null })).status).to.equal(200);
+    });
+
     it("needs no reason to revoke", async () => {
       expect((await send({ bypass_ip_blacklist: false })).status).to.equal(200);
     });
