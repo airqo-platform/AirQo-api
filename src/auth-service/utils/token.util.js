@@ -37,7 +37,11 @@ const {
   redisDelAsync,
   redisMgetAsync,
 } = require("@config/redis");
-const { TIER_SCOPE_MAP, TIER_RATE_LIMITS } = require("@config/tier-limits");
+const {
+  TIER_SCOPE_MAP,
+  TIER_RATE_LIMITS,
+  INTERNAL_SERVICE_LIMITS,
+} = require("@config/tier-limits");
 const httpStatus = require("http-status");
 const mongoose = require("mongoose");
 const crypto = require("crypto");
@@ -371,12 +375,19 @@ const _incrementUsageCounters = (userId) => {
   ]).catch(() => {});
 };
 
+// Name under which our own services are limited; never stored on a token.
+const INTERNAL_TIER = "Internal";
+const _limitsFor = (tier) =>
+  tier === INTERNAL_TIER
+    ? INTERNAL_SERVICE_LIMITS
+    : TIER_RATE_LIMITS[tier] || TIER_RATE_LIMITS.Free;
+
 /**
  * Check and increment the hourly rate limit counter for a user.
  * Controlled by ENABLE_TOKEN_RATE_LIMITING (default: false).
  */
 const checkTokenVerifyRateLimit = async (userId, tier) => {
-  const limit = (TIER_RATE_LIMITS[tier] || TIER_RATE_LIMITS.Free).hourlyLimit;
+  const limit = _limitsFor(tier).hourlyLimit;
   const slot  = Math.floor(Date.now() / 3600000);
   // Key format preserved from original (`rl:tv:`) to avoid resetting existing Redis counters
   // in environments that already run with ENABLE_TOKEN_RATE_LIMITING=true.
@@ -388,7 +399,7 @@ const checkTokenVerifyRateLimit = async (userId, tier) => {
  * Controlled by ENABLE_DAILY_RATE_LIMITING (default: false).
  */
 const checkDailyRateLimit = async (userId, tier) => {
-  const limit = (TIER_RATE_LIMITS[tier] || TIER_RATE_LIMITS.Free).dailyLimit;
+  const limit = _limitsFor(tier).dailyLimit;
   const slot  = Math.floor(Date.now() / 86400000); // UTC day since epoch
   return _checkRlCounter(`rl:tv:d:${userId}:${slot}`, limit, 86401, 86400000);
 };
@@ -400,7 +411,7 @@ const checkDailyRateLimit = async (userId, tier) => {
  * so slot boundaries fall on Mondays (00:00 UTC).
  */
 const checkWeeklyRateLimit = async (userId, tier) => {
-  const limit   = (TIER_RATE_LIMITS[tier] || TIER_RATE_LIMITS.Free).weeklyLimit;
+  const limit   = _limitsFor(tier).weeklyLimit;
   const slot    = Math.floor((Date.now() - 4 * 86400000) / 604800000);
   const ttlSec  = 604801;
   const ttlMs   = 604800000;
@@ -413,12 +424,58 @@ const checkWeeklyRateLimit = async (userId, tier) => {
  * Slot key is YYYYMM so it resets on calendar month boundaries.
  */
 const checkMonthlyRateLimit = async (userId, tier) => {
-  const limit  = (TIER_RATE_LIMITS[tier] || TIER_RATE_LIMITS.Free).monthlyLimit;
+  const limit  = _limitsFor(tier).monthlyLimit;
   const now    = new Date();
   const slot   = now.getUTCFullYear() * 100 + (now.getUTCMonth() + 1);
   const ttlSec = 32 * 86400; // 32 days — covers any calendar month
   const ttlMs  = 32 * 86400000;
   return _checkRlCounter(`rl:tv:m:${userId}:${slot}`, limit, ttlSec, ttlMs);
+};
+
+/**
+ * True when the client is one of our own services and still within its
+ * internal limit. Only called once a request is over its plan's limit, so
+ * ordinary requests cost no extra read. The service has its own counter: it
+ * neither uses up nor is held back by its owner's other clients.
+ */
+const _withinInternalLimit = async (clientId, check, period) => {
+  try {
+    if (!(await isClientExempt(clientId, "internal_service"))) return false;
+  } catch (error) {
+    // The plan's limit was already reached, so that is what applies.
+    logger.warn(`Could not check for an internal service: ${error.message}`);
+    return false;
+  }
+  if (await check(`internal:${clientId}`, INTERNAL_TIER)) return true;
+  // Counted for the weekly report; not awaited, it never throws.
+  recordSecurityEvent(
+    "internal_service_limited",
+    clientId,
+    `${period.toLowerCase()} limit`,
+  );
+  return false;
+};
+
+/**
+ * A token's plan follows its owner's subscription; only an admin can set it by
+ * hand. For anyone else, `tier` is ignored and `scopes` can be narrowed but
+ * not go beyond the plan or what the token already has. An empty list means
+ * unrestricted, so it can't replace a non-empty one. Fields are ignored rather
+ * than rejected, so existing callers that send the whole token back still work.
+ */
+const _keepWithinPlan = (update, tokenRecord) => {
+  for (const key of Object.keys(update)) {
+    if (key === "tier" || key.startsWith("scopes.")) delete update[key];
+  }
+  const current = tokenRecord.scopes || [];
+  if (update.scopes === undefined || current.length === 0) return;
+  const allowed = new Set([
+    ...current,
+    ...(TIER_SCOPE_MAP[tokenRecord.tier] || TIER_SCOPE_MAP.Free),
+  ]);
+  const kept = [].concat(update.scopes).filter((scope) => allowed.has(scope));
+  if (kept.length > 0) update.scopes = kept;
+  else delete update.scopes;
 };
 
 const ScopeRuleModel = require("@models/ScopeRule");
@@ -1654,6 +1711,7 @@ const token = {
               delete update[field];
             }
           }
+          _keepWithinPlan(update, tokenRecord);
         }
         // Expand request_pattern into dotted-path keys before passing to
         // findByIdAndUpdate. Without this, Mongoose's implicit $set would
@@ -1680,6 +1738,11 @@ const token = {
             auditFields.push(`request_pattern=${JSON.stringify(updatedToken.request_pattern)}`);
           }
           for (const field of BYPASS_ADMIN_ONLY_FIELDS) {
+            if (update[field] !== undefined) {
+              auditFields.push(`${field}=${updatedToken[field]}`);
+            }
+          }
+          for (const field of ["tier", "scopes"]) {
             if (update[field] !== undefined) {
               auditFields.push(`${field}=${updatedToken[field]}`);
             }
@@ -1854,7 +1917,9 @@ const token = {
           // Controlled by ENABLE_TOKEN_RATE_LIMITING (default: false).
           if (constants.ENABLE_TOKEN_RATE_LIMITING) {
             try {
-              const withinLimit = await checkTokenVerifyRateLimit(rateLimitUserId, tier);
+              const withinLimit =
+                (await checkTokenVerifyRateLimit(rateLimitUserId, tier)) ||
+                (await _withinInternalLimit(accessToken.client_id, checkTokenVerifyRateLimit, "Hourly"));
               if (!withinLimit) {
                 logger.warn(
                   `Hourly rate limit exceeded: client=${accessToken.client_id} tier=${tier} ip=${ip}`
@@ -1871,7 +1936,9 @@ const token = {
           // Daily rate limiting — controlled by ENABLE_DAILY_RATE_LIMITING (default: false).
           if (constants.ENABLE_DAILY_RATE_LIMITING) {
             try {
-              const withinDailyLimit = await checkDailyRateLimit(rateLimitUserId, tier);
+              const withinDailyLimit =
+                (await checkDailyRateLimit(rateLimitUserId, tier)) ||
+                (await _withinInternalLimit(accessToken.client_id, checkDailyRateLimit, "Daily"));
               if (!withinDailyLimit) {
                 logger.warn(
                   `Daily rate limit exceeded: client=${accessToken.client_id} tier=${tier} ip=${ip}`
@@ -1888,7 +1955,9 @@ const token = {
           // Weekly rate limiting — controlled by ENABLE_WEEKLY_RATE_LIMITING (default: false).
           if (constants.ENABLE_WEEKLY_RATE_LIMITING) {
             try {
-              const withinWeeklyLimit = await checkWeeklyRateLimit(rateLimitUserId, tier);
+              const withinWeeklyLimit =
+                (await checkWeeklyRateLimit(rateLimitUserId, tier)) ||
+                (await _withinInternalLimit(accessToken.client_id, checkWeeklyRateLimit, "Weekly"));
               if (!withinWeeklyLimit) {
                 logger.warn(
                   `Weekly rate limit exceeded: client=${accessToken.client_id} tier=${tier} ip=${ip}`
@@ -1905,7 +1974,9 @@ const token = {
           // Monthly rate limiting — controlled by ENABLE_MONTHLY_RATE_LIMITING (default: false).
           if (constants.ENABLE_MONTHLY_RATE_LIMITING) {
             try {
-              const withinMonthlyLimit = await checkMonthlyRateLimit(rateLimitUserId, tier);
+              const withinMonthlyLimit =
+                (await checkMonthlyRateLimit(rateLimitUserId, tier)) ||
+                (await _withinInternalLimit(accessToken.client_id, checkMonthlyRateLimit, "Monthly"));
               if (!withinMonthlyLimit) {
                 logger.warn(
                   `Monthly rate limit exceeded: client=${accessToken.client_id} tier=${tier} ip=${ip}`

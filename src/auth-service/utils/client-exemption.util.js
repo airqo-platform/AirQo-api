@@ -25,6 +25,9 @@ const BYPASS_ADMIN_ONLY_FIELDS = BYPASS_BOOLEAN_FIELDS.reduce(
   (acc, f) => acc.concat([f, `${f}_expires_at`]),
   [],
 );
+// What an admin can grant a client: the bypasses above, which also exist per
+// token, plus settings that only exist per client.
+const CLIENT_EXEMPTION_FIELDS = [...BYPASS_BOOLEAN_FIELDS, "internal_service"];
 
 // Events counted for the weekly admin report. `unit` is what they are counted
 // by: API clients unless stated otherwise.
@@ -49,6 +52,10 @@ const SECURITY_EVENTS = {
     label: "IP address blocked for automated, bot-like requests",
     unit: "network",
   },
+  internal_service_limited: {
+    label:
+      "Request refused because one of our own services used up its internal request limit",
+  },
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -66,7 +73,7 @@ const isBypassActive = (flag, expiresAt) => {
 };
 
 const activeBypasses = (doc) =>
-  BYPASS_BOOLEAN_FIELDS.filter(
+  CLIENT_EXEMPTION_FIELDS.filter(
     (f) => doc && isBypassActive(doc[f], doc[`${f}_expires_at`]),
   ).map((f) => ({ type: f, expires_at: doc[`${f}_expires_at`] || null }));
 
@@ -175,7 +182,7 @@ const clearSecurityEvents = async (events, tenant = "airqo") => {
 const listExemptClients = async (tenant) => {
   const dbTenant = tenant || "airqo";
   const docs = await ClientExemptionModel(dbTenant)
-    .find({ $or: BYPASS_BOOLEAN_FIELDS.map((f) => ({ [f]: true })) })
+    .find({ $or: CLIENT_EXEMPTION_FIELDS.map((f) => ({ [f]: true })) })
     .lean();
   const active = docs
     .map((doc) => ({ doc, bypasses: activeBypasses(doc) }))
@@ -277,11 +284,11 @@ const endFormerOwnerExemptions = async (client, tenant = "airqo") => {
     .findOne({
       client_id: client._id,
       owner_id: { $ne: client.user_id || null },
-      $or: BYPASS_BOOLEAN_FIELDS.map((f) => ({ [f]: true })),
+      $or: CLIENT_EXEMPTION_FIELDS.map((f) => ({ [f]: true })),
     })
     .lean();
   if (!doc) return;
-  const expired = BYPASS_BOOLEAN_FIELDS.filter(
+  const expired = CLIENT_EXEMPTION_FIELDS.filter(
     (f) => doc[f] && !isBypassActive(true, doc[`${f}_expires_at`]),
   ).map((f) => ({
     field: f,
@@ -292,9 +299,9 @@ const endFormerOwnerExemptions = async (client, tenant = "airqo") => {
   const ended = await model.findOneAndUpdate(
     { _id: doc._id, updatedAt: doc.updatedAt },
     {
-      $set: Object.fromEntries(BYPASS_BOOLEAN_FIELDS.map((f) => [f, false])),
+      $set: Object.fromEntries(CLIENT_EXEMPTION_FIELDS.map((f) => [f, false])),
       $unset: Object.fromEntries(
-        BYPASS_BOOLEAN_FIELDS.map((f) => [`${f}_expires_at`, ""]),
+        CLIENT_EXEMPTION_FIELDS.map((f) => [`${f}_expires_at`, ""]),
       ),
       $push: { pending_expiry_notices: { $each: expired } },
     },
@@ -335,7 +342,7 @@ const updateClientExemption = async (request, next) => {
     };
     const $unset = {};
     if (typeof body.reason === "string") $set.reason = body.reason.trim();
-    for (const field of BYPASS_BOOLEAN_FIELDS) {
+    for (const field of CLIENT_EXEMPTION_FIELDS) {
       const expiryField = `${field}_expires_at`;
       if (body[field] !== undefined) $set[field] = body[field];
       if (body[expiryField] && body[field] !== false) {
@@ -350,7 +357,7 @@ const updateClientExemption = async (request, next) => {
       $pull: {
         pending_expiry_notices: {
           field: {
-            $in: BYPASS_BOOLEAN_FIELDS.filter((f) => body[f] !== undefined),
+            $in: CLIENT_EXEMPTION_FIELDS.filter((f) => body[f] !== undefined),
           },
         },
       },
@@ -400,6 +407,7 @@ const updateClientExemption = async (request, next) => {
 
 module.exports = {
   BYPASS_BOOLEAN_FIELDS,
+  CLIENT_EXEMPTION_FIELDS,
   BYPASS_ADMIN_ONLY_FIELDS,
   isBypassActive,
   activeBypasses,

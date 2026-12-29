@@ -36,4 +36,11 @@ const TIER_RATE_LIMITS = {
   Premium:  { hourlyLimit: 2000, dailyLimit: 20000, weeklyLimit: 140000, monthlyLimit: 200000 },
 };
 
-module.exports = { TIER_SCOPE_MAP, TIER_RATE_LIMITS };
+// For our own services (see `internal_service` in models/ClientExemption.js).
+// Kept out of TIER_RATE_LIMITS because it is not a plan anyone can subscribe
+// to. High enough for a data pipeline, but still a stop for a runaway job.
+const INTERNAL_SERVICE_LIMITS = {
+  hourlyLimit: 10000, dailyLimit: 100000, weeklyLimit: 700000, monthlyLimit: 3000000,
+};
+
+module.exports = { TIER_SCOPE_MAP, TIER_RATE_LIMITS, INTERNAL_SERVICE_LIMITS };

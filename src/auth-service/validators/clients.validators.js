@@ -5,8 +5,7 @@ const ObjectId = mongoose.Types.ObjectId;
 const constants = require("@config/constants");
 const ClientModel = require("@models/Client");
 const {
-  BYPASS_BOOLEAN_FIELDS,
-  BYPASS_ADMIN_ONLY_FIELDS,
+  CLIENT_EXEMPTION_FIELDS,
 } = require("@utils/client-exemption.util");
 
 const validateTenant = oneOf([
@@ -222,7 +221,7 @@ const updateExemptions = [
       .custom((value) => value.trim() !== "" && value.trim().length <= 500)
       .withMessage("reason must be between 1 and 500 characters"),
     // One chain per field, so the generated API spec lists each of them.
-    ...BYPASS_BOOLEAN_FIELDS.map((field) =>
+    ...CLIENT_EXEMPTION_FIELDS.map((field) =>
       body(field)
         .optional()
         .isBoolean()
@@ -231,7 +230,7 @@ const updateExemptions = [
         .custom((value) => typeof value === "boolean")
         .withMessage(`${field} must be a boolean`),
     ),
-    ...BYPASS_BOOLEAN_FIELDS.map((field) =>
+    ...CLIENT_EXEMPTION_FIELDS.map((field) =>
       body(`${field}_expires_at`)
         .optional({ nullable: true })
         .isISO8601({ strict: true })
@@ -241,12 +240,17 @@ const updateExemptions = [
         .withMessage(`${field}_expires_at must be in the future`),
     ),
     body().custom((value) => {
-      if (!BYPASS_ADMIN_ONLY_FIELDS.some((f) => f in (value || {}))) {
+      const sent = value || {};
+      if (
+        !CLIENT_EXEMPTION_FIELDS.some(
+          (f) => f in sent || `${f}_expires_at` in sent,
+        )
+      ) {
         throw new Error(
-          `provide at least one of: ${BYPASS_BOOLEAN_FIELDS.join(", ")}`,
+          `provide at least one of: ${CLIENT_EXEMPTION_FIELDS.join(", ")}`,
         );
       }
-      if (BYPASS_BOOLEAN_FIELDS.some((f) => value[f] === true) && !value.reason) {
+      if (CLIENT_EXEMPTION_FIELDS.some((f) => value[f] === true) && !value.reason) {
         throw new Error("a reason is required when granting an exemption");
       }
       return true;
