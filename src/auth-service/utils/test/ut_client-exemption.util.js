@@ -365,13 +365,16 @@ describe("client-level security exemptions", function () {
         await grant({ internal_service: true });
         expect(await statuses(7)).to.deep.equal([200, 200, 200, 200, 200, 429, 429]);
         await until(async () => ((await tally("internal_service_limited")) || {}).count === 2);
+        expect(await tally("plan_limit_refused")).to.equal(null);
       }),
     );
 
     it("are the only ones to do so: others stop at their plan's limit", async () => {
       constants.ENABLE_TOKEN_RATE_LIMITING = true;
       await grant({ bypass_ip_blacklist: true });
-      expect(await statuses(3)).to.deep.equal([200, 200, 429]);
+      expect(await statuses(4)).to.deep.equal([200, 200, 429, 429]);
+      await until(async () => ((await tally("plan_limit_refused")) || {}).count === 2);
+      expect((await tally("plan_limit_refused")).last_detail).to.equal("Free plan, hourly limit");
       expect(await tally("internal_service_limited")).to.equal(null);
     });
 
@@ -671,7 +674,7 @@ describe("client-level security exemptions", function () {
         await Promise.all(Array.from({ length: 5 }, () => exemption.recordSecurityEvent("suspended_token_replaced", client._id, "x")));
         await job.sendWeeklyBypassDigest("airqo");
         expect(sent().events).to.have.length(1);
-        expect(sent().events[0]).to.include({ count: 5, name: "Partner" });
+        expect(sent().events[0]).to.include({ count: 5, name: "Partner", client_id: String(client._id), owner_email: owner.email });
         await job.sendWeeklyBypassDigest("airqo");
         expect(mailer.bypassReportDigest.callCount).to.equal(1);
       });
@@ -693,6 +696,7 @@ describe("client-level security exemptions", function () {
         await exemption.recordSecurityEvent("bot_ip_blocked", "41.75", "ip=41.75.1.1");
         await job.sendWeeklyBypassDigest("airqo");
         expect(sent().events[0]).to.include({ name: "41.75", unit: "network", count: 1 });
+        expect(sent().events[0]).to.not.have.any.keys("client_id", "owner_email");
       });
 
       it("keeps the events when sending fails, and those counted while it is sent", async () => {
@@ -708,6 +712,59 @@ describe("client-level security exemptions", function () {
         expect((await tally("exempt_activity")).count).to.equal(1);
         await job.sendWeeklyBypassDigest("airqo");
         expect(await tally("exempt_activity")).to.equal(null);
+      });
+
+      describe("clients above their plan's limit, while limits are not enforced", () => {
+        let enforced;
+        const use = (clientId, ago, hours) =>
+          ApiKeyUsageDailyModel("airqo").create({
+            tenant: "airqo", client_id: clientId, hours, calls: Object.values(hours).reduce((a, b) => a + b, 0),
+            day: new Date(Date.now() - ago * DAY).toISOString().slice(0, 10), expireAt: new Date(Date.now() + DAY),
+          });
+        beforeEach(async () => {
+          enforced = constants.ENABLE_TOKEN_RATE_LIMITING;
+          constants.ENABLE_TOKEN_RATE_LIMITING = false;
+          await createToken(asOwner());
+        });
+        afterEach(() => (constants.ENABLE_TOKEN_RATE_LIMITING = enforced));
+
+        it("lists them by calls over the limit of their own plan", async () => {
+          const paying = await ClientModel("airqo").create({ user_id: owner._id, name: "Paying", isActive: true });
+          await AccessTokenModel("airqo").create({ client_id: paying._id, name: "p", token: "PAYING", tier: "Standard", expires: new Date(Date.now() + DAY) });
+          await use(client._id, 1, { 3: 100, 4: 101 });
+          await use(client._id, 2, { 9: 150 });
+          await use(client._id, 9, { 9: 900 });
+          await use(paying._id, 1, { 1: 500, 2: 700 });
+          const list = await exemption.listOverPlan([]);
+          expect(list.map((c) => c.client_name)).to.deep.equal(["Paying", "Partner"]);
+          expect(list[1]).to.include({ tier: "Free", limit: 100, hours: 2, max_calls: 150, calls_over: 51, client_id: String(client._id), owner_email: owner.email });
+          expect(list[0]).to.include({ hours: 1, calls_over: 200 });
+        });
+
+        it("leaves out internal services, and everyone once limits are enforced", async () => {
+          await use(client._id, 1, { 3: 5000 });
+          expect(await exemption.listOverPlan([])).to.have.length(1);
+          const internal = [{ client_id: client._id, bypasses: [{ type: "internal_service" }] }];
+          expect(await exemption.listOverPlan(internal)).to.deep.equal([]);
+          constants.ENABLE_TOKEN_RATE_LIMITING = true;
+          expect(await exemption.listOverPlan([])).to.deep.equal([]);
+        });
+
+        it("adds them to the report, but doesn't send one just for them", async () => {
+          await use(client._id, 1, { 3: 5000 });
+          await job.sendWeeklyBypassDigest("airqo");
+          expect(mailer.bypassReportDigest.called).to.equal(false);
+          await exemption.recordSecurityEvent("bot_ip_blocked", "41.75", "x");
+          await job.sendWeeklyBypassDigest("airqo");
+          expect(sent().overPlan[0]).to.include({ client_name: "Partner", max_calls: 5000 });
+        });
+
+        it("reports them as unavailable when internal services can't be told apart", async () => {
+          await use(client._id, 1, { 3: 5000 });
+          job.__set__("clientExemptionUtil", { ...exemption, listExemptClients: sinon.stub().rejects(new Error("down")) });
+          await job.sendWeeklyBypassDigest("airqo");
+          expect(sent()).to.include({ exemptClients: null, overPlan: null });
+        });
       });
 
       it("summarises a week of use from many IPs per exempt client", async () => {

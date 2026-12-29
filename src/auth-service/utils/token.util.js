@@ -434,28 +434,29 @@ const checkMonthlyRateLimit = async (userId, tier) => {
 };
 
 /**
- * True when the client is one of our own services and still within its
- * internal limit. Only called once a request is over its plan's limit, so
- * ordinary requests cost no extra read. Requests count towards the plan first,
+ * For a request over its plan's limit: true when the client is one of our own
+ * services and still within its internal limit. Otherwise the request is to be
+ * refused, which is counted for the weekly report. Ordinary requests don't get
+ * here, so they cost no extra read. Requests count towards the plan first,
  * which the owner's clients share; only what exceeds it counts towards the
  * service's own limit, which no other client uses. While Redis is down, both
  * are counted per process, so the totals can exceed them.
  */
-const _withinInternalLimit = async (clientId, check, period) => {
+const _withinInternalLimit = async ({ client_id, tier }, check, period) => {
+  let internal = false;
   try {
-    if (!(await isClientExempt(clientId, "internal_service"))) return false;
+    internal = await isClientExempt(client_id, "internal_service");
   } catch (error) {
     // The plan's limit was already reached, so that is what applies.
     logger.warn(`Could not check for an internal service: ${error.message}`);
-    return false;
   }
-  if (await check(`internal:${clientId}`, INTERNAL_TIER)) return true;
-  // Counted for the weekly report; not awaited, it never throws.
-  recordSecurityEvent(
-    "internal_service_limited",
-    clientId,
-    `${period.toLowerCase()} limit`,
-  );
+  if (internal && (await check(`internal:${client_id}`, INTERNAL_TIER))) {
+    return true;
+  }
+  // Not awaited, it never throws.
+  const limit = `${period.toLowerCase()} limit`;
+  if (internal) recordSecurityEvent("internal_service_limited", client_id, limit);
+  else recordSecurityEvent("plan_limit_refused", client_id, `${tier || "Free"} plan, ${limit}`);
   return false;
 };
 
@@ -1923,7 +1924,7 @@ const token = {
             try {
               const withinLimit =
                 (await checkTokenVerifyRateLimit(rateLimitUserId, tier)) ||
-                (await _withinInternalLimit(accessToken.client_id, checkTokenVerifyRateLimit, "Hourly"));
+                (await _withinInternalLimit(accessToken, checkTokenVerifyRateLimit, "Hourly"));
               if (!withinLimit) {
                 logger.warn(
                   `Hourly rate limit exceeded: client=${accessToken.client_id} tier=${tier} ip=${ip}`
@@ -1942,7 +1943,7 @@ const token = {
             try {
               const withinDailyLimit =
                 (await checkDailyRateLimit(rateLimitUserId, tier)) ||
-                (await _withinInternalLimit(accessToken.client_id, checkDailyRateLimit, "Daily"));
+                (await _withinInternalLimit(accessToken, checkDailyRateLimit, "Daily"));
               if (!withinDailyLimit) {
                 logger.warn(
                   `Daily rate limit exceeded: client=${accessToken.client_id} tier=${tier} ip=${ip}`
@@ -1961,7 +1962,7 @@ const token = {
             try {
               const withinWeeklyLimit =
                 (await checkWeeklyRateLimit(rateLimitUserId, tier)) ||
-                (await _withinInternalLimit(accessToken.client_id, checkWeeklyRateLimit, "Weekly"));
+                (await _withinInternalLimit(accessToken, checkWeeklyRateLimit, "Weekly"));
               if (!withinWeeklyLimit) {
                 logger.warn(
                   `Weekly rate limit exceeded: client=${accessToken.client_id} tier=${tier} ip=${ip}`
@@ -1980,7 +1981,7 @@ const token = {
             try {
               const withinMonthlyLimit =
                 (await checkMonthlyRateLimit(rateLimitUserId, tier)) ||
-                (await _withinInternalLimit(accessToken.client_id, checkMonthlyRateLimit, "Monthly"));
+                (await _withinInternalLimit(accessToken, checkMonthlyRateLimit, "Monthly"));
               if (!withinMonthlyLimit) {
                 logger.warn(
                   `Monthly rate limit exceeded: client=${accessToken.client_id} tier=${tier} ip=${ip}`

@@ -881,7 +881,7 @@ const getEmailSubject = (functionName, params) => {
     bypassExpiryReminder: "Action Required Soon: Your API Token's Security Exemption Is Expiring",
     subscriptionPastDueReminder: "Action Required: Your AirQo Subscription Payment Failed",
     bypassExpired: "Security Alert: Your API Token's Security Exemption Has Expired",
-    bypassReportDigest: "Weekly Security-Bypass Report",
+    bypassReportDigest: "Weekly API Security and Usage Report",
 
     // ===== SENSOR MANUFACTURER (NETWORK) REQUEST FUNCTIONS =====
     notifyAdminOfSensorManufacturerRequest: `New Sensor Manufacturer Request: ${sanitizeEmailString(
@@ -2895,6 +2895,7 @@ const mailer = {
         exemptClients: params.exemptClients,
         events: params.events,
         ipSpread: params.ipSpread,
+        overPlan: params.overPlan,
       }),
     {
       maxAlertsPerDay: 1,
