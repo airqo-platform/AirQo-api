@@ -882,8 +882,9 @@ function buildSpec(analyzer) {
           const operation = {
             tags: [entry.name],
             // Apidog's folder for the endpoint on import. Led by the service
-            // name, because services share tag names within one project.
-            "x-apidog-folder": `${SERVICE_NAME}/${entry.name}`,
+            // name, because services share tag names within one project. A router
+            // built by routes/register-features.js has one folder per feature.
+            "x-apidog-folder": `${SERVICE_NAME}/${layer.docsFolder || entry.name}`,
             summary: controllerName
               ? `${humanize(entry.name)}: ${humanize(controllerName).toLowerCase()}`
               : `${method.toUpperCase()} ${fullPath}`,

@@ -2711,59 +2711,11 @@
   ],
   "paths": {
     "/api/v2/users": {
-      "get": {
-        "tags": [
-          "users"
-        ],
-        "x-apidog-folder": "auth-service/users",
-        "summary": "Users: list",
-        "operationId": "usersList",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    },
-                    "meta": {
-                      "type": "object"
-                    },
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "users": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/User"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
-          }
-        }
-      },
       "post": {
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-up",
         "summary": "Users: create",
         "operationId": "usersCreate",
         "security": [
@@ -2879,6 +2831,54 @@
                 "password": "ChangeMe123#"
               }
             }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "x-apidog-folder": "auth-service/users",
+        "summary": "Users: list",
+        "operationId": "usersList",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "users": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/User"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -3537,7 +3537,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: cleanup",
         "operationId": "usersCleanup",
         "security": [
@@ -4603,7 +4603,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: enhanced jwtauth",
         "operationId": "usersEnhancedJWTAuth_3",
         "security": [
@@ -4629,7 +4629,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: revoke user sessions",
         "operationId": "usersRevokeUserSessions",
         "security": [
@@ -4686,7 +4686,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: analyze token strategies",
         "operationId": "usersAnalyzeTokenStrategies",
         "security": [
@@ -5010,7 +5010,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/social-sign-in",
         "summary": "Users: oauth callback",
         "operationId": "usersOauthCallback",
         "security": [],
@@ -5042,7 +5042,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/social-sign-in",
         "summary": "Users: authenticate",
         "operationId": "usersAuthenticate",
         "security": [],
@@ -5064,7 +5064,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/social-sign-in",
         "summary": "Users: google callback",
         "operationId": "usersGoogleCallback",
         "security": [],
@@ -5086,7 +5086,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/social-sign-in",
         "summary": "Users: exchange oauth code",
         "operationId": "usersExchangeOAuthCode",
         "security": [],
@@ -5150,7 +5150,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/social-sign-in",
         "summary": "Users: auth oauth",
         "operationId": "usersAuthOAuth",
         "security": [],
@@ -8597,7 +8597,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: list cache",
         "operationId": "usersListCache",
         "security": [
@@ -9461,7 +9461,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: check email",
         "operationId": "usersCheckEmail",
         "security": [
@@ -10743,7 +10743,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: list users and access requests",
         "operationId": "usersListUsersAndAccessRequests",
         "security": [
@@ -11252,7 +11252,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: complete email login",
         "operationId": "usersCompleteEmailLogin",
         "security": [],
@@ -11406,7 +11406,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-permissions",
         "summary": "Users: get context permissions",
         "operationId": "usersGetContextPermissions",
         "security": [
@@ -11485,7 +11485,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: get dashboard analytics from cache",
         "operationId": "usersGetDashboardAnalyticsFromCache",
         "security": [
@@ -11530,7 +11530,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: get dashboard analytics direct",
         "operationId": "usersGetDashboardAnalyticsDirect",
         "security": [
@@ -11575,7 +11575,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-permissions",
         "summary": "Users: enhanced jwtauth",
         "operationId": "usersEnhancedJWTAuth_2",
         "security": [
@@ -11613,7 +11613,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/account-deletion",
         "summary": "Users: confirm account deletion",
         "operationId": "usersConfirmAccountDeletion",
         "security": [
@@ -11671,7 +11671,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/account-deletion",
         "summary": "Users: initiate account deletion",
         "operationId": "usersInitiateAccountDeletion",
         "security": [
@@ -11738,7 +11738,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/account-deletion",
         "summary": "Users: confirm mobile account deletion",
         "operationId": "usersConfirmMobileAccountDeletion",
         "security": [
@@ -11807,7 +11807,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/account-deletion",
         "summary": "Users: initiate mobile account deletion",
         "operationId": "usersInitiateMobileAccountDeletion",
         "security": [
@@ -11874,7 +11874,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/account-deletion",
         "summary": "Users: delete mobile user data",
         "operationId": "usersDeleteMobileUserData",
         "security": [
@@ -11937,7 +11937,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: list email queue",
         "operationId": "usersListEmailQueue",
         "security": [
@@ -12041,7 +12041,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: email auth",
         "operationId": "usersEmailAuth",
         "security": [],
@@ -12115,7 +12115,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: login in via email",
         "operationId": "usersLoginInViaEmail",
         "security": [],
@@ -12844,7 +12844,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: send feedback",
         "operationId": "usersSendFeedback",
         "security": [
@@ -12872,7 +12872,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: list feedback staff",
         "operationId": "usersListFeedbackStaff",
         "security": [
@@ -12917,7 +12917,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: get feedback stats",
         "operationId": "usersGetFeedbackStats",
         "security": [
@@ -13003,7 +13003,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: list feedback submissions",
         "operationId": "usersListFeedbackSubmissions",
         "security": [
@@ -13123,7 +13123,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: bulk update feedback status",
         "operationId": "usersBulkUpdateFeedbackStatus",
         "security": [
@@ -13203,7 +13203,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: get feedback submission",
         "operationId": "usersGetFeedbackSubmission",
         "security": [
@@ -13262,7 +13262,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: assign feedback",
         "operationId": "usersAssignFeedback",
         "security": [
@@ -13340,7 +13340,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: update feedback notes",
         "operationId": "usersUpdateFeedbackNotes",
         "security": [
@@ -13422,7 +13422,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: reply to feedback",
         "operationId": "usersReplyToFeedback",
         "security": [
@@ -13504,7 +13504,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: update feedback status",
         "operationId": "usersUpdateFeedbackStatus",
         "security": [
@@ -13585,7 +13585,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: add feedback watcher",
         "operationId": "usersAddFeedbackWatcher",
         "security": [
@@ -13672,7 +13672,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: remove feedback watcher",
         "operationId": "usersRemoveFeedbackWatcher",
         "security": [
@@ -13741,7 +13741,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: submit feedback",
         "operationId": "usersSubmitFeedback",
         "security": [
@@ -13858,7 +13858,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: get feedback upload url",
         "operationId": "usersGetFeedbackUploadUrl",
         "security": [
@@ -13903,7 +13903,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: register webhook",
         "operationId": "usersRegisterWebhook",
         "security": [
@@ -13994,7 +13994,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: list webhooks",
         "operationId": "usersListWebhooks",
         "security": [
@@ -14071,7 +14071,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: update webhook",
         "operationId": "usersUpdateWebhook",
         "security": [
@@ -14165,7 +14165,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: delete webhook",
         "operationId": "usersDeleteWebhook",
         "security": [
@@ -14222,7 +14222,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/firebase",
         "summary": "Users: create firebase user",
         "operationId": "usersCreateFirebaseUser",
         "security": [
@@ -14306,7 +14306,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/firebase",
         "summary": "Users: login with firebase",
         "operationId": "usersLoginWithFirebase",
         "security": [],
@@ -14384,7 +14384,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/firebase",
         "summary": "Users: look up firebase user",
         "operationId": "usersLookUpFirebaseUser",
         "security": [
@@ -14468,7 +14468,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/firebase",
         "summary": "Users: sign up with firebase",
         "operationId": "usersSignUpWithFirebase",
         "security": [],
@@ -14548,7 +14548,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/firebase",
         "summary": "Users: verify firebase custom token",
         "operationId": "usersVerifyFirebaseCustomToken",
         "security": [],
@@ -14633,7 +14633,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/passwords",
         "summary": "Users: forgot",
         "operationId": "usersForgot",
         "security": [],
@@ -14705,7 +14705,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: generate optimized token",
         "operationId": "usersGenerateOptimizedToken",
         "security": [
@@ -18159,7 +18159,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-permissions",
         "summary": "Users: enhanced jwtauth",
         "operationId": "usersEnhancedJWTAuth",
         "security": [
@@ -18825,7 +18825,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: guest",
         "operationId": "usersGuest",
         "security": [
@@ -19541,7 +19541,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: list known devices",
         "operationId": "usersListKnownDevices",
         "security": [
@@ -20195,7 +20195,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: login",
         "operationId": "usersLogin_2",
         "security": [],
@@ -20269,7 +20269,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: login enhanced",
         "operationId": "usersLoginEnhanced",
         "security": [],
@@ -20358,7 +20358,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: login legacy compatible",
         "operationId": "usersLoginLegacyCompatible",
         "security": [],
@@ -20426,7 +20426,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: login with details",
         "operationId": "usersLoginWithDetails",
         "security": [],
@@ -20488,7 +20488,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: login",
         "operationId": "usersLogin",
         "security": [],
@@ -20564,7 +20564,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: logout",
         "operationId": "usersLogout",
         "security": [
@@ -20590,7 +20590,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: list logs",
         "operationId": "usersListLogs",
         "security": [
@@ -21283,7 +21283,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/subscriptions",
         "summary": "Users: re subscribe to news letter",
         "operationId": "usersReSubscribeToNewsLetter",
         "security": [
@@ -21347,7 +21347,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/subscriptions",
         "summary": "Users: subscribe to news letter",
         "operationId": "usersSubscribeToNewsLetter",
         "security": [
@@ -21438,7 +21438,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/subscriptions",
         "summary": "Users: un subscribe from news letter",
         "operationId": "usersUnSubscribeFromNewsLetter",
         "security": [
@@ -21502,7 +21502,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/subscriptions",
         "summary": "Users: check notification status",
         "operationId": "usersCheckNotificationStatus",
         "security": [
@@ -22800,7 +22800,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: get organization by slug",
         "operationId": "usersGetOrganizationBySlug",
         "security": [
@@ -28335,7 +28335,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-permissions",
         "summary": "Users: refresh permissions",
         "operationId": "usersRefreshPermissions",
         "security": [
@@ -28418,7 +28418,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-up",
         "summary": "Users: register mobile user",
         "operationId": "usersRegisterMobileUser",
         "security": [],
@@ -28534,7 +28534,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-up",
         "summary": "Users: register via org slug",
         "operationId": "usersRegisterViaOrgSlug",
         "security": [],
@@ -28644,7 +28644,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-up",
         "summary": "Users: register",
         "operationId": "usersRegister",
         "security": [],
@@ -30246,7 +30246,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/passwords",
         "summary": "Users: reset password request",
         "operationId": "usersResetPasswordRequest",
         "security": [],
@@ -30305,7 +30305,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/passwords",
         "summary": "Users: reset password",
         "operationId": "usersResetPassword",
         "security": [],
@@ -35580,7 +35580,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: revoke own sessions",
         "operationId": "usersRevokeOwnSessions",
         "security": [
@@ -35644,7 +35644,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/passwords",
         "summary": "Users: set password",
         "operationId": "usersSetPassword",
         "security": [
@@ -35697,7 +35697,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/passwords",
         "summary": "PUT /api/v2/users/setPassword",
         "operationId": "put__api_v2_users_setPassword",
         "security": [
@@ -35723,7 +35723,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: list statistics",
         "operationId": "usersListStatistics",
         "security": [
@@ -35789,7 +35789,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: get stats breakdown",
         "operationId": "usersGetStatsBreakdown",
         "security": [
@@ -35858,7 +35858,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: export stats segment",
         "operationId": "usersExportStatsSegment",
         "security": [
@@ -35946,7 +35946,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/subscriptions",
         "summary": "Users: subscribe to notifications",
         "operationId": "usersSubscribeToNotifications",
         "security": [
@@ -36738,7 +36738,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/firebase",
         "summary": "Users: sync analytics and mobile",
         "operationId": "usersSyncAnalyticsAndMobile",
         "security": [
@@ -37201,7 +37201,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: update token strategy",
         "operationId": "usersUpdateTokenStrategy",
         "security": [
@@ -37286,7 +37286,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: refresh token",
         "operationId": "usersRefreshToken",
         "security": [
@@ -41065,7 +41065,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/subscriptions",
         "summary": "Users: un subscribe from notifications",
         "operationId": "usersUnSubscribeFromNotifications",
         "security": [
@@ -41161,7 +41161,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/passwords",
         "summary": "Users: update known password",
         "operationId": "usersUpdateKnownPassword",
         "security": [
@@ -41238,7 +41238,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/passwords",
         "summary": "Users: update forgotten password",
         "operationId": "usersUpdateForgottenPassword",
         "security": [
@@ -42536,7 +42536,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: verify",
         "operationId": "usersVerify",
         "security": [
@@ -42562,7 +42562,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-up",
         "summary": "Users: verify mobile email",
         "operationId": "usersVerifyMobileEmail",
         "security": [],
@@ -42636,7 +42636,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-up",
         "summary": "Users: verify email",
         "operationId": "usersVerifyEmail",
         "security": [],
@@ -43161,59 +43161,11 @@
       }
     },
     "/api/v3/users": {
-      "get": {
-        "tags": [
-          "users"
-        ],
-        "x-apidog-folder": "auth-service/users",
-        "summary": "Users: list",
-        "operationId": "v3UsersList",
-        "security": [
-          {
-            "JWT": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": {
-                      "type": "string"
-                    },
-                    "meta": {
-                      "type": "object"
-                    },
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "users": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/User"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
-          }
-        }
-      },
       "post": {
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-up",
         "summary": "Users: create",
         "operationId": "v3UsersCreate",
         "security": [
@@ -43329,6 +43281,54 @@
                 "password": "ChangeMe123#"
               }
             }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "x-apidog-folder": "auth-service/users",
+        "summary": "Users: list",
+        "operationId": "v3UsersList",
+        "security": [
+          {
+            "JWT": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    },
+                    "meta": {
+                      "type": "object"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "users": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/User"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       },
@@ -43505,7 +43505,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: cleanup",
         "operationId": "v3UsersCleanup",
         "security": [
@@ -43579,7 +43579,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: enhanced jwtauth",
         "operationId": "v3UsersEnhancedJWTAuth_3",
         "security": [
@@ -43605,7 +43605,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: analyze token strategies",
         "operationId": "v3UsersAnalyzeTokenStrategies",
         "security": [
@@ -43662,7 +43662,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/social-sign-in",
         "summary": "Users: login",
         "operationId": "v3UsersLogin_3",
         "security": [],
@@ -43710,7 +43710,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/social-sign-in",
         "summary": "Users: google callback",
         "operationId": "v3UsersGoogleCallback",
         "security": [],
@@ -43732,7 +43732,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: list cache",
         "operationId": "v3UsersListCache",
         "security": [
@@ -43782,7 +43782,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: check email",
         "operationId": "v3UsersCheckEmail",
         "security": [
@@ -43843,7 +43843,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: list users and access requests",
         "operationId": "v3UsersListUsersAndAccessRequests",
         "security": [
@@ -43888,7 +43888,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: complete email login",
         "operationId": "v3UsersCompleteEmailLogin",
         "security": [],
@@ -43975,7 +43975,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-permissions",
         "summary": "Users: get context permissions",
         "operationId": "v3UsersGetContextPermissions",
         "security": [
@@ -44054,7 +44054,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-permissions",
         "summary": "Users: enhanced jwtauth",
         "operationId": "v3UsersEnhancedJWTAuth_2",
         "security": [
@@ -44092,7 +44092,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/account-deletion",
         "summary": "Users: delete mobile user data",
         "operationId": "v3UsersDeleteMobileUserData",
         "security": [
@@ -44155,7 +44155,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: list email queue",
         "operationId": "v3UsersListEmailQueue",
         "security": [
@@ -44259,7 +44259,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: email auth",
         "operationId": "v3UsersEmailAuth",
         "security": [],
@@ -44333,7 +44333,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: login in via email",
         "operationId": "v3UsersLoginInViaEmail",
         "security": [],
@@ -44475,7 +44475,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/feedback",
         "summary": "Users: send feedback",
         "operationId": "v3UsersSendFeedback",
         "security": [
@@ -44503,7 +44503,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/firebase",
         "summary": "Users: create firebase user",
         "operationId": "v3UsersCreateFirebaseUser",
         "security": [
@@ -44587,7 +44587,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/firebase",
         "summary": "Users: login with firebase",
         "operationId": "v3UsersLoginWithFirebase",
         "security": [],
@@ -44665,7 +44665,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/firebase",
         "summary": "Users: look up firebase user",
         "operationId": "v3UsersLookUpFirebaseUser",
         "security": [
@@ -44749,7 +44749,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/firebase",
         "summary": "Users: sign up with firebase",
         "operationId": "v3UsersSignUpWithFirebase",
         "security": [],
@@ -44829,7 +44829,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/firebase",
         "summary": "Users: verify firebase custom token",
         "operationId": "v3UsersVerifyFirebaseCustomToken",
         "security": [],
@@ -44914,7 +44914,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/passwords",
         "summary": "Users: forgot",
         "operationId": "v3UsersForgot",
         "security": [],
@@ -44986,7 +44986,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: generate optimized token",
         "operationId": "v3UsersGenerateOptimizedToken",
         "security": [
@@ -48528,7 +48528,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-permissions",
         "summary": "Users: enhanced jwtauth",
         "operationId": "v3UsersEnhancedJWTAuth",
         "security": [
@@ -49079,7 +49079,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: guest",
         "operationId": "v3UsersGuest",
         "security": [
@@ -49118,7 +49118,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: set guest token",
         "operationId": "v3UsersSetGuestToken",
         "security": [
@@ -49144,7 +49144,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: list known devices",
         "operationId": "v3UsersListKnownDevices",
         "security": [
@@ -49189,7 +49189,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: login",
         "operationId": "v3UsersLogin_2",
         "security": [],
@@ -49263,7 +49263,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: login enhanced",
         "operationId": "v3UsersLoginEnhanced",
         "security": [],
@@ -49352,7 +49352,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: login legacy compatible",
         "operationId": "v3UsersLoginLegacyCompatible",
         "security": [],
@@ -49420,7 +49420,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: login with details",
         "operationId": "v3UsersLoginWithDetails",
         "security": [],
@@ -49482,7 +49482,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: login",
         "operationId": "v3UsersLogin",
         "security": [],
@@ -49558,7 +49558,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: logout",
         "operationId": "v3UsersLogout",
         "security": [
@@ -49584,7 +49584,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: list logs",
         "operationId": "v3UsersListLogs",
         "security": [
@@ -49629,7 +49629,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/subscriptions",
         "summary": "Users: re subscribe to news letter",
         "operationId": "v3UsersReSubscribeToNewsLetter",
         "security": [
@@ -49693,7 +49693,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/subscriptions",
         "summary": "Users: subscribe to news letter",
         "operationId": "v3UsersSubscribeToNewsLetter",
         "security": [
@@ -49784,7 +49784,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/subscriptions",
         "summary": "Users: un subscribe from news letter",
         "operationId": "v3UsersUnSubscribeFromNewsLetter",
         "security": [
@@ -49848,7 +49848,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/subscriptions",
         "summary": "Users: check notification status",
         "operationId": "v3UsersCheckNotificationStatus",
         "security": [
@@ -50518,7 +50518,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-in",
         "summary": "Users: get organization by slug",
         "operationId": "v3UsersGetOrganizationBySlug",
         "security": [
@@ -50616,7 +50616,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-permissions",
         "summary": "Users: refresh permissions",
         "operationId": "v3UsersRefreshPermissions",
         "security": [
@@ -50699,7 +50699,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-up",
         "summary": "Users: register mobile user",
         "operationId": "v3UsersRegisterMobileUser",
         "security": [],
@@ -50815,7 +50815,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-up",
         "summary": "Users: register via org slug",
         "operationId": "v3UsersRegisterViaOrgSlug",
         "security": [],
@@ -50925,7 +50925,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-up",
         "summary": "Users: register",
         "operationId": "v3UsersRegister",
         "security": [],
@@ -51056,7 +51056,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/passwords",
         "summary": "Users: reset password request",
         "operationId": "v3UsersResetPasswordRequest",
         "security": [],
@@ -51115,7 +51115,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/passwords",
         "summary": "Users: reset password",
         "operationId": "v3UsersResetPassword",
         "security": [],
@@ -51197,7 +51197,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/user-reports",
         "summary": "Users: list statistics",
         "operationId": "v3UsersListStatistics",
         "security": [
@@ -51242,7 +51242,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/subscriptions",
         "summary": "Users: subscribe to notifications",
         "operationId": "v3UsersSubscribeToNotifications",
         "security": [
@@ -51338,7 +51338,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/firebase",
         "summary": "Users: sync analytics and mobile",
         "operationId": "v3UsersSyncAnalyticsAndMobile",
         "security": [
@@ -51455,7 +51455,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: update token strategy",
         "operationId": "v3UsersUpdateTokenStrategy",
         "security": [
@@ -51540,7 +51540,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/subscriptions",
         "summary": "Users: un subscribe from notifications",
         "operationId": "v3UsersUnSubscribeFromNotifications",
         "security": [
@@ -51636,7 +51636,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/passwords",
         "summary": "Users: update known password",
         "operationId": "v3UsersUpdateKnownPassword",
         "security": [
@@ -51713,7 +51713,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/passwords",
         "summary": "Users: update forgotten password",
         "operationId": "v3UsersUpdateForgottenPassword",
         "security": [
@@ -51790,7 +51790,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sessions",
         "summary": "Users: verify",
         "operationId": "v3UsersVerify",
         "security": [
@@ -51816,7 +51816,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-up",
         "summary": "Users: verify mobile email",
         "operationId": "v3UsersVerifyMobileEmail",
         "security": [],
@@ -51890,7 +51890,7 @@
         "tags": [
           "users"
         ],
-        "x-apidog-folder": "auth-service/users",
+        "x-apidog-folder": "auth-service/sign-up",
         "summary": "Users: verify email",
         "operationId": "v3UsersVerifyEmail",
         "security": [],
