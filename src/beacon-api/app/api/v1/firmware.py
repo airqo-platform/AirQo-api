@@ -124,6 +124,9 @@ async def upload_firmware(
         )
         logger.info(f"Successfully uploaded firmware version {firmware_version}")
         return firmware
+    except HTTPException:
+        # A duplicate version or a bad file name is the uploader's to fix, not a server error
+        raise
     except Exception as e:
         logger.exception(f"Failed to upload firmware {firmware_version}")
         raise HTTPException(status_code=500, detail=f"Failed to upload firmware: {str(e)}")

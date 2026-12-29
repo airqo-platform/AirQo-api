@@ -103,6 +103,9 @@ class Settings(BaseSettings):
 
     # Google Cloud Storage
     GCS_BUCKET_NAME: str = ""
+    # Local work only: keep firmware files in this folder instead of the bucket.
+    # Ignored when ENVIRONMENT is production.
+    FIRMWARE_LOCAL_DIR: str = ""
     GOOGLE_APPLICATION_CREDENTIALS_JSON: Union[Dict[str, Any], str] = {}
 
     BEACON_API_SLACK_WEBHOOK_URL: str = ""

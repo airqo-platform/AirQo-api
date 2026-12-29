@@ -8,12 +8,11 @@ import zlib
 import io
 import os
 from intelhex import IntelHex
-from google.cloud import storage
 
 from app.crud.base import CRUDBase
 from app.models.firmware import Firmware, FirmwareType
 from app.schemas.firmware import FirmwareCreate, FirmwareUpdate
-from app.utils.gcp_utils import load_gcp_credentials
+from app.utils.firmware_storage import firmware_bucket
 from app.core.config import settings
 
 class CRUDFirmware(CRUDBase[Firmware, FirmwareCreate, FirmwareUpdate]):
@@ -80,17 +79,7 @@ class CRUDFirmware(CRUDBase[Firmware, FirmwareCreate, FirmwareUpdate]):
                 detail=f"Firmware version {firmware_data['firmware_version']} already exists."
             )
         
-        # Load credentials if not provided
-        if credentials is None:
-            credentials = load_gcp_credentials()
-            if credentials is None:
-                raise HTTPException(
-                    status_code=500,
-                    detail="Google Cloud Storage credentials not available. Please check your GCP configuration."
-                )
-        
-        storage_client = storage.Client(credentials=credentials)
-        bucket = storage_client.bucket(bucket_name or settings.GCS_BUCKET_NAME)
+        bucket = firmware_bucket(bucket_name, credentials)
         
         firmware_version = firmware_data["firmware_version"]
         
@@ -213,17 +202,7 @@ class CRUDFirmware(CRUDBase[Firmware, FirmwareCreate, FirmwareUpdate]):
         if not blob_path:
             raise HTTPException(status_code=404, detail=f"Firmware {file_type} file not found.")
         
-        # Load credentials if not provided
-        if credentials is None:
-            credentials = load_gcp_credentials()
-            if credentials is None:
-                raise HTTPException(
-                    status_code=500,
-                    detail="Google Cloud Storage credentials not available."
-                )
-        
-        storage_client = storage.Client(credentials=credentials)
-        bucket = storage_client.bucket(bucket_name or settings.GCS_BUCKET_NAME)
+        bucket = firmware_bucket(bucket_name, credentials)
         blob = bucket.blob(blob_path)
         blob.reload()
         
@@ -244,8 +223,9 @@ class CRUDFirmware(CRUDBase[Firmware, FirmwareCreate, FirmwareUpdate]):
                     detail=f"Range not satisfiable. File size: {file_size}"
                 )
             
-            # Download the specified range
-            file_data = blob.download_as_bytes(start=range_start, end=range_end + 1)
+            # Download the specified range. end is the last byte to include, as
+            # in the Range header: passing range_end + 1 sent one byte too many.
+            file_data = blob.download_as_bytes(start=range_start, end=range_end)
             return file_data, file_size, blob_path, range_start, range_end
         else:
             # Download entire file
