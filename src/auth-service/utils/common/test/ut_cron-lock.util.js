@@ -32,7 +32,8 @@ describe("acquireCronLock", () => {
     expect(result).to.equal(true);
     expect(CronLockModelStub.calledOnceWith("airqo")).to.be.true;
     expect(createStub.calledOnce).to.be.true;
-    const [{ lockKey }] = createStub.firstCall.args;
+    const [{ _id, lockKey }] = createStub.firstCall.args;
+    expect(_id).to.equal(lockKey);
     expect(lockKey).to.match(/^some-job:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
   });
 
