@@ -2376,6 +2376,22 @@ const token = {
         }
       }
 
+      // Only administrators can make a token that outlives the standard lifetime.
+      const latestExpiry = Date.now() + API_TOKEN_TTL_MS;
+      const { expires: requestedExpiry } = request.body || {};
+      if (
+        !callerIsAdmin &&
+        requestedExpiry &&
+        new Date(requestedExpiry).getTime() > latestExpiry
+      ) {
+        next(
+          new HttpError("Validation Error", httpStatus.BAD_REQUEST, {
+            message: `expires can't be later than ${new Date(latestExpiry).toISOString()}`,
+          }),
+        );
+        return;
+      }
+
       const token = accessCodeGenerator
         .generate(
           constants.RANDOM_PASSWORD_CONFIGURATION(constants.TOKEN_LENGTH),

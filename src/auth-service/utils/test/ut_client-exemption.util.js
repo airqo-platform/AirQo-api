@@ -244,6 +244,25 @@ describe("client-level security exemptions", function () {
       expect(isSystemSuperAdmin.calledOnce).to.equal(true);
     });
 
+    it("saves the expiry the owner asks for, up to the standard lifetime", async () => {
+      const expires = new Date(Date.now() + 30 * DAY).toISOString();
+      expect((await createToken(asOwner(), { expires })).success).to.equal(true);
+      expect((await tokenDoc()).expires.toISOString()).to.equal(expires);
+
+      const { token } = await tokenDoc();
+      const tooLate = new Date(Date.now() + 365 * DAY).toISOString();
+      expect(await createToken(asOwner(), { expires: tooLate })).to.equal(undefined);
+      expect(next.calledOnce).to.equal(true);
+      expect(next.firstCall.args[0].statusCode).to.equal(400);
+      expect((await tokenDoc()).token).to.equal(token);
+    });
+
+    it("lets an administrator set a later expiry", async () => {
+      const expires = new Date(Date.now() + 365 * DAY).toISOString();
+      expect((await createToken({ _id: newId(), email: ADMIN }, { expires })).success).to.equal(true);
+      expect((await tokenDoc()).expires.toISOString()).to.equal(expires);
+    });
+
     it("binds the token to the client that was authorised, not one named in the body", async () => {
       const victim = await ClientModel("airqo").create({ user_id: newId(), name: "Victim", isActive: true });
       await tokenUtil.createAccessToken(
@@ -292,6 +311,13 @@ describe("client-level security exemptions", function () {
       expect((await edit({ name: "new", client_id: String(client._id) })).success).to.equal(true);
       const second = await ClientModel("airqo").create({ user_id: owner._id, name: "Second", isActive: true });
       expect((await edit({ client_id: String(second._id) })).success).to.equal(true);
+    });
+
+    it("accepts a token sent back as it was read, and leaves its expiry alone", async () => {
+      const { expires } = await tokenDoc();
+      const result = await edit({ name: "new", expires: new Date(Date.now() + 365 * DAY).toISOString() });
+      expect(result.success).to.equal(true);
+      expect((await tokenDoc()).expires.getTime()).to.equal(expires.getTime());
     });
 
     it("ignores raw update operators, which would skip the admin-only fields check", async () => {
