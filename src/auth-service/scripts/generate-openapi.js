@@ -25,6 +25,8 @@
  *    that name a Mongoose model reference a schema built from that model.
  *  - docs/openapi.overrides.json patches what code can't express (e.g. the
  *    CSV upload option of POST /soft/bulk). It is merged in last.
+ *  - scripts/openapi-examples.js then gives every JSON request body without an
+ *    example a made-up one.
  *
  * Safety: the process points MongoDB at a closed local port and exits as soon
  * as the file is written. Loading the routes schedules cron jobs, and nothing
@@ -51,6 +53,7 @@ process.env.NODE_ENV = "production";
 
 const path = require("path");
 const fs = require("fs");
+const { addRequestExamples } = require("./openapi-examples");
 
 const SERVICE_ROOT = path.resolve(__dirname, "..");
 process.chdir(SERVICE_ROOT);
@@ -206,6 +209,42 @@ function toOpenApiPath(expressPath) {
     .replace(/:([A-Za-z0-9_]+)/g, "{$1}")
     .replace(/(.)\/$/, "$1");
 }
+
+// Signing in, signing up and resetting a password: no token exists yet.
+const SIGN_IN_PATHS = new Set([
+  "/login",
+  "/login-enhanced",
+  "/login-legacy-compatible",
+  "/login-with-details",
+  "/loginUser",
+  "/register",
+  "/registerUser",
+  "/forgotPassword",
+  "/reset-password-request",
+  "/reset-password/{token}",
+  "/register/{org_slug}",
+  "/emailLogin",
+  "/emailAuth/{purpose}",
+  "/completeEmailLogin",
+  "/verify/{user_id}/{token}",
+  "/verify-email/{token}",
+  "/firebase/login",
+  "/firebase/signup",
+  "/firebase/verify",
+  "/auth/google",
+  "/auth/google/callback",
+  "/auth/{provider}",
+  "/auth/callback/{provider}",
+  "/auth/token-exchange",
+]);
+
+/**
+ * Stated on every operation, not left to the spec-wide default: Apidog keeps
+ * that default as a setting of the whole project, which several services
+ * share, so its endpoints would offer nowhere to enter a token.
+ */
+const securityFor = (fullPath) =>
+  SIGN_IN_PATHS.has(fullPath.replace(/^\/api\/v\d+\/users/, "")) ? [] : [{ JWT: [] }];
 
 function humanize(name) {
   if (!name) return undefined;
@@ -849,6 +888,7 @@ function buildSpec(analyzer) {
               ? `${humanize(entry.name)}: ${humanize(controllerName).toLowerCase()}`
               : `${method.toUpperCase()} ${fullPath}`,
             operationId: id,
+            security: securityFor(fullPath),
             ...(rules.length ? { description: rules.join(" ") } : {}),
             ...(parameters.length ? { parameters } : {}),
             responses: {
@@ -901,6 +941,7 @@ function buildSpec(analyzer) {
   Object.assign(spec.components.schemas, analyzer.componentSchemas());
   ensureArrayItems(spec.components.schemas);
   applyOverrides(spec);
+  addRequestExamples(spec);
 
   spec.tags = [...tags].sort().map((name) => ({ name }));
   spec.paths = Object.fromEntries(

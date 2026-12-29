@@ -290,5 +290,777 @@
         }
       }
     }
+  },
+  "POST /api/v2/users/loginUser": {
+    "deprecated": true,
+    "description": "Deprecated: use `POST /api/v2/users/login` instead. It takes the same request and gives the same response."
+  },
+  "POST /api/v2/users/feedback": {
+    "deprecated": true,
+    "description": "No longer available: always answers 410 Gone. Use `POST /api/v2/users/feedback/submit` instead."
+  },
+  "PATCH /api/v2/users/groups/{grp_id}/onboarding": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "action": "mark_step_complete",
+            "step_id": "example-step"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/org-requests": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "organization_name": "Example Organisation",
+            "contact_email": "jane.doe@example.com",
+            "contact_name": "Jane Doe",
+            "use_case": "Air quality research",
+            "country": "Uganda",
+            "organization_type": "academic"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/org-requests/onboarding/complete": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "token": "header.payload.signature",
+            "password": "ChangeMe123#"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v3/users/loginUser": {
+    "deprecated": true,
+    "description": "Deprecated: use `POST /api/v3/users/login` instead. It takes the same request and gives the same response."
+  },
+  "POST /api/v3/users/feedback": {
+    "deprecated": true,
+    "description": "No longer available: always answers 410 Gone. Use `POST /api/v2/users/feedback/submit` instead."
+  },
+  "PATCH /api/v3/users/groups/{grp_id}/onboarding": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "action": "mark_step_complete",
+            "step_id": "example-step"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v3/users/org-requests": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "organization_name": "Example Organisation",
+            "contact_email": "jane.doe@example.com",
+            "contact_name": "Jane Doe",
+            "use_case": "Air quality research",
+            "country": "Uganda",
+            "organization_type": "academic"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v3/users/org-requests/onboarding/complete": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "token": "header.payload.signature",
+            "password": "ChangeMe123#"
+          }
+        }
+      }
+    }
+  },
+  "PATCH /api/v2/users/onboarding": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "action": "mark_step_complete",
+            "step_id": "example-step"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/auth/token-exchange": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "code": "example-code-from-the-redirect"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/feedback/webhooks": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "name": "Example webhook",
+            "url": "https://example.com/webhook",
+            "events": [
+              "feedback.submitted"
+            ],
+            "secret": "example-webhook-secret"
+          }
+        }
+      }
+    }
+  },
+  "PATCH /api/v2/users/feedback/webhooks/{webhook_id}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "name": "Example webhook",
+            "events": [
+              "feedback.submitted"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/preferences/charts": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "site_ids": [
+              "64a1f0c2e4b0a1b2c3d4e5f6"
+            ],
+            "chartConfig": {
+              "fieldId": 1,
+              "title": "Example chart",
+              "chartType": "Line"
+            }
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/preferences/groups/{grp_id}/charts": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "site_ids": [
+              "64a1f0c2e4b0a1b2c3d4e5f6"
+            ],
+            "chartConfig": {
+              "fieldId": 1,
+              "title": "Example chart",
+              "chartType": "Line"
+            }
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/selfies": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "eventId": "example-event",
+            "imageUrl": "https://res.cloudinary.com/example/image/upload/v1/clean_air_forum_selfies/example.jpg"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/surveys": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "title": "Example survey",
+            "description": "A short description of this survey",
+            "questions": [
+              {
+                "id": "q1",
+                "question": "How is the air today?",
+                "type": "text",
+                "isRequired": true
+              }
+            ],
+            "trigger": {
+              "type": "manual",
+              "conditions": {}
+            }
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/users/surveys/{survey_id}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "title": "Example survey",
+            "questions": [
+              {
+                "id": "q1",
+                "question": "How is the air today?",
+                "type": "text",
+                "isRequired": true
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/surveys/responses": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "surveyId": "64a1f0c2e4b0a1b2c3d4e5f6",
+            "userId": "64a1f0c2e4b0a1b2c3d4e5f6",
+            "answers": [
+              {
+                "questionId": "q1",
+                "answer": "Clear"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/tokens": {
+    "description": "Creates a token for one of your API clients, replacing the client's current token. Only the client's owner or an admin can do this.",
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "client_id": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{24}$"
+              }
+            },
+            "required": [
+              "client_id",
+              "name"
+            ]
+          },
+          "example": {
+            "name": "Example token",
+            "client_id": "64a1f0c2e4b0a1b2c3d4e5f6"
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/users/tokens/{token}/update": {
+    "requestBody": {
+      "required": false,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "client_id": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{24}$"
+              },
+              "bypass_anomaly_detection": {
+                "type": "boolean",
+                "description": "Admin only."
+              },
+              "bypass_anomaly_detection_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true,
+                "description": "Admin only. Must be in the future; null removes the end date."
+              },
+              "bypass_compromise_detection": {
+                "type": "boolean",
+                "description": "Admin only."
+              },
+              "bypass_compromise_detection_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true,
+                "description": "Admin only. Must be in the future; null removes the end date."
+              },
+              "bypass_ip_blacklist": {
+                "type": "boolean",
+                "description": "Admin only."
+              },
+              "bypass_ip_blacklist_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true,
+                "description": "Admin only. Must be in the future; null removes the end date."
+              }
+            }
+          },
+          "example": {
+            "name": "Example token"
+          }
+        }
+      }
+    }
+  },
+  "PATCH /api/v2/users/tokens/{token}": {
+    "requestBody": {
+      "required": false,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "client_id": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{24}$"
+              },
+              "bypass_anomaly_detection": {
+                "type": "boolean",
+                "description": "Admin only."
+              },
+              "bypass_anomaly_detection_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true,
+                "description": "Admin only. Must be in the future; null removes the end date."
+              },
+              "bypass_compromise_detection": {
+                "type": "boolean",
+                "description": "Admin only."
+              },
+              "bypass_compromise_detection_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true,
+                "description": "Admin only. Must be in the future; null removes the end date."
+              },
+              "bypass_ip_blacklist": {
+                "type": "boolean",
+                "description": "Admin only."
+              },
+              "bypass_ip_blacklist_expires_at": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true,
+                "description": "Admin only. Must be in the future; null removes the end date."
+              }
+            }
+          },
+          "example": {
+            "name": "Example token"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/tokens/blacklist-ip": {
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "ip": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ip"
+            ]
+          },
+          "example": {
+            "ip": "192.0.2.10"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/tokens/whitelist-ip": {
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "ip": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ip"
+            ]
+          },
+          "example": {
+            "ip": "192.0.2.10"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/tokens/blacklist-ips": {
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "ips": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "ips"
+            ]
+          },
+          "example": {
+            "ips": [
+              "192.0.2.10"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/tokens/bulk-whitelist-ip": {
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "ips": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "ips"
+            ]
+          },
+          "example": {
+            "ips": [
+              "192.0.2.10"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/tokens/blacklist-ip-range": {
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "range": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "range"
+            ]
+          },
+          "example": {
+            "range": "192.0.2.0-192.0.2.255"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/tokens/blacklist-ip-range/bulk": {
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "ranges": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "ranges"
+            ]
+          },
+          "example": {
+            "ranges": [
+              "192.0.2.0-192.0.2.255"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/tokens/ip-prefix": {
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "prefix": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "prefix"
+            ]
+          },
+          "example": {
+            "prefix": "/24"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/tokens/ip-prefix/bulk": {
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "prefixes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "prefixes"
+            ]
+          },
+          "example": {
+            "prefixes": [
+              "/24"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/tokens/blacklist-ip-prefix": {
+    "description": "`prefix` is a prefix length, such as `/24`, not an address. To block a range of addresses, use `POST /api/v2/users/tokens/blocked-asns` with `cidr_ranges`.",
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "prefix": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "prefix"
+            ]
+          },
+          "example": {
+            "prefix": "/24"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/tokens/blacklist-ip-prefix/bulk": {
+    "description": "`prefixes` lists prefix lengths, such as `/24`, not addresses. To block a range of addresses, use `POST /api/v2/users/tokens/blocked-asns` with `cidr_ranges`.",
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "prefixes": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "prefixes"
+            ]
+          },
+          "example": {
+            "prefixes": [
+              "/24"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/campaigns/create": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "title": "Example campaign",
+            "description": "A short description of this campaign",
+            "target_amount": 100,
+            "currency": "USD",
+            "start_date": "2030-01-01T00:00:00.000Z",
+            "end_date": "2030-01-31T00:00:00.000Z",
+            "category": "environment"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/checklist": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+            "items": [
+              {
+                "title": "Example task",
+                "completed": false
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/checklist/upsert": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "user_id": "64a1f0c2e4b0a1b2c3d4e5f6",
+            "items": [
+              {
+                "title": "Example task",
+                "completed": false
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/users/checklist/{user_id}": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "items": [
+              {
+                "title": "Example task",
+                "completed": false
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/tokens/blocked-asns": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "provider": "Example Provider",
+            "cidr_ranges": [
+              "192.0.2.0/24"
+            ],
+            "reason": "Example reason"
+          }
+        }
+      }
+    }
+  },
+  "PUT /api/v2/users/research/consent/{userId}": {
+    "description": "Replaces all of the user's consent choices. Send all five: a choice left out goes back to `notProvided`. Each is `granted`, `denied` or `notProvided`.",
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "consentTypes": {
+              "locationTracking": "granted",
+              "surveyParticipation": "granted",
+              "alertResponses": "granted",
+              "dataSharing": "granted",
+              "researchCommunication": "granted"
+            },
+            "timestamp": "2030-01-01T00:00:00.000Z"
+          }
+        }
+      }
+    }
+  },
+  "POST /api/v2/users/roles/users/{user_id}/permissions/check-actions": {
+    "requestBody": {
+      "content": {
+        "application/json": {
+          "example": {
+            "actions": [
+              "DEVICE_VIEW"
+            ]
+          }
+        }
+      }
+    }
   }
 }

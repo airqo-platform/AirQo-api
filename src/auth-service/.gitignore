@@ -17,6 +17,7 @@ airqo-250220-*
 scripts/*
 # ...except the OpenAPI generator and its tests (npm run openapi:generate)
 !scripts/generate-openapi.js
+!scripts/openapi-examples.js
 !scripts/openapi-responses.js
 !scripts/test/
 coverage/

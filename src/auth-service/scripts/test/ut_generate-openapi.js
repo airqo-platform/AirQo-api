@@ -6,6 +6,7 @@ const { expect } = require("chai");
 const path = require("path");
 
 const spec = require(path.join(__dirname, "..", "..", "docs", "openapi.json"));
+const { fits } = require("../openapi-examples");
 
 // "v2" -> /api/v2/users, "v3" -> /api/v3/users
 const fullPath = (version, p) => `/api/${version}/users${p}`.replace(/\/$/, "");
@@ -46,6 +47,99 @@ describe("generated OpenAPI spec (auth-service)", () => {
 
   it("reads responses guarded by `if (result.success)` without a success flag", () => {
     expect(success("v2", "/tokens", "get", 200).properties).to.have.property("tokens");
+  });
+
+  describe("sample request bodies", () => {
+    const samples = Object.entries(spec.paths).flatMap(([p, item]) =>
+      Object.entries(item)
+        .filter(([, o]) => o.requestBody && o.requestBody.content["application/json"])
+        .map(([method, o]) => ({
+          key: `${method.toUpperCase()} ${p}`,
+          ...o.requestBody.content["application/json"],
+        }))
+    );
+
+    it("gives every JSON request body a sample that meets its own schema", () => {
+      const bad = samples.filter((s) => s.example === undefined || !fits(s.schema, s.example));
+      expect(bad.map((s) => s.key), "Set a better `example` in docs/openapi.overrides.json").to.deep.equal([]);
+    });
+
+    it("rejects a sample that breaks its field's format", () => {
+      const { schema } = op("v2", "/check-email", "post").requestBody.content["application/json"];
+      expect(fits(schema, { email: "jane.doe@example.com" })).to.equal(true);
+      expect(fits(schema, { email: "not-an-email" })).to.equal(false);
+      expect(fits({ type: "string", format: "uri" }, "example.com")).to.equal(false);
+      expect(fits({ type: "string", format: "date-time" }, "tomorrow")).to.equal(false);
+    });
+
+    it("only uses made-up email addresses", () => {
+      const emails = JSON.stringify(samples.map((s) => s.example)).match(/[\w.+-]+@[\w.-]+/g);
+      expect(emails.filter((e) => !e.endsWith("@example.com"))).to.deep.equal([]);
+    });
+
+    it("keeps maintenance samples to a dry run", () => {
+      const maintenance = samples.filter(({ schema }) => schema.properties && ("dry_run" in schema.properties || "dryRun" in schema.properties));
+      expect(maintenance).to.not.be.empty;
+      for (const { key, example } of maintenance) {
+        expect(String("dry_run" in example ? example.dry_run : example.dryRun), key).to.equal("true");
+        expect(example.confirm_production, key).to.not.equal("true");
+      }
+    });
+  });
+
+  it("asks for a token on every operation except signing in and up", () => {
+    const PUBLIC = [
+      "/login",
+      "/login-enhanced",
+      "/login-legacy-compatible",
+      "/login-with-details",
+      "/loginUser",
+      "/register",
+      "/registerUser",
+      "/forgotPassword",
+      "/reset-password-request",
+      "/reset-password/{token}",
+      "/register/{org_slug}",
+      "/emailLogin",
+      "/emailAuth/{purpose}",
+      "/completeEmailLogin",
+      "/verify/{user_id}/{token}",
+      "/verify-email/{token}",
+      "/firebase/login",
+      "/firebase/signup",
+      "/firebase/verify",
+      "/auth/google",
+      "/auth/google/callback",
+      "/auth/{provider}",
+      "/auth/callback/{provider}",
+      "/auth/token-exchange",
+    ];
+    for (const [p, item] of Object.entries(spec.paths)) {
+      const expected = PUBLIC.includes(p.replace(/^\/api\/v\d+\/users/, "")) ? [] : [{ JWT: [] }];
+      for (const [method, operation] of Object.entries(item)) {
+        expect(operation.security, `${method.toUpperCase()} ${p}`).to.deep.equal(expected);
+      }
+    }
+  });
+
+  it("asks for no token when signing in by email", () => {
+    for (const version of ["v2", "v3"]) {
+      for (const p of ["/emailLogin", "/completeEmailLogin"]) {
+        expect(op(version, p, "post").security, `${version} ${p}`).to.deep.equal([]);
+      }
+    }
+  });
+
+  it("points callers of the deprecated login address to its replacement", () => {
+    for (const version of ["v2", "v3"]) {
+      const old = op(version, "/loginUser", "post");
+      const current = op(version, "/login", "post");
+      expect(old.deprecated).to.equal(true);
+      expect(old.description).to.match(new RegExp(`/api/${version}/users/login(?![\\w/-])`));
+      expect(old.requestBody).to.deep.equal(current.requestBody);
+      expect(old.responses).to.deep.equal(current.responses);
+      expect(current).to.not.have.property("deprecated");
+    }
   });
 
   it("never documents the tenant parameter or field", () => {
@@ -158,20 +252,7 @@ describe("generated OpenAPI spec (auth-service)", () => {
       "PATCH v2/selfies/{id}",
       "PUT v2/setPassword",
       "POST v2/token/refresh",
-      "POST v2/tokens",
-      "POST v2/tokens/blacklist-ip",
-      "POST v2/tokens/blacklist-ip-prefix",
-      "POST v2/tokens/blacklist-ip-prefix/bulk",
-      "POST v2/tokens/blacklist-ip-range",
-      "POST v2/tokens/blacklist-ip-range/bulk",
-      "POST v2/tokens/blacklist-ips",
-      "POST v2/tokens/bulk-whitelist-ip",
-      "POST v2/tokens/ip-prefix",
-      "POST v2/tokens/ip-prefix/bulk",
-      "POST v2/tokens/whitelist-ip",
-      "PATCH v2/tokens/{token}",
       "PUT v2/tokens/{token}/regenerate",
-      "PUT v2/tokens/{token}/update",
       "POST v2/transactions/cancel-subscription",
       "POST v2/transactions/disable-auto-renew",
       "POST v2/transactions/enable-auto-renew",
