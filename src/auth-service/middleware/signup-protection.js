@@ -10,12 +10,14 @@
 //   - "off": no checks.
 // Risky email domains are only ever flagged, never blocked.
 // Events go to stdout as one-line JSON tagged "signup-protection" (readable
-// with `kubectl logs`); they carry the email domain, never the address.
+// with `kubectl logs`); they carry the email domain, never the address. They
+// are also counted per day (models/SignupTally.js) for the weekly Slack summary.
 const dns = require("dns");
 const log4js = require("log4js");
 const constants = require("@config/constants");
 const rateLimiter = require("@middleware/rate-limiter");
 const captchaMiddleware = require("@middleware/captcha");
+const { recordSignupEvent } = require("@utils/common/signup-tally.util");
 
 const logger = log4js.getLogger(
   `${constants.ENVIRONMENT} -- signup-protection`
@@ -55,12 +57,13 @@ const getMode = () => {
 
 const pathOf = (req) => String(req.originalUrl || req.path || "").split("?")[0];
 
-const report = (event, path, extra = {}) => {
+const report = (event, req, extra = {}) => {
+  recordSignupEvent(event, extra.domain || rateLimiter.signupRouteOf(req));
   const line = JSON.stringify({
     tag: "signup-protection",
     event,
     mode: getMode(),
-    path,
+    path: pathOf(req),
     ...extra,
   });
   console.log(line);
@@ -110,40 +113,58 @@ const emailRiskReasons = async (domain) => {
   return reasons;
 };
 
-const signupRateLimit = (req, res, next) =>
-  getMode() === "off" ? next() : rateLimiter.signup(req, res, next);
+const signupRateLimit = (req, res, next) => {
+  if (getMode() === "off") return next();
+  const route = rateLimiter.signupRouteOf(req);
+  if (rateLimiter.isInternalIp(rateLimiter.trustedClientIp(req))) {
+    recordSignupEvent("internal_address", route);
+  }
+  // Counted when the connection closes, so that blocked sign-ups and callers
+  // that hang up early are included.
+  res.once("close", () =>
+    recordSignupEvent("signup_attempt", route, {
+      peak: req.rateLimit && req.rateLimit.used,
+    }),
+  );
+  return rateLimiter.signup(req, res, next);
+};
+
+// A 400 is a rejected token; anything else (timeout, network, config) is an
+// error reaching hCaptcha.
+const captchaEvent = (error) => {
+  if (!error) return "captcha_passed";
+  const status = error.statusCode || error.status;
+  return status === 400 ? "captcha_failed" : "captcha_error";
+};
 
 const signupCaptcha = (req, res, next) => {
   const mode = getMode();
   if (mode === "off") return next();
-  const path = pathOf(req);
   const token = req.body && req.body.captchaToken;
 
   if (mode === "enforce") {
     if (token || constants.SIGNUP_CAPTCHA_REQUIRED) {
-      return captchaMiddleware.verify(req, res, next);
+      return captchaMiddleware.verify(req, res, (error) => {
+        report(token ? captchaEvent(error) : "captcha_missing", req);
+        return error ? next(error) : next();
+      });
     }
-    report("captcha_missing", path);
+    report("captcha_missing", req);
     return next();
   }
 
   // monitor: record the outcome, never block.
   if (!token) {
-    report("captcha_missing", path);
+    report("captcha_missing", req);
     return next();
   }
   // verify() always settles (its hCaptcha call has a deadline); continue
-  // exactly once whatever it reports. A 400 is a rejected token; anything
-  // else (timeout, network, config) is an error reaching hCaptcha.
+  // exactly once whatever it reports.
   let continued = false;
   return captchaMiddleware.verify(req, res, (error) => {
     if (continued) return;
     continued = true;
-    const status = error && (error.statusCode || error.status);
-    report(
-      !error ? "captcha_passed" : status === 400 ? "captcha_failed" : "captcha_error",
-      path
-    );
+    report(captchaEvent(error), req);
     next();
   });
 };
@@ -152,13 +173,12 @@ const signupCaptcha = (req, res, next) => {
 const signupEmailRisk = (req, res, next) => {
   if (getMode() === "off") return next();
   const domain = emailDomainOf(req.body && req.body.email);
-  const path = pathOf(req);
   next();
   if (!domain) return;
   setImmediate(async () => {
     try {
       const reasons = await emailRiskReasons(domain);
-      if (reasons.length) report("risky_email_domain", path, { domain, reasons });
+      if (reasons.length) report("risky_email_domain", req, { domain, reasons });
     } catch (error) {
       logger.warn(`email risk check failed for ${domain}: ${error.message}`);
     }
