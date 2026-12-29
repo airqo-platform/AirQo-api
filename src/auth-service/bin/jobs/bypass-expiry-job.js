@@ -300,6 +300,10 @@ const sendWeeklyBypassDigest = async (tenant = "airqo") => {
   const ipSpread = await clientExemptionUtil
     .listIpSpread(exemptClients || [], tenant)
     .catch(unavailable("IP usage"));
+  // Informative only: like internal services, it isn't sent on its own.
+  const overPlan = await clientExemptionUtil
+    .listOverPlan(exemptClients || [], tenant)
+    .catch(unavailable("usage above plan limits"));
   // Marking our own services as internal is a standing setting, not a security
   // bypass to review, so on its own it doesn't call for a report.
   const isBypass = (b) => b.type !== "internal_service";
@@ -308,7 +312,7 @@ const sendWeeklyBypassDigest = async (tenant = "airqo") => {
     exemptClients && !exemptClients.some((c) => c.bypasses.some(isBypass)) &&
     events && events.length === 0
   ) {
-    logText("No active security bypasses this week — skipping digest email.");
+    logText("No active security bypasses this week — skipping the weekly report.");
     return;
   }
   const recipients = constants.SUPER_ADMIN_EMAIL_ALLOWLIST || [];
@@ -324,6 +328,7 @@ const sendWeeklyBypassDigest = async (tenant = "airqo") => {
     exemptClients,
     events,
     ipSpread,
+    overPlan,
   });
   if (!result || result.success === false) {
     // The events stay recorded, so the next report includes them.

@@ -988,6 +988,7 @@ module.exports = {
     exemptClients = [],
     events = [],
     ipSpread = [],
+    overPlan = [],
   } = {}) => {
     const today = new Date().toLocaleDateString("en-US", {
       weekday: "long",
@@ -1012,7 +1013,8 @@ module.exports = {
       (acc[event.label] = acc[event.label] || []).push(event);
       return acc;
     }, {});
-    const eventRows = Object.entries(eventsByLabel)
+    const describeEvents = (filter) => Object.entries(eventsByLabel)
+      .filter(([, list]) => filter(list[0]))
       .map(([label, list]) => {
         const total = list.reduce((sum, e) => sum + e.count, 0);
         const top = list
@@ -1031,6 +1033,10 @@ module.exports = {
     </li>`;
       })
       .join("");
+    const isRefusal = (e) =>
+      ["plan_limit_refused", "internal_service_limited"].includes(e.type);
+    const eventRows = describeEvents((e) => !isRefusal(e));
+    const refusalRows = describeEvents(isRefusal);
     const spreadRows = (ipSpread || [])
       .map(
         (e) => `
@@ -1040,13 +1046,38 @@ module.exports = {
     </li>`,
       )
       .join("");
+    const overPlanRows = (overPlan || [])
+      .slice(0, MAX_SOURCES_PER_EVENT)
+      .map(
+        (e) => `
+    <li style="margin-bottom: 8px;">
+      <strong>${escapeHtml(e.client_name)}</strong> (${escapeHtml(e.tier)} plan, ${e.limit} requests an hour):
+      over the limit in ${e.hours} hour(s), up to ${e.max_calls} requests in one hour
+    </li>`,
+      )
+      .join("");
+    const moreOverPlan = (overPlan || []).length - MAX_SOURCES_PER_EVENT;
+    const overPlanSection = overPlanRows
+      ? `
+        <p>
+          Request limits are not enforced here yet. If they were, these clients would have been refused in
+          the last 7 days. If one of them is our own service, mark it as internal before turning the limits on.
+        </p>
+        <ul>${overPlanRows}${moreOverPlan > 0 ? `<li>and ${moreOverPlan} more client(s)</li>` : ""}</ul>`
+      : "";
     const activitySection =
       (eventRows || spreadRows
         ? `
         <p>Security activity since the last report:</p>
         <ul>${eventRows}${spreadRows}</ul>`
         : "") +
-      (events === null || ipSpread === null
+      (refusalRows
+        ? `
+        <p>Clients refused most often, because they reached a request limit:</p>
+        <ul>${refusalRows}</ul>`
+        : "") +
+      overPlanSection +
+      (events === null || ipSpread === null || overPlan === null
         ? "<p><strong>Some activity statistics could not be loaded.</strong></p>"
         : "");
 
@@ -1084,16 +1115,39 @@ module.exports = {
       })
       .join("");
 
-    const content = `
-    <tr>
-      <td style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
-        <h3>Weekly Security-Bypass Report — ${today}</h3>
+    const tokenSection = rows
+      ? `
         <p>
           <strong>${bypasses.length}</strong> token(s) currently have at least one active
           security-detection bypass (anomaly detection, high-compromise auto-suspension, or
           IP-blacklist blocking). Review below and revoke any exemption that is no longer needed.
         </p>
-        <ul>${rows}</ul>${clientSection}${activitySection}
+        <ul>${rows}</ul>`
+      : "";
+
+    // Only what there is something to say about.
+    const countEvents = (filter) =>
+      (events || []).filter(filter).reduce((sum, e) => sum + e.count, 0);
+    const highlights = [
+      [bypasses.length, "token(s) with a security exemption"],
+      [(exemptClients || []).length, "client(s) with an exemption or internal setting"],
+      [countEvents((e) => !isRefusal(e)), "security event(s)"],
+      [countEvents(isRefusal), "request(s) refused at a request limit"],
+      [(overPlan || []).length, "client(s) above their plan's limit, which is not enforced yet"],
+    ]
+      .filter(([count]) => count > 0)
+      .map(([count, text]) => `<li><strong>${count}</strong> ${text}</li>`)
+      .join("");
+    const summary = highlights
+      ? `
+        <p>At a glance:</p>
+        <ul>${highlights}</ul>`
+      : "";
+
+    const content = `
+    <tr>
+      <td style="color: #344054; font-size: 16px; font-family: Inter; font-weight: 400; line-height: 24px; word-wrap: break-word;">
+        <h3>Weekly API Security and Usage Report — ${today}</h3>${summary}${tokenSection}${clientSection}${activitySection}
       </td>
     </tr>
     `;

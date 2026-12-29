@@ -549,6 +549,26 @@ describe("email.msgs", () => {
       expect(result).to.not.include("<x>");
     });
 
+    it("opens with a summary that leaves out what is zero", () => {
+      const event = { name: "c", last_at: new Date(), count: 3 };
+      const result = msgs.bypassReportDigest({
+        events: [{ ...event, type: "bot_ip_blocked", label: "Blocked" }, { ...event, type: "plan_limit_refused", label: "Refused", count: 40 }],
+      });
+      expect(result).to.include("Weekly API Security and Usage Report");
+      expect(result).to.include("<strong>3</strong> security event(s)").and.include("<strong>40</strong> request(s) refused");
+      expect(result).to.include("Clients refused most often").and.not.include("<strong>0</strong>").and.not.include("token(s)");
+    });
+
+    it("lists the clients that would be refused, escaped, busiest ten only", () => {
+      const overPlan = Array.from({ length: 12 }, (_, i) => ({
+        client_name: `<c${i}>`, tier: "Free", limit: 100, hours: 5, max_calls: 340, calls_over: 1,
+      }));
+      const result = msgs.bypassReportDigest({ overPlan });
+      expect(result).to.include("not enforced here yet").and.include("up to 340 requests in one hour");
+      expect(result).to.include("&lt;c9&gt;").and.include("and 2 more client(s)").and.not.include("c10");
+      expect(msgs.bypassReportDigest({ overPlan: null })).to.include("could not be loaded");
+    });
+
     it("says so when they couldn't be loaded", () => {
       expect(msgs.bypassReportDigest({ exemptClients: null })).to.include("report is incomplete");
     });

@@ -5,6 +5,8 @@ const SecurityEventTallyModel = require("@models/SecurityEventTally");
 const ClientModel = require("@models/Client");
 const UserModel = require("@models/User");
 const ApiKeyUsageDailyModel = require("@models/ApiKeyUsageDaily");
+const AccessTokenModel = require("@models/AccessToken");
+const { TIER_RATE_LIMITS } = require("@config/tier-limits");
 const { HttpError } = require("@utils/shared");
 const log4js = require("log4js");
 const logger = log4js.getLogger(
@@ -52,6 +54,9 @@ const SECURITY_EVENTS = {
     label: "IP address blocked for automated, bot-like requests",
     unit: "network",
   },
+  plan_limit_refused: {
+    label: "Request refused because the client used up its plan's request limit",
+  },
   internal_service_limited: {
     label:
       "Request refused because one of our own services used up its internal request limit",
@@ -59,6 +64,11 @@ const SECURITY_EVENTS = {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// The last seven full UTC days, as stored in ApiKeyUsageDaily.day.
+const lastSevenDays = () =>
+  Array.from({ length: 7 }, (_, i) =>
+    new Date(Date.now() - (i + 1) * DAY_MS).toISOString().slice(0, 10),
+  );
 // The API-key usage recorder keeps at most this many IPs per client per day.
 const USAGE_MAX_IPS_PER_DAY = 50;
 
@@ -234,9 +244,6 @@ const listIpSpread = async (exemptClients, tenant = "airqo") => {
     c.bypasses.some((b) => b.type === "bypass_ip_blacklist"),
   );
   if (exempt.length === 0) return [];
-  const days = Array.from({ length: 7 }, (_, i) =>
-    new Date(Date.now() - (i + 1) * DAY_MS).toISOString().slice(0, 10),
-  );
   const threshold = Math.min(
     constants.COMPROMISE_SUSPEND_THRESHOLD,
     USAGE_MAX_IPS_PER_DAY,
@@ -244,7 +251,7 @@ const listIpSpread = async (exemptClients, tenant = "airqo") => {
   const usage = await ApiKeyUsageDailyModel(tenant)
     .find({
       tenant,
-      day: { $in: days },
+      day: { $in: lastSevenDays() },
       client_id: { $in: exempt.map((c) => c.client_id) },
     })
     .select("client_id ips calls")
@@ -270,6 +277,66 @@ const listIpSpread = async (exemptClients, tenant = "airqo") => {
       client_name: c.client_name,
       ...totals.get(String(c.client_id)),
     }));
+};
+
+/**
+ * While plan limits are not enforced, nothing is refused, so this estimates
+ * from the usage counters which clients would have been: those that made more
+ * calls in some hour of the last seven full UTC days than their plan allows,
+ * busiest first. Our own services marked as internal are left out. Owners'
+ * clients share one allowance, which this doesn't add up, so it is a minimum.
+ */
+const listOverPlan = async (exemptClients, tenant = "airqo") => {
+  if (constants.ENABLE_TOKEN_RATE_LIMITING) return [];
+  const internal = new Set(
+    exemptClients
+      .filter((c) => c.bypasses.some((b) => b.type === "internal_service"))
+      .map((c) => String(c.client_id)),
+  );
+  const usage = await ApiKeyUsageDailyModel(tenant)
+    .find({
+      tenant,
+      day: { $in: lastSevenDays() },
+      // A day with fewer calls than the lowest hourly limit can't exceed one.
+      calls: { $gt: TIER_RATE_LIMITS.Free.hourlyLimit },
+    })
+    .select("client_id hours")
+    .lean();
+  const rows = usage.filter((row) => !internal.has(String(row.client_id)));
+  if (rows.length === 0) return [];
+
+  const clientIds = [...new Set(rows.map((row) => String(row.client_id)))];
+  const [tokens, clients] = await Promise.all([
+    AccessTokenModel(tenant)
+      .find({ client_id: { $in: clientIds } })
+      .select("client_id tier")
+      .lean(),
+    ClientModel(tenant)
+      .find({ _id: { $in: clientIds } })
+      .select("name")
+      .lean(),
+  ]);
+  const tiers = new Map(tokens.map((t) => [String(t.client_id), t.tier]));
+  const names = new Map(clients.map((c) => [String(c._id), c.name]));
+
+  const totals = new Map();
+  for (const row of rows) {
+    const id = String(row.client_id);
+    const tier = TIER_RATE_LIMITS[tiers.get(id)] ? tiers.get(id) : "Free";
+    const limit = TIER_RATE_LIMITS[tier].hourlyLimit;
+    for (const calls of Object.values(row.hours || {})) {
+      if (calls <= limit) continue;
+      const total = totals.get(id) || {
+        client_id: id, client_name: names.get(id) || id, tier, limit,
+        hours: 0, max_calls: 0, calls_over: 0,
+      };
+      total.hours += 1;
+      total.max_calls = Math.max(total.max_calls, calls);
+      total.calls_over += calls - limit;
+      totals.set(id, total);
+    }
+  }
+  return [...totals.values()].sort((a, b) => b.calls_over - a.calls_over);
 };
 
 /**
@@ -417,6 +484,7 @@ module.exports = {
   listSecurityEvents,
   clearSecurityEvents,
   listIpSpread,
+  listOverPlan,
   listExemptClients,
   clientBypasses,
   endFormerOwnerExemptions,
