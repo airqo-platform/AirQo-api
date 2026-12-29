@@ -247,6 +247,7 @@ def upsert_device_to_sync(
     dev: Dict[str, Any],
     read_key: Optional[str] = None,
     is_authoritative: bool = False,
+    keep_stored_read_key: bool = False,
 ) -> Tuple[Optional[SyncDevice], bool, bool]:
     """
     Centralized logic to upsert/update a SyncDevice record based on data from Platform API.
@@ -255,6 +256,8 @@ def upsert_device_to_sync(
     - is_authoritative=True: Trust all fields from the input dictionary (used by /devices/sync).
     - is_authoritative=False: Only update missing fields or fields that are safe to update
       from "thin" data (used by performance sync / cohorts).
+    - keep_stored_read_key=True: an existing device keeps its stored read key
+      (used when the platform could not decrypt the new one).
     """
     device_id = dev.get("_id")
     if not device_id:
@@ -292,6 +295,8 @@ def upsert_device_to_sync(
         return db_device, True, False
 
     if is_authoritative:
+        if keep_stored_read_key and db_device.readKey:
+            values["readKey"] = db_device.readKey
         updated = _apply_authoritative_update(db_device, values)
         if db_device.profile_id != profile_id:
             db_device.profile_id = profile_id
@@ -1456,11 +1461,15 @@ def _sync_single_device(
         return False, False
     dn = dev.get("device_number")
     raw_read_key = dev.get("readKey")
-    read_key_to_store = (
-        decrypted_keys_map.get(dn, raw_read_key) if dn else raw_read_key
-    )
+    decrypted = decrypted_keys_map.get(dn) if dn else None
+    read_key_to_store = decrypted or raw_read_key
+    # Without a decrypted key only the registry's encrypted one is left, and
+    # storing it over a working key would stop the device's readings. A device
+    # that already has a key keeps it until a later sync decrypts the new one.
+    undecrypted = bool(dn and raw_read_key and not decrypted)
     _, is_new, is_updated = upsert_device_to_sync(
         db, dev, read_key=read_key_to_store, is_authoritative=True,
+        keep_stored_read_key=undecrypted,
     )
     _sync_device_categories_from_payload(db, dev, categories_synced)
     return is_new, is_updated
@@ -1484,6 +1493,16 @@ async def sync_devices(db: Session, token: str) -> Dict[str, Any]:
         return {"success": False, "message": f"Network or Parsing error: {str(e)}", "status_code": 500}
 
     decrypted_keys_map = await _decrypt_keys_for_devices(token, all_devices)
+    undecrypted = sum(
+        1 for d in all_devices
+        if d.get("readKey") and d.get("device_number")
+        and not decrypted_keys_map.get(d["device_number"])
+    )
+    if undecrypted:
+        logger.warning(
+            f"[Device Sync] {undecrypted} read key(s) could not be decrypted; "
+            "devices that already have a key keep it."
+        )
 
     # Devices from other manufacturers resolve to ``<network>_<category>``
     # profiles; seed them first so new devices are assigned on this pass.

@@ -4,7 +4,7 @@ from datetime import date
 from sqlalchemy.orm import Session
 from typing import Annotated, List, Optional
 from app.api.v1.operations import get_current_user_id
-from app.db.session import get_db, SessionLocal
+from app.db.session import get_db
 from app.schemas.data_sync import DeviceReadingsResponse
 from app.schemas.device import (
     DeviceResponse, 
@@ -17,7 +17,8 @@ from app.schemas.device import (
     KeyValuePayload,
     DeviceSyncResponse,
 )
-from app.services import device_readings_service, device_service, site_service
+from app.services import device_readings_service, device_service
+from app.services.device_sync_runner import sync_devices_and_sites
 from app.services.diagnostics.summaries import apply_diagnostics_to_devices
 from app.utils.networks import is_network_enabled
 
@@ -25,28 +26,8 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 async def _run_sync_devices(token: str):
-    """Background task to run device sync, then site sync, with its own DB session.
-
-    Devices only carry a site_id; coordinates live on sync_site, so sites are
-    refreshed afterwards to cover devices deployed to newly created sites.
-    """
-    db = SessionLocal()
-    try:
-        try:
-            await device_service.sync_devices(db, token)
-        except Exception as e:
-            logger.exception(f"Background device sync failed: {e}")
-            db.rollback()
-        try:
-            result = await site_service.sync_sites(db, token)
-            if result.get("success", True):
-                logger.info(f"[Site Sync] Sync after device sync completed: {result.get('message')}")
-            else:
-                logger.error(f"[Site Sync] Sync after device sync failed: {result.get('message')}")
-        except Exception as e:
-            logger.exception(f"Site sync after device sync failed: {e}")
-    finally:
-        db.close()
+    """Background task for "Sync Devices": device sync, then site sync (the daily job runs the same)."""
+    await sync_devices_and_sites(token)
 
 @router.post("/sync", response_model=DeviceSyncResponse)
 async def sync_devices(

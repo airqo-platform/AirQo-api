@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     # Scheduler
     SCHEDULER_ENABLED: bool = True
     SYNC_INTERVAL_MINUTES: int = 30
+    # Mirror platform devices and sites every day at 21:00 (SCHEDULER_TIMEZONE),
+    # an hour before the readings sync, with TOKEN. "Sync Devices" still runs
+    # the same sync on demand. Skipped with a warning while TOKEN is empty.
+    DAILY_DEVICE_SYNC_ENABLED: bool = True
     DAILY_DIAGNOSTICS_ENABLED: bool = True  # Diagnose each completed device-day after the scheduled ThingSpeak sync
     # Backfill readings of devices from other manufacturers (airgradient, iqair,
     # metone ...) from the platform's analytics raw-data endpoint after the
