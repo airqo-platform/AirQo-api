@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Feature: Devices report the firmware they run
+
+- **`POST /device-access/firmware`**: a device sends the version it runs after every start, with the same number and key as the other device routes. Beacon saves it as the device's current firmware and keeps the one before, so an update shows as installed, or as still waiting when the device went back to the old version. Until now nothing filled these in. No migration.
+
 ### Feature: Devices send their data to Beacon with their own key
 
 - **`POST /device-access/data`**: a device saves its readings (`field_data`), `metadata` and `config_data` in one request, with the same `X-Device-Number` and `X-Device-Key` as the firmware routes. Readings go into `sync_raw_device_data` beside the ThingSpeak ones, and the day's averages are rebuilt after each one. No migration.

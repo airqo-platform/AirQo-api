@@ -1,4 +1,4 @@
-"""What a device sends to POST /device-access/data."""
+"""What a device sends to POST /device-access/data and /device-access/firmware."""
 import math
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any, Dict, Literal, Optional
@@ -104,3 +104,23 @@ class DeviceDataIn(BaseModel):
         if not (self.field_data or self.metadata or self.config_data):
             raise ValueError("Send at least one value in field_data, metadata or config_data")
         return self
+
+
+class DeviceFirmwareIn(BaseModel):
+    """The firmware version a device runs."""
+
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"example": {"firmware_version": "esp32-ota-sample-2"}})
+
+    # Any version, not only ones uploaded to Beacon: a device flashed by hand may run another
+    firmware_version: str = Field(
+        max_length=100,
+        description="The version running now, spelled as in Beacon.",
+    )
+
+    @field_validator("firmware_version")
+    @classmethod
+    def _printable(cls, value: str) -> str:
+        value = value.strip()
+        if not value or not value.isprintable():
+            raise ValueError("Send the version as plain text")
+        return value

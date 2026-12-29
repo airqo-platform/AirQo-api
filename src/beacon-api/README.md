@@ -181,7 +181,10 @@ Called by devices themselves. On staging, the gateway lets this path through wit
 |--------|----------|-------------|
 | `GET` | `/api/v1/device-access/firmware` | The firmware assigned to this device (its target firmware), or null |
 | `GET` | `/api/v1/device-access/firmware/download` | Download that firmware. `file_type` is `bin`, `hex` or `bootloader`; 409 if `firmware_version` is no longer the assigned one |
+| `POST` | `/api/v1/device-access/firmware` | Report the version this device runs. Answers like the `GET` |
 | `POST` | `/api/v1/device-access/data` | Save this device's readings, metadata and config |
+
+`POST /device-access/firmware` takes `{"firmware_version": "esp32-ota-sample-2"}`, spelled as in Beacon. A device sends it after every start, so Beacon hears about a finished update and about one that was rolled back. The version it ran before moves to `previous_firmware`, and the update shows as installed once the reported version matches the assigned one. The assigned version doesn't change. A version that was never uploaded to Beacon is saved too. Sending the same version again changes nothing. 422 means the version is missing, longer than 100 characters or not plain text.
 
 `POST /device-access/data` takes any or all of three groups, and saves everything in the request or nothing:
 

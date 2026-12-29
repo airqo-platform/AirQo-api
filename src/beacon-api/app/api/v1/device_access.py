@@ -20,19 +20,19 @@ import logging
 import threading
 import time
 from collections import defaultdict, deque
-from typing import Deque, Dict, Optional
+from typing import Deque, Dict, Optional, Type, TypeVar
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
 from app.api.v1.firmware import download_firmware_file_by_id
 from app.db.session import get_db
 from app.models.firmware import Firmware
 from app.models.sync import SyncDevice
-from app.schemas.device_ingest import DeviceDataIn
-from app.services import device_ingest_service
+from app.schemas.device_ingest import DeviceDataIn, DeviceFirmwareIn
+from app.services import device_ingest_service, device_service
 
 logger = logging.getLogger(__name__)
 
@@ -163,17 +163,8 @@ def _assigned_firmware(db: Session, device: SyncDevice) -> Optional[Firmware]:
     return db.query(Firmware).filter(Firmware.firmware_version == device.target_firmware).first()
 
 
-@router.get("/firmware")
-def get_assigned_firmware(
-    device: SyncDevice = Depends(authenticated_device),
-    db: Session = Depends(get_db),
-):
-    """The firmware Beacon wants this device to run (its target firmware), if any.
-
-    A flat object so small devices can read it without a JSON library:
-    target_firmware is null when nothing is assigned. The device compares it
-    with the version it runs, then downloads it from /firmware/download.
-    """
+def _firmware_answer(db: Session, device: SyncDevice) -> dict:
+    # Flat, so small devices can read it without a JSON library
     firmware = _assigned_firmware(db, device)
     return {
         "device_number": device.device_number,
@@ -187,6 +178,19 @@ def get_assigned_firmware(
         "has_hex": bool(firmware and firmware.firmware_string_hex),
         "has_bootloader": bool(firmware and firmware.firmware_string_bootloader),
     }
+
+
+@router.get("/firmware")
+def get_assigned_firmware(
+    device: SyncDevice = Depends(authenticated_device),
+    db: Session = Depends(get_db),
+):
+    """The firmware Beacon wants this device to run (its target firmware), if any.
+
+    target_firmware is null when nothing is assigned. The device compares it
+    with the version it runs, then downloads it from /firmware/download.
+    """
+    return _firmware_answer(db, device)
 
 
 @router.get("/firmware/download")
@@ -213,12 +217,15 @@ def download_assigned_firmware(
     return download_firmware_file_by_id(request, str(firmware.id), file_type, db)
 
 
-async def _device_data(request: Request, _: SyncDevice = Depends(authenticated_device)) -> DeviceDataIn:
+Body = TypeVar("Body", bound=BaseModel)
+
+
+async def _read_body(request: Request, schema: Type[Body]) -> Body:
     """The request's body, checked.
 
     Read here rather than declared as a body parameter: FastAPI reads those in
     full before it runs any dependency, so anyone could make Beacon load a huge
-    body without a key.
+    body without a key. Call it from a dependency that needs authenticated_device.
     """
     body = bytearray()
     async for chunk in request.stream():
@@ -226,22 +233,42 @@ async def _device_data(request: Request, _: SyncDevice = Depends(authenticated_d
         if len(body) > MAX_DATA_BYTES:
             raise HTTPException(status_code=413, detail=f"Send at most {MAX_DATA_BYTES} bytes.")
     try:
-        return DeviceDataIn.model_validate_json(bytes(body))
+        return schema.model_validate_json(bytes(body))
     except ValidationError as e:
         # Short answers for small devices: what is wrong and where, without echoing the body
         raise RequestValidationError(e.errors(include_url=False, include_context=False, include_input=False))
 
 
-@router.post(
-    "/data",
-    status_code=201,
-    openapi_extra={
-        "requestBody": {
-            "required": True,
-            "content": {"application/json": {"schema": DeviceDataIn.model_json_schema()}},
-        },
-    },
-)
+def _body_docs(schema: Type[BaseModel]) -> dict:
+    """Shows the body in the API docs, which FastAPI can't work out from _read_body."""
+    return {"requestBody": {"required": True, "content": {"application/json": {"schema": schema.model_json_schema()}}}}
+
+
+async def _reported_firmware(request: Request, _: SyncDevice = Depends(authenticated_device)) -> DeviceFirmwareIn:
+    return await _read_body(request, DeviceFirmwareIn)
+
+
+@router.post("/firmware", openapi_extra=_body_docs(DeviceFirmwareIn))
+def report_running_firmware(
+    report: DeviceFirmwareIn = Depends(_reported_firmware),
+    device: SyncDevice = Depends(authenticated_device),
+    db: Session = Depends(get_db),
+):
+    """Save the firmware version this device runs.
+
+    Send it after every start: that covers a finished update and one that was
+    rolled back. The answer is the one GET /firmware gives, so the same request
+    also tells the device whether another version is waiting for it.
+    """
+    device_service.record_running_firmware(db, device, report.firmware_version)
+    return _firmware_answer(db, device)
+
+
+async def _device_data(request: Request, _: SyncDevice = Depends(authenticated_device)) -> DeviceDataIn:
+    return await _read_body(request, DeviceDataIn)
+
+
+@router.post("/data", status_code=201, openapi_extra=_body_docs(DeviceDataIn))
 def post_device_data(
     background_tasks: BackgroundTasks,
     data: DeviceDataIn = Depends(_device_data),
