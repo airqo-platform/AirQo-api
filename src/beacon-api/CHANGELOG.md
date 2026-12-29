@@ -6,6 +6,11 @@
 
 ## [Unreleased]
 
+### Feature: Devices send their data to Beacon with their own key
+
+- **`POST /device-access/data`**: a device saves its readings (`field_data`), `metadata` and `config_data` in one request, with the same `X-Device-Number` and `X-Device-Key` as the firmware routes. Readings go into `sync_raw_device_data` beside the ThingSpeak ones, and the day's averages are rebuilt after each one. No migration.
+- **Nightly ThingSpeak sync**: for a device that sent readings directly, averages are built from all its stored readings, not from ThingSpeak's alone. Days with only direct readings are completed too, so they get their daily diagnosis. Other devices are synced as before.
+
 ### Feature: Devices get their assigned firmware with their own key
 
 - **Routes under `/device-access`** that devices call themselves, sending their number (`X-Device-Number`) and read key (`X-Device-Key`): `GET /device-access/firmware` (the firmware assigned to the device) and `GET /device-access/firmware/download` (that file). Wrong keys are limited per device number and per address.

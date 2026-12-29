@@ -1,6 +1,6 @@
 import logging
 from typing import List, Dict, Any, Optional
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -56,6 +56,31 @@ def upsert_raw_data(db: Session, records: List[Dict[str, Any]], batch_size: int 
 
     logger.info(f"Upserted {total} raw device data records")
     return total
+
+
+# A reading a device sent to Beacon itself has its time in epoch seconds as
+# entry_id; ThingSpeak numbers a channel's entries from 1 and never gets near this.
+_FIRST_DIRECT_ENTRY_ID = 1_000_000_000
+
+
+def get_direct_reading_times(db: Session, channel_id: str, start_date: date, end_date: date) -> List[datetime]:
+    """
+    Times of the readings an AirQo device sent to Beacon itself, rather than
+    through ThingSpeak, from start_date to end_date (UTC days, both included).
+    """
+    start = datetime.combine(start_date, datetime.min.time(), tzinfo=timezone.utc)
+    end = datetime.combine(end_date + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
+    rows = (
+        db.query(SyncRawDeviceData.created_at_ts)
+        .filter(
+            SyncRawDeviceData.channel_id == channel_id,
+            SyncRawDeviceData.entry_id >= _FIRST_DIRECT_ENTRY_ID,
+            SyncRawDeviceData.created_at_ts >= start,
+            SyncRawDeviceData.created_at_ts < end,
+        )
+        .all()
+    )
+    return [row[0] for row in rows]
 
 
 # ── Hourly Data ───────────────────────────────────────────────────────────────

@@ -11,7 +11,7 @@ import logging
 import math
 from collections import defaultdict
 from datetime import datetime, date, timedelta, timezone
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 
 import httpx
 
@@ -52,7 +52,8 @@ async def fetch_thingspeak_data_bulk(
         end_time: 'HH:MM:SS' (default "23:59:59")
 
     Returns:
-        list of dicts with 'channel_id' and 'feeds' (raw ThingSpeak records)
+        list of dicts with 'channel_id' and 'feeds' (raw ThingSpeak records),
+        plus 'failed': True when ThingSpeak could not be read to the end
     """
     results = []
     start_datetime_str = f"{start_date}T{start_time}Z"
@@ -65,6 +66,7 @@ async def fetch_thingspeak_data_bulk(
             api_key = device["api_key"]
             current_end = end_datetime_str
             all_feeds = []
+            failed = False
 
             while True:
                 url = (
@@ -89,6 +91,7 @@ async def fetch_thingspeak_data_bulk(
                             channel_id,
                             e.response.status_code,
                         )
+                        failed = True
                     break
                 except httpx.RequestError as e:
                     logger.error(
@@ -96,6 +99,7 @@ async def fetch_thingspeak_data_bulk(
                         channel_id,
                         e.__class__.__name__,
                     )
+                    failed = True
                     break
 
                 feeds = data.get("feeds", [])
@@ -121,7 +125,10 @@ async def fetch_thingspeak_data_bulk(
 
                 current_end = first_datetime.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-            results.append({"channel_id": channel_id, "feeds": all_feeds})
+            result = {"channel_id": channel_id, "feeds": all_feeds}
+            if failed:
+                result["failed"] = True
+            results.append(result)
             logger.info(
                 f"[ThingSpeak] Channel {channel_id}: fetched {len(all_feeds)} feeds"
             )
@@ -263,6 +270,30 @@ def _aggregate_to_daily(
         results.append(row)
 
     return results
+
+
+def _aggregate_with_direct_readings(
+    db,
+    channel_id: str,
+    device_id: Optional[str],
+    parsed_records: List[Dict[str, Any]],
+    direct_times: List[datetime],
+    now_utc: datetime,
+    *,
+    mark_complete: bool,
+) -> Tuple[int, int]:
+    """
+    Rebuild a device's averages from all its stored readings, for every day
+    ThingSpeak returned or the device sent readings for itself.
+    """
+    # Imported here: external_sync_service imports this module
+    from app.services.external_sync_service import parse_record_time, recompute_aggregates_from_db
+
+    feed_times = [parse_record_time(r["created_at_ts"]) for r in parsed_records]
+    return recompute_aggregates_from_db(
+        db, channel_id, device_id, [t for t in feed_times if t] + direct_times, now_utc,
+        mark_complete=mark_complete,
+    )
 
 
 # ── Device selection ──────────────────────────────────────────────────────────
@@ -423,23 +454,52 @@ async def sync_device_data(
             continue
 
         feeds = channel_result.get("feeds", [])
-        if not feeds:
-            continue
-
         dev_id = device_map.get(ch_id)
+
+        db_check = SessionLocal()
+        try:
+            direct_times = crud_device_data.get_direct_reading_times(
+                db_check, ch_id, min(missing_dates), max(missing_dates)
+            )
+        finally:
+            db_check.close()
+
+        if not feeds and not direct_times:
+            continue
 
         # Parse feeds for this device
         parsed = [_parse_feed_record(f, ch_id, dev_id) for f in feeds]
 
         # ── Save raw immediately ──────────────────────────────────────
+        raw_saved = True
         db_write = SessionLocal()
         try:
             count = crud_device_data.upsert_raw_data(db_write, parsed)
             total_raw += count
         except Exception as e:
             logger.error(f"[ThingSpeak Sync] Raw upsert failed for {ch_id}: {e}")
+            raw_saved = False
         finally:
             db_write.close()
+
+        # ── Readings the device sent to Beacon itself ─────────────────
+        # The averages below come from ThingSpeak's feeds alone and would
+        # replace ones that include these readings, so build them from every
+        # stored reading instead.
+        if direct_times:
+            db_write = SessionLocal()
+            try:
+                hourly_count, daily_count = _aggregate_with_direct_readings(
+                    db_write, ch_id, dev_id, parsed, direct_times, now_utc,
+                    mark_complete=raw_saved and not channel_result.get("failed"),
+                )
+                total_hourly += hourly_count
+                total_daily += daily_count
+            except Exception as e:
+                logger.error(f"[ThingSpeak Sync] Averages with direct readings failed for {ch_id}: {e}")
+            finally:
+                db_write.close()
+            continue
 
         # ── Aggregate + save hourly ───────────────────────────────────
         hourly = _aggregate_to_hourly(parsed, ch_id, dev_id, now_utc)
