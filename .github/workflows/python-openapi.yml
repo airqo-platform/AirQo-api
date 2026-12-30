@@ -1,0 +1,115 @@
+name: python-openapi
+
+# Generates the API spec of a Python service from its code and, after a merge to
+# staging, syncs it to Apidog. Nobody has to commit a spec: endpoints, fields and
+# descriptions come from the code, so a new endpoint appears by itself.
+#
+# To add a service:
+#  1. src/<service>/openapi.config.json, at least {"base_paths": ["/api/v2/<service>"]}.
+#     The other settings are described in .github/scripts/prepare_openapi.py.
+#  2. .github/workflows/<service>-openapi.yml:
+#
+#       name: <service>-openapi
+#       on:
+#         pull_request:
+#           paths: ["src/<service>/**", ".github/workflows/<service>-openapi.yml"]
+#         push:
+#           branches: [staging]
+#           paths: ["src/<service>/**", ".github/workflows/<service>-openapi.yml"]
+#       permissions:
+#         contents: read
+#       jobs:
+#         openapi:
+#           uses: ./.github/workflows/python-openapi.yml
+#           with:
+#             service: <service>
+#             python-version: "3.10"
+#             generate: <a command that writes the spec, as JSON, to $OPENAPI_RAW>
+#           secrets:
+#             APIDOG_ACCESS_TOKEN: ${{ secrets.APIDOG_ACCESS_TOKEN }}
+#
+# `generate` runs in src/<service>, without credentials: it must not need a
+# database or any other live system.
+#
+# Pull request code runs here, so call this from `pull_request`, never from
+# `pull_request_target`. Only the sync, on staging, is given a secret.
+
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: Folder name under src
+        required: true
+        type: string
+      generate:
+        description: Command that writes the service's OpenAPI JSON to $OPENAPI_RAW
+        required: true
+        type: string
+      python-version:
+        required: true
+        type: string
+      requirements:
+        description: Requirements file, relative to the service's folder
+        default: requirements.txt
+        type: string
+    secrets:
+      APIDOG_ACCESS_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  openapi:
+    name: OpenAPI spec (${{ inputs.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SERVICE: ${{ inputs.service }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ inputs.python-version }}
+          cache: pip
+          cache-dependency-path: src/${{ inputs.service }}/${{ inputs.requirements }}
+
+      - name: Install dependencies
+        working-directory: src/${{ inputs.service }}
+        env:
+          REQUIREMENTS: ${{ inputs.requirements }}
+        run: pip install -r "$REQUIREMENTS"
+
+      - name: Generate the spec
+        working-directory: src/${{ inputs.service }}
+        env:
+          GENERATE: ${{ inputs.generate }}
+        run: |
+          export OPENAPI_RAW="$RUNNER_TEMP/openapi.raw.json"
+          bash -euo pipefail -c "$GENERATE"
+
+      - name: Prepare it for Apidog
+        run: |
+          set -o pipefail
+          python3 .github/scripts/prepare_openapi.py "$SERVICE" \
+            "$RUNNER_TEMP/openapi.raw.json" "$RUNNER_TEMP/openapi.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the spec for the sync
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.service }}-openapi
+          path: ${{ runner.temp }}/openapi.json
+          if-no-files-found: error
+
+  apidog:
+    needs: openapi
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    uses: ./.github/workflows/apidog-sync.yml
+    with:
+      service: ${{ inputs.service }}
+    secrets:
+      APIDOG_ACCESS_TOKEN: ${{ secrets.APIDOG_ACCESS_TOKEN }}
