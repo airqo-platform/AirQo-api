@@ -239,6 +239,46 @@ class PrepareTest(unittest.TestCase):
             added["application/json"]["example"], {"name": "example name"}
         )
 
+    def test_keeps_other_shared_parameters(self):
+        spec = copy.deepcopy(SPEC)
+        ref = "#/components/parameters/"
+        spec["components"]["parameters"] = {
+            "Limit": {"name": "limit", "in": "query"},
+            "Offset": {"name": "offset", "in": "query"},
+        }
+        limit, offset = {"$ref": ref + "Limit"}, {"$ref": ref + "Offset"}
+        written = {"name": "limit", "in": "query", "description": "Written"}
+        path = "/api/v2/beacon/{id}"
+        for extra, expected in [
+            ([offset], [limit, offset]),
+            ([written], [written]),
+        ]:
+            changed = copy.deepcopy(spec)
+            changed["paths"][path]["get"]["parameters"] = [limit]
+            config = {
+                **copy.deepcopy(CONFIG),
+                "operations": {f"GET {path}": {"parameters": extra}},
+            }
+            result = prepare(changed, "beacon-api", config)["paths"][path]["get"]
+            self.assertEqual(result["parameters"], expected)
+
+    def test_adds_to_a_field_that_is_called_parameters(self):
+        spec = copy.deepcopy(SPEC)
+        path = "/api/v2/beacon/devices/{id}"
+
+        def sent(field):
+            return body({"type": "object", "properties": {"parameters": field}})
+
+        spec["paths"][path]["post"] = sent({"type": "object"})
+        extra = sent({"description": "Written"})
+        config = {**copy.deepcopy(CONFIG), "operations": {f"POST {path}": extra}}
+        post = prepare(spec, "beacon-api", config)["paths"][path]["post"]
+        schema = post["requestBody"]["content"]["application/json"]["schema"]
+        self.assertEqual(
+            schema["properties"]["parameters"],
+            {"type": "object", "description": "Written"},
+        )
+
     def test_explains_what_is_wrong_with_the_config(self):
         for config, message in [
             ({"base_paths": []}, "base_paths"),

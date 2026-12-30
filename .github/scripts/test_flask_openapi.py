@@ -74,8 +74,14 @@ class FlaskOpenapiTest(unittest.TestCase):
         self.assertEqual(self.paths["/api/v2/spatial/sites"]["post"]["summary"], "Add site")
 
     def test_gives_each_endpoint_its_own_operation_id(self):
-        ids = [o["operationId"] for item in self.paths.values() for o in item.values()]
-        self.assertEqual(len(ids), len(set(ids)))
+        rules = [rule(path, "sites.one_site", "GET") for path in ("/a-b", "/a_b", "/a_b")]
+        app = SimpleNamespace(
+            url_map=SimpleNamespace(iter_rules=lambda: rules),
+            view_functions=APP.view_functions,
+        )
+        paths = build(app, "Spatial")["paths"]
+        ids = {path: item["get"]["operationId"] for path, item in paths.items()}
+        self.assertEqual(ids, {"/a-b": "get_a_b", "/a_b": "get_a_b_2"})
 
     def test_command_loads_the_app_from_the_current_folder(self):
         with tempfile.TemporaryDirectory() as folder:

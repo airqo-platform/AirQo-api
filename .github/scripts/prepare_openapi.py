@@ -39,6 +39,7 @@ import sys
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 SCHEMA_REF = "#/components/schemas/"
 BODY_REF = "#/components/requestBodies/"
+PARAMETER_REF = "#/components/parameters/"
 SERVERS = [{"url": "https://api.airqo.net"}, {"url": "https://staging-api.airqo.net"}]
 SECURITY_SCHEMES = {
     "JWT": {
@@ -240,20 +241,27 @@ class Sampler:
         return text[: schema.get("maxLength")]
 
 
-def merged_operation(generated, extra):
-    """Adds to an operation. Where both have a value, the one in `extra` wins."""
+def merged(generated, extra):
+    """Adds to an object. Where both have a value, the one in `extra` wins."""
     result = dict(generated)
     for key, value in extra.items():
-        current = result.get(key)
-        if key == "parameters" and current:
-            given = {(p.get("name"), p.get("in")) for p in value}
-            kept = [p for p in current if (p.get("name"), p.get("in")) not in given]
-            result[key] = kept + value
-        elif isinstance(value, dict) and isinstance(current, dict):
-            result[key] = merged_operation(current, value)
-        else:
-            result[key] = value
+        both = isinstance(value, dict) and isinstance(result.get(key), dict)
+        result[key] = merged(result[key], value) if both else value
     return result
+
+
+def merged_parameters(spec, generated, extra):
+    """Adds to a list of parameters. The same name and place is the same parameter."""
+    shared = spec.get("components", {}).get("parameters", {})
+
+    def identity(parameter):
+        if parameter.get("$ref", "").startswith(PARAMETER_REF):
+            name = parameter["$ref"][len(PARAMETER_REF) :]
+            parameter = shared.get(name, {"name": name})
+        return parameter.get("name"), parameter.get("in")
+
+    given = {identity(p) for p in extra}
+    return [p for p in generated if identity(p) not in given] + extra
 
 
 def add_operations(spec, extras):
@@ -264,7 +272,12 @@ def add_operations(spec, extras):
         raise PrepareError(f"operations has unknown endpoints: {', '.join(unused)}")
     for key, extra in extras.items():
         item, method = spec["paths"][known[key]], key.split(" ")[0].lower()
-        item[method] = merged_operation(item[method], copy.deepcopy(extra))
+        extra = copy.deepcopy(extra)
+        if "parameters" in extra:
+            extra["parameters"] = merged_parameters(
+                spec, item[method].get("parameters", []), extra["parameters"]
+            )
+        item[method] = merged(item[method], extra)
 
 
 def json_body(spec, operation):

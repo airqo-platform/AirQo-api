@@ -44,6 +44,7 @@ def describe(view, endpoint):
 
 def build(app, title):
     paths = {}
+    used_ids = set()
     for rule in sorted(app.url_map.iter_rules(), key=lambda r: r.rule):
         if rule.endpoint == "static" or rule.endpoint.endswith(".static"):
             continue
@@ -58,16 +59,24 @@ def build(app, title):
             for kind, name in VARIABLE.findall(rule.rule)
         ]
         for method in sorted(rule.methods - SKIPPED_METHODS):
+            # Flask uses the first of two equal routes.
+            if method.lower() in paths.get(path, {}):
+                continue
             words = re.sub(r"\W+", "_", path).strip("_")
+            base = operation_id = f"{method.lower()}_{words}"
+            number = 2
+            while operation_id in used_ids:  # Such as /a-b and /a_b.
+                operation_id = f"{base}_{number}"
+                number += 1
+            used_ids.add(operation_id)
             operation = {
                 **describe(app.view_functions[rule.endpoint], rule.endpoint),
-                "operationId": f"{method.lower()}_{words}",
+                "operationId": operation_id,
                 "responses": {"200": {"description": "Successful response"}},
             }
             if parameters:
                 operation["parameters"] = parameters
-            # Flask uses the first of two equal routes.
-            paths.setdefault(path, {}).setdefault(method.lower(), operation)
+            paths.setdefault(path, {})[method.lower()] = operation
     return {
         "openapi": "3.1.0",
         "info": {"title": title, "version": "1.0.0"},
