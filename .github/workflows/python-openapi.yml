@@ -31,6 +31,9 @@ name: python-openapi
 # `generate` runs in src/<service>, without credentials: it must not need a
 # database or any other live system.
 #
+# FastAPI makes the spec itself, with app.openapi(). For Flask, use
+# `python ../../.github/scripts/flask_openapi.py app:app` as the command.
+#
 # Pull request code runs here, so call this from `pull_request`, never from
 # `pull_request_target`. Only the sync, on staging, is given a secret.
 

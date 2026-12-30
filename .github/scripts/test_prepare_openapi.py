@@ -207,6 +207,38 @@ class PrepareTest(unittest.TestCase):
         spec["paths"][path]["post"] = body({"$ref": REF + "Device"}, example={"own": 1})
         self.assertEqual(sample(run(spec=spec), path), {"own": 1})
 
+    def test_adds_what_the_config_says_about_an_endpoint(self):
+        spec = copy.deepcopy(SPEC)
+        path = "/api/v2/beacon/{id}"
+        identifier = {"name": "id", "in": "path", "required": True}
+        page = {"name": "page", "in": "query"}
+        spec["paths"][path]["get"] = {
+            "summary": "Generated",
+            "parameters": [identifier, {**page, "description": "Generated"}],
+            "responses": {"200": {"description": "Successful"}},
+        }
+        extra = {
+            "summary": "Written",
+            "parameters": [{**page, "description": "Written"}],
+            "responses": {"404": {"description": "Not found"}},
+        }
+        sent = {"type": "object", "properties": {"name": {"type": "string"}}}
+        config = {
+            **copy.deepcopy(CONFIG),
+            "operations": {f"GET {path}": extra, "GET /api/v2/beacon/": body(sent)},
+        }
+        paths = prepare(spec, "beacon-api", config)["paths"]
+        result = paths[path]["get"]
+        self.assertEqual(result["summary"], "Written")
+        self.assertEqual(
+            result["parameters"], [identifier, {**page, "description": "Written"}]
+        )
+        self.assertEqual(set(result["responses"]), {"200", "404"})
+        added = paths["/api/v2/beacon/"]["get"]["requestBody"]["content"]
+        self.assertEqual(
+            added["application/json"]["example"], {"name": "example name"}
+        )
+
     def test_explains_what_is_wrong_with_the_config(self):
         for config, message in [
             ({"base_paths": []}, "base_paths"),
@@ -214,6 +246,7 @@ class PrepareTest(unittest.TestCase):
             ({"folder": {}}, "Unknown settings: folder"),
             ({"examples": {"Gone": {}}}, "no JSON request body uses: Gone"),
             ({"token_only": ["/api/v2/beacon/gone"]}, "unknown paths: .*/gone"),
+            ({"operations": {"GET /gone": {}}}, "unknown endpoints: GET /gone"),
         ]:
             with self.assertRaisesRegex(PrepareError, message):
                 run(config)

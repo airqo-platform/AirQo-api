@@ -23,6 +23,9 @@ The config, src/<service>/openapi.config.json:
     token_only  optional, the paths, and everything under them, where the gateway
                 refuses a login token and only takes an API token. They are the
                 `specificRoutes` in src/auth-service/middleware/passport.js
+    operations  optional, {"POST <path>": <part of an OpenAPI operation>}, for what
+                the generated spec lacks, such as the query parameters and request
+                bodies of a Flask service. It is added to the generated operation
 
 Standard library only, so that it runs without installing anything.
 """
@@ -237,6 +240,33 @@ class Sampler:
         return text[: schema.get("maxLength")]
 
 
+def merged_operation(generated, extra):
+    """Adds to an operation. Where both have a value, the one in `extra` wins."""
+    result = dict(generated)
+    for key, value in extra.items():
+        current = result.get(key)
+        if key == "parameters" and current:
+            given = {(p.get("name"), p.get("in")) for p in value}
+            kept = [p for p in current if (p.get("name"), p.get("in")) not in given]
+            result[key] = kept + value
+        elif isinstance(value, dict) and isinstance(current, dict):
+            result[key] = merged_operation(current, value)
+        else:
+            result[key] = value
+    return result
+
+
+def add_operations(spec, extras):
+    """Adds what the config says about endpoints to the generated spec."""
+    known = {f"{method.upper()} {path}": path for path, method, _ in operations(spec)}
+    unused = sorted(set(extras) - set(known))
+    if unused:
+        raise PrepareError(f"operations has unknown endpoints: {', '.join(unused)}")
+    for key, extra in extras.items():
+        item, method = spec["paths"][known[key]], key.split(" ")[0].lower()
+        item[method] = merged_operation(item[method], copy.deepcopy(extra))
+
+
 def json_body(spec, operation):
     body = operation.get("requestBody", {})
     if body.get("$ref", "").startswith(BODY_REF):
@@ -282,7 +312,8 @@ def add_samples(spec, examples, renamed):
 
 def prepare(spec, service, config):
     base_paths = [base.rstrip("/") for base in config.get("base_paths", [])]
-    unknown = set(config) - {"base_paths", "folders", "examples", "token_only"}
+    settings = {"base_paths", "folders", "examples", "token_only", "operations"}
+    unknown = set(config) - settings
     if unknown:
         raise PrepareError(f"Unknown settings: {', '.join(sorted(unknown))}")
     if not base_paths:
@@ -295,6 +326,8 @@ def prepare(spec, service, config):
     }
     if not any(operations(spec)):
         raise PrepareError(f"No endpoint starts with {' or '.join(base_paths)}.")
+
+    add_operations(spec, config.get("operations", {}))
 
     token_only = [path.rstrip("/") for path in config.get("token_only", [])]
     unused = [t for t in token_only if not any(base_of(p, [t]) for p in spec["paths"])]
