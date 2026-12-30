@@ -13,6 +13,7 @@ const ClientExemptionModel = require("@models/ClientExemption");
 const BlacklistedIPModel = require("@models/BlacklistedIP");
 const ApiKeyUsageDailyModel = require("@models/ApiKeyUsageDaily");
 const SecurityEventTallyModel = require("@models/SecurityEventTally");
+const BlacklistedIPPrefixModel = require("@models/BlacklistedIPPrefix");
 
 const ADMIN = "exemption-admin@example.com";
 const BLOCKED_IP = "203.0.113.50";
@@ -97,6 +98,7 @@ describe("client-level security exemptions", function () {
       ClientExemptionModel("airqo").deleteMany({}),
       SecurityEventTallyModel("airqo").deleteMany({}),
       BlacklistedIPModel("airqo").deleteMany({ ip: BLOCKED_IP }),
+      BlacklistedIPPrefixModel("airqo").deleteMany({}),
       ApiKeyUsageDailyModel("airqo").deleteMany({}),
     ]);
     sinon.restore();
@@ -723,6 +725,18 @@ describe("client-level security exemptions", function () {
         await job.sendWeeklyBypassDigest("airqo");
         expect(sent().events[0]).to.include({ name: "41.75", unit: "network", count: 1 });
         expect(sent().events[0]).to.not.have.any.keys("client_id", "owner_email");
+      });
+
+      it("reports requests refused by an IP prefix with the client they affect", async () => {
+        await createToken(asOwner());
+        const { token } = await tokenDoc();
+        await BlacklistedIPPrefixModel("airqo").create({ prefix: "11" });
+        for (const ip of ["11.1.1.1", "11.1.1.2", "12.1.1.1"]) await verify(token, ip);
+        await until(() => SecurityEventTallyModel("airqo").findOne({ subject: `11:${client._id}`, count: 2 }));
+        await job.sendWeeklyBypassDigest("airqo");
+        const reported = sent().events.filter((e) => e.type === "ip_prefix_blocked");
+        expect(reported).to.have.length(1);
+        expect(reported[0]).to.include({ name: "11.x.x.x, Partner", count: 2, client_id: String(client._id), owner_email: owner.email, unit: "prefix and client pair" });
       });
 
       it("keeps the events when sending fails, and those counted while it is sent", async () => {

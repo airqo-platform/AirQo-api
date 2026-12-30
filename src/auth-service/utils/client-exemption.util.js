@@ -54,6 +54,12 @@ const SECURITY_EVENTS = {
     label: "IP address blocked for automated, bot-like requests",
     unit: "network",
   },
+  // Subject: "<first number of the IPs>:<client id>"
+  ip_prefix_blocked: {
+    label:
+      "Request refused because its IP address starts with a number on the blocked IP prefix list",
+    unit: "prefix and client pair",
+  },
   plan_limit_refused: {
     label: "Request refused because the client used up its plan's request limit",
   },
@@ -169,26 +175,31 @@ const describeClients = async (clientIds, tenant) => {
 
 /**
  * Recorded events for the weekly report, busiest first. Those about a client
- * that still exists carry its name, id and owner.
+ * that still exists carry its name, id and owner. The client is the subject, or
+ * its last part: "11:<client id>".
  */
 const listSecurityEvents = async (tenant = "airqo") => {
   const events = await SecurityEventTallyModel(tenant)
     .find({ count: { $gt: 0 } })
     .sort({ count: -1 })
     .lean();
-  const clientIds = events
-    .map((e) => e.subject)
-    .filter((subject) => /^[a-f\d]{24}$/i.test(subject));
+  const clientIdOf = ({ subject }) =>
+    (/^(?:\d+:)?([a-f\d]{24})$/i.exec(subject) || [])[1];
+  const clientIds = events.map(clientIdOf).filter(Boolean);
   const clients = await describeClients(clientIds, tenant);
   return events.map((e) => {
     const { label = e.type, unit = "client" } = SECURITY_EVENTS[e.type] || {};
-    const client = clients.get(e.subject);
+    const clientId = clientIdOf(e);
+    const client = clients.get(clientId);
+    const network = clientId && e.subject.slice(0, -clientId.length - 1);
     return {
       ...e,
       label,
       unit,
-      name: (client && client.name) || e.subject,
-      ...(client && { client_id: e.subject, owner_email: client.owner_email }),
+      name: client
+        ? `${network ? `${network}.x.x.x, ` : ""}${client.name}`
+        : e.subject,
+      ...(client && { client_id: clientId, owner_email: client.owner_email }),
     };
   });
 };
