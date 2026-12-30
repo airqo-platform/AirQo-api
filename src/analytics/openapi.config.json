@@ -1,0 +1,61 @@
+{
+  "base_paths": [
+    "/api/v2/analytics",
+    "/api/v3/public/analytics"
+  ],
+  "folders": {
+    "raw-data": "data-download",
+    "data": "reports",
+    "report": "reports"
+  },
+  "token_only": [
+    "/api/v2/analytics/raw-data",
+    "/api/v2/analytics/data-download",
+    "/api/v2/analytics/data-export",
+    "/api/v3/public/analytics/raw-data",
+    "/api/v3/public/analytics/data-download"
+  ],
+  "examples": {
+    "DataExportRequest": {
+      "pollutants": [
+        "pm2_5"
+      ],
+      "sites": [
+        "64a1f0c2e4b0a1b2c3d4e5f6"
+      ]
+    },
+    "RawDataExportRequest": {
+      "pollutants": [
+        "pm2_5"
+      ],
+      "device_names": [
+        "example_device_01"
+      ]
+    },
+    "DashboardChartRequest": {
+      "sites": [
+        "64a1f0c2e4b0a1b2c3d4e5f6"
+      ]
+    },
+    "ScheduledExportRequest": {
+      "sites": [
+        "64a1f0c2e4b0a1b2c3d4e5f6"
+      ]
+    },
+    "ForecastDataExportRequest": {
+      "country": "Uganda"
+    },
+    "DataSummaryRequest": {
+      "grid_id": "64a1f0c2e4b0a1b2c3d4e5f6"
+    },
+    "PublicDataSummaryRequest": {
+      "grid_id": "64a1f0c2e4b0a1b2c3d4e5f6"
+    },
+    "AirQualityReportRequest": {
+      "grid_id": "64a1f0c2e4b0a1b2c3d4e5f6"
+    },
+    "PublicAirQualityReportRequest": {
+      "grid_id": "64a1f0c2e4b0a1b2c3d4e5f6"
+    }
+  }
+}
