@@ -28,3 +28,4 @@ test.csv
 .DS_Store
 
 *json
+!openapi.config.json

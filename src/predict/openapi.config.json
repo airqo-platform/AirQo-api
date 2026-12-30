@@ -1,0 +1,177 @@
+{
+  "base_paths": ["/api/v2/predict"],
+  "folders": {
+    "daily-forecast": "forecasts",
+    "daily-forecasts": "forecasts",
+    "daily-forecasting": "forecasts",
+    "hourly-forecast": "forecasts",
+    "hourly-forecasts": "forecasts",
+    "hourly-forecasting": "forecasts",
+    "heatmap": "predictions",
+    "parishes": "predictions",
+    "search": "predictions"
+  },
+  "operations": {
+    "GET /api/v2/predict/daily-forecast": {
+      "summary": "Get the daily forecast of a place",
+      "description": "At least one filter is needed. If several forecasts match, the latest one is returned.",
+      "parameters": [
+        { "name": "device_id", "in": "query", "description": "ID of the device", "schema": {"type": "string"} },
+        { "name": "site_id", "in": "query", "description": "ID of the site", "schema": {"type": "string"} },
+        { "name": "site_name", "in": "query", "description": "Name of the site", "schema": {"type": "string"} },
+        { "name": "parish", "in": "query", "description": "Name of the parish", "schema": {"type": "string"} },
+        { "name": "county", "in": "query", "description": "Name of the county", "schema": {"type": "string"} },
+        { "name": "city", "in": "query", "description": "Name of the city", "schema": {"type": "string"} },
+        { "name": "district", "in": "query", "description": "Name of the district", "schema": {"type": "string"} },
+        { "name": "region", "in": "query", "description": "Name of the region", "schema": {"type": "string"} },
+        { "name": "language", "in": "query", "description": "Language code of the health tips", "schema": {"type": "string"} }
+      ],
+      "responses": { "400": {"description": "No place was given"} }
+    },
+    "GET /api/v2/predict/hourly-forecast": {
+      "summary": "Get the hourly forecast of a place for the next 24 hours",
+      "description": "At least one filter is needed. If several forecasts match, the latest one is returned.",
+      "parameters": [
+        { "name": "site_id", "in": "query", "description": "ID of the site", "schema": {"type": "string"} },
+        { "name": "site_name", "in": "query", "description": "Name of the site", "schema": {"type": "string"} },
+        { "name": "parish", "in": "query", "description": "Name of the parish", "schema": {"type": "string"} },
+        { "name": "county", "in": "query", "description": "Name of the county", "schema": {"type": "string"} },
+        { "name": "city", "in": "query", "description": "Name of the city", "schema": {"type": "string"} },
+        { "name": "district", "in": "query", "description": "Name of the district", "schema": {"type": "string"} },
+        { "name": "region", "in": "query", "description": "Name of the region", "schema": {"type": "string"} },
+        { "name": "language", "in": "query", "description": "Language code of the health tips", "schema": {"type": "string"} }
+      ],
+      "responses": { "400": {"description": "No place was given"} }
+    },
+    "GET /api/v2/predict/daily-forecasts": {
+      "summary": "Get the daily forecasts of all sites",
+      "description": "To read one place, use daily-forecast.",
+      "parameters": [
+        { "name": "language", "in": "query", "description": "Language code of the health tips", "schema": {"type": "string"} }
+      ]
+    },
+    "GET /api/v2/predict/hourly-forecasts": {
+      "summary": "Get the hourly forecasts of all sites",
+      "description": "To read one place, use hourly-forecast.",
+      "parameters": [
+        { "name": "language", "in": "query", "description": "Language code of the health tips", "schema": {"type": "string"} }
+      ]
+    },
+    "GET /api/v2/predict/daily-forecasting": {
+      "summary": "Get 7-day forecasts, grouped by site",
+      "description": "Returns the forecasts per site, with their units and descriptions. Without a filter, all sites are returned.",
+      "parameters": [
+        { "name": "site_id", "in": "query", "description": "Only this site. Use at most one of site_id, grid_id and cohort_id.", "schema": {"type": "string"} },
+        { "name": "grid_id", "in": "query", "description": "Only the sites of this grid. Use at most one of site_id, grid_id and cohort_id.", "schema": {"type": "string"} },
+        { "name": "cohort_id", "in": "query", "description": "Only the sites of this cohort. Use at most one of site_id, grid_id and cohort_id.", "schema": {"type": "string"} }
+      ],
+      "responses": {
+        "400": {
+          "description": "More than one of site_id, grid_id and cohort_id was given"
+        },
+        "404": { "description": "No forecasts were found" },
+        "502": {
+          "description": "The sites of the grid or cohort could not be read"
+        },
+        "503": { "description": "The forecasts could not be read" }
+      }
+    },
+    "GET /api/v2/predict/daily-forecasting/{scope_id}": {
+      "summary": "Get 7-day forecasts for the sites of a grid or cohort",
+      "description": "Returns the forecasts per site, with their units and descriptions.",
+      "parameters": [
+        { "name": "scope_id", "in": "path", "required": true, "description": "ID of a grid or a cohort", "schema": {"type": "string"} },
+        { "name": "scope", "in": "query", "description": "What scope_id is. If left out, grids are tried first, then cohorts.", "schema": {"type": "string", "enum": ["grid", "cohort"]} }
+      ],
+      "responses": {
+        "400": {
+          "description": "scope is not grid or cohort, or another ID was given as well"
+        },
+        "404": { "description": "No forecasts were found" },
+        "502": {
+          "description": "The sites of the grid or cohort could not be read"
+        },
+        "503": { "description": "The forecasts could not be read" }
+      }
+    },
+    "GET /api/v2/predict/hourly-forecasting": {
+      "summary": "Get hourly forecasts, grouped by site",
+      "description": "Returns the forecasts per site, with their units and descriptions. Without a filter, all sites are returned.",
+      "parameters": [
+        { "name": "site_id", "in": "query", "description": "Only this site. Use at most one of site_id, grid_id and cohort_id.", "schema": {"type": "string"} },
+        { "name": "grid_id", "in": "query", "description": "Only the sites of this grid. Use at most one of site_id, grid_id and cohort_id.", "schema": {"type": "string"} },
+        { "name": "cohort_id", "in": "query", "description": "Only the sites of this cohort. Use at most one of site_id, grid_id and cohort_id.", "schema": {"type": "string"} },
+        { "name": "page", "in": "query", "description": "Page number", "schema": {"type": "integer", "minimum": 1, "default": 1} },
+        { "name": "limit", "in": "query", "description": "With site_id: hours per page. Otherwise: sites per page. At most 100.", "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 10} }
+      ],
+      "responses": {
+        "400": {
+          "description": "More than one of site_id, grid_id and cohort_id was given"
+        },
+        "404": { "description": "No forecasts were found" },
+        "502": {
+          "description": "The sites of the grid or cohort could not be read"
+        },
+        "503": { "description": "The forecasts could not be read" }
+      }
+    },
+    "GET /api/v2/predict/hourly-forecasting/{scope_id}": {
+      "summary": "Get hourly forecasts for the sites of a grid or cohort",
+      "description": "Returns the forecasts per site, with their units and descriptions.",
+      "parameters": [
+        { "name": "scope_id", "in": "path", "required": true, "description": "ID of a grid or a cohort", "schema": {"type": "string"} },
+        { "name": "scope", "in": "query", "description": "What scope_id is. If left out, grids are tried first, then cohorts.", "schema": {"type": "string", "enum": ["grid", "cohort"]} },
+        { "name": "page", "in": "query", "description": "Page number", "schema": {"type": "integer", "minimum": 1, "default": 1} },
+        { "name": "limit", "in": "query", "description": "With site_id: hours per page. Otherwise: sites per page. At most 100.", "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 10} }
+      ],
+      "responses": {
+        "400": {
+          "description": "scope is not grid or cohort, or another ID was given as well"
+        },
+        "404": { "description": "No forecasts were found" },
+        "502": {
+          "description": "The sites of the grid or cohort could not be read"
+        },
+        "503": { "description": "The forecasts could not be read" }
+      }
+    },
+    "GET /api/v2/predict/heatmap": {
+      "summary": "Get predictions for a heatmap, as GeoJSON",
+      "parameters": [
+        { "name": "airqloud", "in": "query", "description": "Only this AirQloud", "schema": {"type": "string"} },
+        { "name": "page", "in": "query", "description": "Page number", "schema": {"type": "integer", "minimum": 1, "default": 1} },
+        { "name": "limit", "in": "query", "description": "Points per page", "schema": {"type": "integer", "minimum": 1, "default": 1000} }
+      ],
+      "responses": { "404": {"description": "No predictions were found"} }
+    },
+    "GET /api/v2/predict/search": {
+      "summary": "Get the prediction at a location",
+      "parameters": [
+        { "name": "latitude", "in": "query", "required": true, "description": "Latitude of the location", "schema": {"type": "number", "example": 0.34762} },
+        { "name": "longitude", "in": "query", "required": true, "description": "Longitude of the location", "schema": {"type": "number", "example": 32.58253} },
+        { "name": "source", "in": "query", "description": "parishes: the prediction of the parish at the location. Any other value: the measurement-based prediction with the smallest confidence interval within distance.", "schema": {"type": "string", "default": "parishes"} },
+        { "name": "distance", "in": "query", "description": "Search radius in metres. Not used when source is parishes.", "schema": {"type": "integer", "default": 100} }
+      ]
+    },
+    "GET /api/v2/predict/parishes": {
+      "summary": "Get predictions by parish",
+      "parameters": [
+        { "name": "parish", "in": "query", "description": "Part of the name of the parish", "schema": {"type": "string"} },
+        { "name": "district", "in": "query", "description": "Part of the name of the district", "schema": {"type": "string"} },
+        { "name": "page", "in": "query", "description": "Page number", "schema": {"type": "integer", "minimum": 1, "default": 1} },
+        { "name": "page_size", "in": "query", "description": "Parishes per page. The highest allowed value is returned as page_limit.", "schema": {"type": "integer", "minimum": 1, "default": 10} }
+      ]
+    },
+    "GET /api/v2/predict/faulty-devices": {
+      "summary": "Get devices with faults",
+      "parameters": [
+        { "name": "device_name", "in": "query", "description": "Name of the device", "schema": {"type": "string"} },
+        { "name": "airqloud_names", "in": "query", "description": "Name of an AirQloud", "schema": {"type": "string"} },
+        { "name": "created_at", "in": "query", "description": "Exact time of the fault record, as stored", "schema": {"type": "string"} },
+        { "name": "correlation_fault", "in": "query", "description": "1 for devices whose sensors disagree, 0 for the others", "schema": {"type": "integer", "enum": [0, 1]} },
+        { "name": "missing_data_fault", "in": "query", "description": "1 for devices with missing data, 0 for the others", "schema": {"type": "integer", "enum": [0, 1]} }
+      ],
+      "responses": { "400": {"description": "A fault filter is not 0 or 1"} }
+    }
+  }
+}
