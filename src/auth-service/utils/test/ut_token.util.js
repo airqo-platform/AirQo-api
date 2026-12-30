@@ -1040,6 +1040,47 @@ describe("token util", () => {
         const result = await isIPBlacklisted({ request: ipRequest(), next });
         expect(result).to.equal("IP_BLOCKED");
       });
+
+      describe("blocked IP prefixes", () => {
+        const check = async (prefixes, extra = {}) => {
+          stubIpCheckDeps({ blacklisted: false });
+          rewireToken.__set__("_loadBlockedAsnCidrs", sinon.stub().resolves(["10.0.0.0/8"]));
+          rewireToken.__set__(
+            "redisGetAsync",
+            sinon.stub().resolves(JSON.stringify(prefixes.map((prefix) => ({ prefix })))),
+          );
+          const record = sinon.stub().resolves();
+          const restore = rewireToken.__set__("recordSecurityEvent", record);
+          const result = await rewireToken.__get__("isIPBlacklisted")({
+            request: ipRequest(),
+            next,
+            ...extra,
+          });
+          restore();
+          return { result, record };
+        };
+
+        it("counts what a one-number prefix blocks, by prefix and client", async () => {
+          const { result, record } = await check(["99"]);
+          expect(result).to.equal("IP_BLOCKED");
+          expect(record.args).to.deep.equal([
+            ["ip_prefix_blocked", "99:c1", `ip=${BLOCKED_IP}`],
+          ]);
+        });
+
+        it("does not block or count for a two-number prefix", async () => {
+          const { result, record } = await check(["99.80"]);
+          expect(result).to.equal(false);
+          expect(record.called).to.equal(false);
+        });
+
+        it("does not count an IP that the client allowlisted", async () => {
+          const client = { isActive: true, ip_addresses: [BLOCKED_IP] };
+          const { result, record } = await check(["99"], { client });
+          expect(result).to.equal(false);
+          expect(record.called).to.equal(false);
+        });
+      });
     });
 
     describe("verifyToken()", () => {
@@ -1146,7 +1187,6 @@ describe("token util", () => {
       rewireToken.__set__("IPRequestLogModel", () => ({
         getRequestsForEndpoint: sinon.stub().resolves(periodicRequests()),
         markAsBot: sinon.stub().resolves(),
-        getBotLogsByPrefix: sinon.stub().resolves([]),
       }));
       rewireToken.__set__("AccessTokenModel", () => ({
         findOne: () => ({
@@ -1190,6 +1230,24 @@ describe("token util", () => {
         token: "raw-token-123",
       });
       expect(registerStub.calledOnce).to.equal(true);
+    });
+
+    it("never blocks the whole network of a bot", async () => {
+      stubAnalysisDeps({ clientIps: [] });
+      registerStub.resolves({ success: true, inserted: true });
+      const prefixModel = sinon.stub();
+      const restore = [
+        rewireToken.__set__("BlacklistedIPPrefixModel", prefixModel),
+        rewireToken.__set__("recordSecurityEvent", sinon.stub().resolves()),
+      ];
+      await rewireToken.analyzeIPRequestPatterns({
+        ip: "99.80.25.45",
+        endpoint: "/api/v2/devices/readings",
+        token: "raw-token-123",
+      });
+      restore.forEach((undo) => undo());
+      expect(registerStub.calledOnce).to.equal(true);
+      expect(prefixModel.called).to.equal(false);
     });
 
     it("counts a newly blocked bot for the weekly report instead of emailing admins", async () => {
