@@ -81,11 +81,19 @@ const permissionAuthStub = {
   requirePermissions: () => (req, res, next) => next(),
 };
 
-const route = proxyquire("@routes/v2/users.routes", {
+const stubs = {
   "@controllers/user.controller": createUserControllerStub,
   "@middleware/passport": passportStub,
   "@middleware/permissionAuth": permissionAuthStub,
-});
+};
+
+// The endpoints live in one file per feature, so the stubs go into those.
+const features = {};
+for (const name of ["sessions", "sign-up", "feedback", "firebase"]) {
+  const file = `@routes/v2/users/${name}.routes`;
+  features[file] = proxyquire(file, stubs);
+}
+const route = proxyquire("@routes/v2/users.routes", features);
 
 const app = express();
 app.use(express.json());
