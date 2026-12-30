@@ -20,17 +20,22 @@ The config, src/<service>/openapi.config.json:
     examples    optional, {"<schema name>" or "POST <path>": <fields>}. The fields
                 are added to the generated sample, for rules it can't know about,
                 such as "exactly one of sites and devices"
+    token_only  optional, the paths, and everything under them, where the gateway
+                refuses a login token and only takes an API token. They are the
+                `specificRoutes` in src/auth-service/middleware/passport.js
 
 Standard library only, so that it runs without installing anything.
 """
 
 import argparse
+import copy
 import json
 import re
 import sys
 
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 SCHEMA_REF = "#/components/schemas/"
+BODY_REF = "#/components/requestBodies/"
 SERVERS = [{"url": "https://api.airqo.net"}, {"url": "https://staging-api.airqo.net"}]
 SECURITY_SCHEMES = {
     "JWT": {
@@ -49,6 +54,7 @@ SECURITY_SCHEMES = {
 
 # Samples are made up: no value may come from a real account, device or site.
 OPTIONAL_FIELDS_SHOWN = 3
+MAX_DEPTH = 5  # Schemas can contain themselves.
 SAMPLE_ID = "64a1f0c2e4b0a1b2c3d4e5f6"
 SAMPLE_BY_NAME = {
     "latitude": 0.34762,
@@ -101,8 +107,9 @@ def prefix_schemas(spec, service):
 
     def new_ref(value):
         if isinstance(value, str) and value.startswith(SCHEMA_REF):
-            name = value[len(SCHEMA_REF) :]
-            return SCHEMA_REF + renamed.get(name, name)
+            # A reference can point inside a schema: <name>/properties/<field>
+            name, slash, rest = value[len(SCHEMA_REF) :].partition("/")
+            return SCHEMA_REF + renamed.get(name, name) + slash + rest
         return value
 
     def walk(node):
@@ -115,7 +122,9 @@ def prefix_schemas(spec, service):
             mapping = node.get("discriminator")
             if isinstance(mapping, dict) and isinstance(mapping.get("mapping"), dict):
                 mapping["mapping"] = {
-                    key: new_ref(value) for key, value in mapping["mapping"].items()
+                    # The value is a reference or just a schema name.
+                    key: renamed.get(value, new_ref(value))
+                    for key, value in mapping["mapping"].items()
                 }
             for value in node.values():
                 walk(value)
@@ -183,6 +192,8 @@ class Sampler:
         if kind == "object" or "properties" in schema:
             return self.object(schema, depth)
         if kind == "array":
+            if depth > MAX_DEPTH:
+                return []
             singular = re.sub(r"ies$", "y", name)
             singular = re.sub(r"s$", "", singular)
             item = self.value(singular, schema.get("items") or {}, depth + 1)
@@ -201,7 +212,7 @@ class Sampler:
         names = [n for n in properties if n in schema.get("required", [])]
         if not names and depth == 0:
             names = list(properties)[:OPTIONAL_FIELDS_SHOWN]
-        if depth > 5:
+        if depth > MAX_DEPTH:
             return {}
         return {name: self.value(name, properties[name], depth + 1) for name in names}
 
@@ -226,8 +237,19 @@ class Sampler:
         return text[: schema.get("maxLength")]
 
 
-def json_body(operation):
-    return operation.get("requestBody", {}).get("content", {}).get("application/json")
+def json_body(spec, operation):
+    body = operation.get("requestBody", {})
+    if body.get("$ref", "").startswith(BODY_REF):
+        shared = spec.get("components", {}).get("requestBodies", {})
+        # A copy, since each endpoint can have its own sample.
+        body = copy.deepcopy(shared.get(body["$ref"][len(BODY_REF) :], {}))
+        operation["requestBody"] = body
+    return body.get("content", {}).get("application/json")
+
+
+def with_fields(sample, fields):
+    both = isinstance(sample, dict) and isinstance(fields, dict)
+    return {**sample, **fields} if both else fields
 
 
 def add_samples(spec, examples, renamed):
@@ -236,7 +258,7 @@ def add_samples(spec, examples, renamed):
     sampler = Sampler(spec.get("components", {}).get("schemas", {}))
     original = {new: old for old, new in renamed.items()}
     for path, method, operation in operations(spec):
-        body = json_body(operation)
+        body = json_body(spec, operation)
         if not body or not body.get("schema"):
             continue
         schema_name = body["schema"].get("$ref", "").rsplit("/", 1)[-1]
@@ -246,10 +268,11 @@ def add_samples(spec, examples, renamed):
             if key not in examples:
                 continue
             unused.discard(key)
-            body.pop("examples", None)
-            sample, fields = body.get("example"), examples[key]
-            both = isinstance(sample, dict) and isinstance(fields, dict)
-            body["example"] = {**sample, **fields} if both else fields
+            for named in body.get("examples", {}).values():
+                if "value" in named:
+                    named["value"] = with_fields(named["value"], examples[key])
+            if not body.get("examples"):
+                body["example"] = with_fields(body.get("example"), examples[key])
     if unused:
         raise PrepareError(
             "openapi.config.json has examples that no JSON request body uses: "
@@ -259,7 +282,7 @@ def add_samples(spec, examples, renamed):
 
 def prepare(spec, service, config):
     base_paths = [base.rstrip("/") for base in config.get("base_paths", [])]
-    unknown = set(config) - {"base_paths", "folders", "examples"}
+    unknown = set(config) - {"base_paths", "folders", "examples", "token_only"}
     if unknown:
         raise PrepareError(f"Unknown settings: {', '.join(sorted(unknown))}")
     if not base_paths:
@@ -268,10 +291,15 @@ def prepare(spec, service, config):
     spec["paths"] = {
         path: item
         for path, item in spec.get("paths", {}).items()
-        if base_of(path, base_paths)
+        if base_of(path, base_paths) is not None
     }
     if not any(operations(spec)):
         raise PrepareError(f"No endpoint starts with {' or '.join(base_paths)}.")
+
+    token_only = [path.rstrip("/") for path in config.get("token_only", [])]
+    unused = [t for t in token_only if not any(base_of(p, [t]) for p in spec["paths"])]
+    if unused:
+        raise PrepareError(f"token_only has unknown paths: {', '.join(unused)}")
 
     renamed = prefix_schemas(spec, service)
     for path, _, operation in operations(spec):
@@ -279,7 +307,8 @@ def prepare(spec, service, config):
             path, base_of(path, base_paths), config.get("folders", {})
         )
         operation["x-apidog-folder"] = f"{service}/{feature}"
-        operation["security"] = [{name: []} for name in SECURITY_SCHEMES]
+        schemes = ["ApiToken"] if base_of(path, token_only) is not None else SECURITY_SCHEMES
+        operation["security"] = [{name: []} for name in schemes]
     add_samples(spec, config.get("examples", {}), renamed)
 
     spec["servers"] = SERVERS
