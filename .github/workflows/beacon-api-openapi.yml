@@ -1,0 +1,33 @@
+name: beacon-api-openapi
+
+on:
+  pull_request:
+    paths: ["src/beacon-api/**", ".github/workflows/beacon-api-openapi.yml"]
+  push:
+    branches: [staging]
+    paths: ["src/beacon-api/**", ".github/workflows/beacon-api-openapi.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  openapi:
+    uses: ./.github/workflows/python-openapi.yml
+    with:
+      service: beacon-api
+      python-version: "3.11"
+      # The gateway removes /api/v2/beacon before it forwards a request, so the
+      # service's own paths lack it. SECRET_KEY only has to be set, to any value.
+      generate: |
+        SECRET_KEY=openapi python - <<'PY'
+        import json, os
+        from fastapi import FastAPI
+        from app.api.api import api_router
+
+        app = FastAPI(title="AirQo Beacon Service")
+        app.include_router(api_router, prefix="/api/v2/beacon")
+        with open(os.environ["OPENAPI_RAW"], "w") as file:
+            json.dump(app.openapi(), file)
+        PY
+    secrets:
+      APIDOG_ACCESS_TOKEN: ${{ secrets.APIDOG_ACCESS_TOKEN }}
