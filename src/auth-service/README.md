@@ -13,7 +13,7 @@ This microservice handles all authentication and authorization for the AirQo pla
 - **Token-based Auth**: JWT tokens issued on login; use `Authorization: JWT <token>` on all protected endpoints.
 - **Token Refresh**: Tokens near expiry are silently refreshed; the new token is returned in the `X-Access-Token` response header.
 - **OAuth 2.0**: Google OAuth login and authorization-code flow for third-party clients.
-- **Role-based Access Control (RBAC)**: Fine-grained permissions scoped to networks, groups, and organizations.
+- **Role-based Access Control (RBAC)**: Fine-grained permissions scoped to groups (organizations).
 - **Multi-tenant Support**: All data is tenant-scoped; the active tenant is `airqo`.
 - **API Clients**: Create and manage OAuth clients with scoped API access.
 - **Favorites & Search History**: Per-user favorites and search history synced with Firebase.
@@ -37,7 +37,7 @@ src/auth-service/
 ├── models/               # Mongoose schemas + per-tenant model factories
 ├── routes/
 │   ├── v2/               # Main API surface (production)
-│   └── v3/               # Groups, networks, org-requests (newer endpoints)
+│   └── v3/               # Users, groups, org-requests (newer endpoints)
 ├── utils/                # Business logic (one file per domain)
 │   ├── common/           # Shared helpers (mailer, generateFilter, stringify)
 │   └── shared/           # Cross-service utilities (errors, logging)
@@ -49,7 +49,7 @@ src/auth-service/
 | Version | Base Path       | Status                                         |
 | ------- | --------------- | ---------------------------------------------- |
 | v2      | `/api/v2/users` | Active                                         |
-| v3      | `/api/v3/users` | Active (users, groups, networks, org-requests) |
+| v3      | `/api/v3/users` | Active (users, groups, org-requests)           |
 
 Both versions expose a `/health` endpoint and a `/routes` introspection endpoint.
 

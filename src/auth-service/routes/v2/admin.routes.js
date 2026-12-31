@@ -8,9 +8,8 @@ const { enhancedJWTAuth } = require("@middleware/passport");
 const { requirePermissions } = require("@middleware/permissionAuth");
 const {
   requireGroupAdminAccess,
-  requireGroupAdmin,
   requireSuperAdminAccess,
-} = require("@middleware/groupNetworkAuth");
+} = require("@middleware/groupAuth");
 
 const { validate, headers, pagination } = require("@validators/common");
 router.use(headers); // Keep headers global

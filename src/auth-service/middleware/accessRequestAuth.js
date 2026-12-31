@@ -4,7 +4,7 @@ const mongoose = require("mongoose");
 const { HttpError } = require("@utils/shared");
 const constants = require("@config/constants");
 const AccessRequestModel = require("@models/AccessRequest");
-const { requireGroupManagerAccess } = require("@middleware/groupNetworkAuth");
+const { requireGroupManagerAccess } = require("@middleware/groupAuth");
 const { requireGroupAccess } = require("@middleware/adminAccess");
 const RBACService = require("@services/rbac.service");
 

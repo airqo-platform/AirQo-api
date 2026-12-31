@@ -28,11 +28,6 @@ const staticLists = {
         .filter((value) => value !== "")
     : ["airqo"],
   GUEST_USER_ID: new mongoose.Types.ObjectId("000000000000000000000001"),
-  NETWORKS: process.env.NETWORKS
-    ? process.env.NETWORKS.split(",")
-        .map((value) => value.trim())
-        .filter((value) => value !== "")
-    : [],
   BOT_MONITORED_ENDPOINTS: ["/api/v2/devices/readings"],
 };
 module.exports = staticLists;

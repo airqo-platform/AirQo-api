@@ -24,7 +24,7 @@ const RBACService = require("@services/rbac.service");
  *
  * `isNetworkMember`/`isNetworkManager`, `hasRole`'s and `hasPermission`'s
  * context-specific network branches, and `requireNetworkManagerAccess`
- * (middleware/groupNetworkAuth.js) that consumed them, have since also been
+ * (middleware/groupAuth.js) that consumed them, have since also been
  * removed: the access-request approval flow they backed was confirmed to
  * have zero pending `requestType: "network"` requests, and the migration
  * tooling in docs/access-control/NETWORK_DEPRECATION_FOLLOWUP.md has been
