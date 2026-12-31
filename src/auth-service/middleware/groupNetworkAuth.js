@@ -520,49 +520,6 @@ const requireMultipleGroupAccess = (
   };
 };
 
-/**
- * Debug middleware to show group access info (development only)
- */
-const debugGroupNetworkAccess = () => {
-  return async (req, res, next) => {
-    try {
-      if (constants.ENVIRONMENT === "production") {
-        return next();
-      }
-
-      const user = req.user;
-      if (user && user._id) {
-        const tenant = req.query.tenant || constants.DEFAULT_TENANT;
-        const rbacService = getRBACService(tenant);
-
-        const debugInfo = await rbacService.debugUserPermissions(user._id);
-
-        logger.info(`[DEBUG] Group access for ${user._id}:`, {
-          groupRoles: debugInfo.role_assignments?.groupRoles?.length || 0,
-          totalPermissions: debugInfo.permissions?.allPermissions?.length || 0,
-          isSuperAdmin: debugInfo.admin_status?.isSystemSuperAdmin || false,
-        });
-
-        if (req.query.debug === "true") {
-          res.set(
-            "X-Group-Roles",
-            debugInfo.groupRoles?.length.toString() || "0"
-          );
-          res.set(
-            "X-Is-Super-Admin",
-            debugInfo.isSuperAdmin?.toString() || "false"
-          );
-        }
-      }
-
-      next();
-    } catch (error) {
-      logger.error(`Debug group/network access error: ${error.message}`);
-      next();
-    }
-  };
-};
-
 const requireOrganizationContext = (options = {}) => {
   const {
     paramName = "grp_id",
@@ -959,7 +916,6 @@ module.exports = {
   requireGroupMemberManagementAccess,
   requireMultipleGroupAccess,
   isVerifiedGroupMember,
-  debugGroupNetworkAccess,
   requireOrganizationContext,
   requireOrganizationContextEnhanced,
 };

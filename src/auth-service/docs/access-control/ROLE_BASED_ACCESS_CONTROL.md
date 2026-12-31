@@ -32,7 +32,7 @@ router.get(
 // Require ALL specified permissions
 router.post(
   "/admin/users",
-  requireAllPermissions(["USER_CREATE", "SYSTEM_ADMIN"]), // requireAllPermissions is a convenience wrapper
+  requirePermissions(["USER_CREATE", "SYSTEM_ADMIN"], { requireAll: true }),
   controller.createUser
 );
 ```
@@ -150,15 +150,7 @@ router.put(
   controller.enhancedSetManager
 );
 
-// New - Option 1: Drop-in replacement
-const { adminCheck } = require("@middleware/adminAccess"); // Uses legacy compatibility
-router.put(
-  "/:grp_id/enhanced-set-manager/:user_id",
-  adminCheck,
-  controller.enhancedSetManager
-);
-
-// New - Option 2: Use specific middleware (recommended)
+// New
 const { requireGroupAdmin } = require("@middleware/adminAccess");
 router.put(
   "/:grp_id/enhanced-set-manager/:user_id",

@@ -9,13 +9,9 @@ const {
 const httpStatus = require("http-status");
 const Validator = require("validator");
 const UserModel = require("@models/User");
-const AccessTokenModel = require("@models/AccessToken");
-const ClientModel = require("@models/Client");
 const constants = require("@config/constants");
 const PermissionModel = require("@models/Permission");
-const { mailer, stringify, winstonLogger } = require("@utils/common");
-const { Strategy: JwtStrategy, ExtractJwt } = require("passport-jwt");
-const AuthTokenStrategy = require("passport-auth-token");
+const { stringify, winstonLogger } = require("@utils/common");
 const jwt = require("jsonwebtoken");
 const analyticsService = require("@services/analytics.service");
 const {
@@ -116,11 +112,6 @@ const authenticateWithEmailOptions = {
 const authenticateWithUsernameOptions = {
   usernameField: "userName",
   passwordField: "password",
-};
-
-const jwtOpts = {
-  jwtFromRequest: ExtractJwt.fromAuthHeaderWithScheme("jwt"),
-  secretOrKey: constants.JWT_SECRET,
 };
 
 const useLocalStrategy = (tenant, req, res, next) => {
@@ -528,345 +519,6 @@ const specificRoutes = [
   },
 ];
 
-const routesWithService = [
-  {
-    method: "POST",
-    uriIncludes: ["/api/v2/devices/sites"],
-    service: "site-registry",
-    action: "Site Creation",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/devices/sites"],
-    service: "site-registry",
-    action: "View Sites",
-  },
-  {
-    method: "PUT",
-    uriIncludes: ["/api/v2/devices/sites"],
-    service: "site-registry",
-    action: "Site Update",
-  },
-  {
-    method: "DELETE",
-    uriIncludes: ["/api/v2/devices/sites"],
-    service: "site-registry",
-    action: "Site Deletion",
-  },
-  {
-    method: "DELETE",
-    uriIncludes: ["/api/v2/devices?"],
-    service: "device-registry",
-    action: "Device Deletion",
-  },
-  {
-    method: "DELETE",
-    uriIncludes: ["/api/v2/devices/soft?"],
-    service: "device-registry",
-    action: "Device SOFT Deletion",
-  },
-  {
-    method: "PUT",
-    uriIncludes: ["/api/v2/devices?"],
-    service: "device-registry",
-    action: "Device Update",
-  },
-  {
-    method: "PUT",
-    uriIncludes: ["/api/v2/devices/soft?"],
-    service: "device-registry",
-    action: "Device SOFT Update",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/devices?"],
-    service: "device-registry",
-    action: "View Devices",
-  },
-  {
-    method: "POST",
-    uriIncludes: ["/api/v2/devices?"],
-    service: "device-registry",
-    action: "Device Creation",
-  },
-  {
-    method: "POST",
-    uriIncludes: ["/api/v2/devices/soft?"],
-    service: "device-registry",
-    action: "Device SOFT Creation",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/devices/cohorts"],
-    service: "cohort-registry",
-    action: "View Cohorts",
-  },
-  {
-    method: "POST",
-    uriIncludes: ["/api/v2/devices/cohorts"],
-    service: "cohort-registry",
-    action: "Create Cohorts",
-  },
-  {
-    method: "PUT",
-    uriIncludes: ["/api/v2/devices/cohorts"],
-    service: "cohort-registry",
-    action: "Update Cohort",
-  },
-  {
-    method: "DELETE",
-    uriIncludes: ["/api/v2/devices/cohorts"],
-    service: "cohort-registry",
-    action: "Delete Cohort",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/devices/grids"],
-    service: "grid-registry",
-    action: "View Grids",
-  },
-  {
-    method: "PUT",
-    uriIncludes: ["/api/v2/devices/grids"],
-    service: "grid-registry",
-    action: "Update Grid",
-  },
-  {
-    method: "DELETE",
-    uriIncludes: ["/api/v2/devices/grids"],
-    service: "grid-registry",
-    action: "Delete Grid",
-  },
-  {
-    method: "POST",
-    uriIncludes: ["/api/v2/devices/grids"],
-    service: "grid-registry",
-    action: "Create Grid",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/devices/airqlouds"],
-    service: "airqloud-registry",
-    action: "View AirQlouds",
-  },
-  {
-    method: "POST",
-    uriIncludes: ["/api/v2/devices/airqlouds"],
-    service: "airqloud-registry",
-    action: "AirQloud Creation",
-  },
-  {
-    method: "PUT",
-    uriIncludes: ["/api/v2/devices/airqlouds"],
-    service: "airqloud-registry",
-    action: "AirQloud Update",
-  },
-  {
-    method: "DELETE",
-    uriIncludes: ["/api/v2/devices/airqlouds"],
-    service: "airqloud-registry",
-    action: "AirQloud Deletion",
-  },
-  {
-    method: "POST",
-    uriIncludes: ["/api/v2/devices/activities/maintain"],
-    service: "device-maintenance",
-    action: "Maintain Device",
-  },
-  {
-    method: "POST",
-    uriIncludes: ["/api/v2/devices/activities/recall"],
-    service: "device-recall",
-    action: "Recall Device",
-  },
-  {
-    method: "POST",
-    uriIncludes: ["/api/v2/devices/activities/deploy"],
-    service: "device-deployment",
-    action: "Deploy Device",
-  },
-  {
-    method: "POST",
-    uriIncludes: ["api/v2/users", "api/v1/users"],
-    service: "auth",
-    action: "Create User",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["api/v2/users", "api/v1/users"],
-    service: "auth",
-    action: "View Users",
-  },
-  {
-    method: "PUT",
-    uriIncludes: ["api/v2/users", "api/v1/users"],
-    service: "auth",
-    action: "Update User",
-  },
-  {
-    method: "DELETE",
-    uriIncludes: ["api/v2/users", "api/v1/users"],
-    service: "auth",
-    action: "Delete User",
-  },
-  {
-    method: "POST",
-    uriIncludes: [
-      "api/v1/incentives/transactions/accounts/payments",
-      "api/v2/incentives/transactions/accounts/payments",
-    ],
-    service: "incentives",
-    action: "Add Money to Organizational Account",
-  },
-  {
-    method: "POST",
-    uriIncludes: [
-      "api/v1/incentives/transactions/hosts",
-      "api/v2/incentives/transactions/hosts",
-    ],
-    service: "incentives",
-    action: "Send Money to Host",
-  },
-  {
-    method: "POST",
-    uriIncludes: ["/api/v1/calibrate", "/api/v2/calibrate"],
-    service: "calibrate",
-    action: "calibrate device",
-  },
-  {
-    method: "POST",
-    uriIncludes: ["/api/v1/locate", "/api/v2/locate"],
-    service: "locate",
-    action: "Identify Suitable Device Locations",
-  },
-  {
-    method: "POST",
-    uriIncludes: ["/api/v1/predict-faults", "/api/v2/predict-faults"],
-    service: "fault-detection",
-    action: "Detect Faults",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/data"],
-    service: "data-mgt",
-    action: "Retrieve Data",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/data-proxy"],
-    service: "data-proxy",
-    action: "Retrieve Data",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/analytics/dashboard/sites"],
-    service: "analytics",
-    action: "Retrieve Sites on Analytics Page",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/analytics/dashboard/historical/daily-averages"],
-    service: "analytics",
-    action: "Retrieve Daily Averages on Analytics Page",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/analytics/dashboard/exceedances-devices"],
-    service: "analytics",
-    action: "Retrieve Exceedances on Analytics Page",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/devices/kya/lessons/users"],
-    service: "kya",
-    action: "Retrieve KYA lessons",
-  },
-  {
-    method: "POST",
-    uriIncludes: ["/api/v2/devices/kya/lessons/users"],
-    service: "kya",
-    action: "Create KYA lesson",
-  },
-  {
-    method: "PUT",
-    uriIncludes: ["/api/v2/devices/kya/lessons/users"],
-    service: "kya",
-    action: "Update KYA lesson",
-  },
-  {
-    method: "DELETE",
-    uriIncludes: ["/api/v2/devices/kya/lessons/users"],
-    service: "kya",
-    action: "Delete KYA lesson",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/devices/kya/quizzes/users"],
-    service: "kya",
-    action: "Retrieve KYA quizzes",
-  },
-  {
-    method: "POST",
-    uriIncludes: ["/api/v2/devices/kya/quizzes"],
-    service: "kya",
-    action: "Create KYA quizzes",
-  },
-  {
-    method: "PUT",
-    uriIncludes: ["/api/v2/devices/kya/quizzes"],
-    service: "kya",
-    action: "Update KYA quiz",
-  },
-  {
-    method: "DELETE",
-    uriIncludes: ["/api/v2/devices/kya/quizzes"],
-    service: "kya",
-    action: "Delete KYA quiz",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/view/mobile-app/version-info"],
-    service: "mobile-version",
-    action: "View Mobile App Information",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/predict/daily-forecast"],
-    service: "predict",
-    action: "Retrieve Daily Forecasts",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/predict/hourly-forecast"],
-    service: "predict",
-    action: "Retrieve Hourly Forecasts",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/predict/heatmap"],
-    service: "predict",
-    action: "Retrieve Heatmap",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/monitor"],
-    service: "monitor",
-    action: "Retrieve Network Statistics Data",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/meta-data"],
-    service: "meta-data",
-    action: "Retrieve Metadata",
-  },
-  {
-    method: "GET",
-    uriIncludes: ["/api/v2/network-uptime"],
-    service: "network-uptime",
-    action: "Retrieve Network Uptime Data",
-  },
-];
-
 function matchesRoute(requestUri, routeUris) {
   if (!requestUri) return false;
   const cleanUri = requestUri.split("?")[0];
@@ -879,221 +531,6 @@ function matchesRoute(requestUri, routeUris) {
     return false;
   });
 }
-
-const useJWTStrategy = (tenant, req, res, next) =>
-  new JwtStrategy(jwtOpts, async (payload, done) => {
-    try {
-      logObject("req.headers[x-original-uri]", req.headers["x-original-uri"]);
-      logObject(
-        "req.headers[x-original-method]",
-        req.headers["x-original-method"],
-      );
-      logObject("req.headers['x-host-name']", req.headers["x-host-name"]);
-      logObject("req.headers['x-client-ip']", req.headers["x-client-ip"]);
-      logObject(
-        "req.headers['x-client-original-ip']",
-        req.headers["x-client-original-ip"],
-      );
-
-      const clientIp = req.headers["x-client-ip"];
-      const hostName = req.headers["x-host-name"];
-      const endpoint = req.headers["x-original-uri"];
-      const clientOriginalIp = req.headers["x-client-original-ip"];
-      const requestBody = req.body;
-      logObject("Request Body", requestBody);
-
-      let service = req.headers["service"] || "unknown";
-      let userAction = "unknown";
-
-      for (const route of specificRoutes) {
-        if (matchesRoute(endpoint, route.uri)) {
-          service = route.service;
-          userAction = route.action;
-          return done(null, false, {
-            message: "This endpoint requires query token authentication",
-            service: service,
-            action: userAction,
-          });
-        }
-      }
-
-      const user = await UserModel(tenant.toLowerCase())
-        .findOne({ _id: payload._id })
-        .exec();
-
-      if (!user) {
-        return done(null, false);
-      }
-
-      if (isTokenRevoked(payload, user)) {
-        return done(null, false, { message: REVOKED_SESSION_MESSAGE });
-      }
-
-      routesWithService.forEach(async (route) => {
-        const uri = req.headers["x-original-uri"];
-        const method = req.headers["x-original-method"];
-        if (
-          method &&
-          route.method === method &&
-          uri &&
-          (!route.uriEndsWith ||
-            route.uriEndsWith.some((suffix) => uri.endsWith(suffix))) &&
-          (!route.uriIncludes ||
-            route.uriIncludes.some((substring) => uri.includes(substring)))
-        ) {
-          service = route.service;
-          userAction = route.action;
-          logObject("Service", service);
-          if (["device-deployment", "device-recall"].includes(service)) {
-            try {
-              const emailResponse = await mailer.siteActivity(
-                {
-                  email: user.email,
-                  firstName: user.firstName,
-                  lastName: user.lastName,
-                  siteActivityDetails: {
-                    service,
-                    userAction,
-                    actor: user.email,
-                  },
-                },
-                next,
-              );
-              if (emailResponse && emailResponse.success === false) {
-                logger.error(
-                  `🐛🐛 Internal Server Error -- ${stringify(emailResponse)}`,
-                );
-              }
-            } catch (error) {
-              logger.error(`🐛🐛 Internal Server Error -- ${error.message}`);
-            }
-          }
-        }
-      });
-
-      try {
-        const updatePayload = userUtil._constructLoginUpdate(user, null, {
-          autoVerify: false,
-        });
-        await UserModel(tenant.toLowerCase())
-          .findOneAndUpdate({ _id: user._id }, updatePayload, {
-            new: true,
-            upsert: false,
-            runValidators: true,
-          })
-          .then(() => {})
-          .catch((error) => {
-            logger.error(`🐛🐛 Internal Server Error -- ${stringify(error)}`);
-          });
-      } catch (error) {
-        logger.error(`🐛🐛 Internal Server Error -- ${stringify(error)}`);
-      }
-
-      await userUtil.ensureDefaultAirqoRole(user, tenant.toLowerCase());
-
-      winstonLogger.info(userAction, {
-        username: user.userName,
-        email: user.email,
-        service: service ? service : "unknown",
-        clientIp: clientIp ? clientIp : "unknown",
-        hostName: hostName ? hostName : "unknown",
-        endpoint: endpoint ? endpoint : "unknown",
-        clientOriginalIp: clientOriginalIp ? clientOriginalIp : "unknown",
-      });
-
-      return done(null, user);
-    } catch (e) {
-      logger.error(`🐛🐛 Internal Server Error -- ${stringify(e)}`);
-      return done(e, false);
-    }
-  });
-
-const useAuthTokenStrategy = (tenant, req, res, next) =>
-  new AuthTokenStrategy(async function (token, done) {
-    const service = req.headers["service"];
-    logObject("Service", service);
-
-    await AccessTokenModel(tenant.toLowerCase()).findOne(
-      { id: token },
-      function (error, accessToken) {
-        if (error) {
-          return done(error);
-        }
-
-        if (!accessToken) {
-          return done(null, false);
-        }
-
-        // Validate token expiry against current time.
-        // The previous token.isValid(accessToken) call was incorrect —
-        // token is a raw string and has no isValid method. Check the
-        // expires field on the accessToken document instead.
-        const expiryDate = accessToken.expires || accessToken.expiresAt || null;
-        if (!expiryDate || new Date(expiryDate) <= new Date()) {
-          return done(null, false);
-        }
-
-        const proceedWithUserLookup = () => {
-          UserModel(tenant.toLowerCase()).findOne(
-            { id: accessToken.user_id },
-            function (error, user) {
-              if (error) {
-                return done(error);
-              }
-
-              if (!user) {
-                return done(null, false);
-              }
-
-              winstonLogger.info(
-                `successful login through ${
-                  service ? service : "unknown"
-                } service`,
-                {
-                  username: user.userName,
-                  email: user.email,
-                  service: service ? service : "unknown",
-                },
-              );
-              return done(null, user);
-            },
-          );
-        };
-
-        // If the client has opted into client-secret enforcement, validate the
-        // X-Client-Secret header before allowing the request through.
-        // This is user-triggered and opt-in — clients where requireClientSecret
-        // is false (the default) are completely unaffected.
-        if (!accessToken.client_id) {
-          return proceedWithUserLookup();
-        }
-
-        ClientModel(tenant.toLowerCase()).findOne(
-          { _id: accessToken.client_id },
-          function (error, client) {
-            if (error) {
-              return done(error);
-            }
-
-            // Fail closed: if the token references a client that no longer exists,
-            // reject the request rather than silently proceeding.
-            if (!client) {
-              return done(null, false);
-            }
-
-            if (client.requireClientSecret === true) {
-              const providedSecret = req.headers["x-client-secret"];
-              if (!providedSecret || providedSecret !== client.client_secret) {
-                return done(null, false);
-              }
-            }
-
-            return proceedWithUserLookup();
-          },
-        );
-      },
-    );
-  });
 
 // ============================================
 // STRATEGY SETUP FUNCTIONS
@@ -1112,14 +549,6 @@ const setLocalStrategy = (tenant, req, res, next) => {
  */
 const setOAuthStrategies = (tenant) => {
   configureStrategies(passport, tenant);
-};
-
-const setJWTStrategy = (tenant, req, res, next) => {
-  passport.use("jwt", useJWTStrategy(tenant, req, res, next));
-};
-
-const setAuthTokenStrategy = (tenant, req, res, next) => {
-  passport.use("authtoken", useAuthTokenStrategy(tenant, req, res, next));
 };
 
 // ============================================
@@ -1442,29 +871,6 @@ function setOAuthProvider(req, res, next) {
   }
 }
 
-function setJWTAuth(req, res, next) {
-  try {
-    if (req.body && req.body.user_id) {
-      logText("Skipping setJWTAuth due to user_id in request body.");
-      next();
-      return;
-    }
-    const errors = extractErrorsFromRequest(req);
-    if (errors) {
-      next(new HttpError("bad request errors", httpStatus.BAD_REQUEST, errors));
-      return;
-    }
-    const tenant = req.query.tenant || "airqo";
-    setJWTStrategy(tenant, req, res, next);
-    next();
-  } catch (e) {
-    logger.error(`the error in setJWTAuth is: ${e.message}`);
-    logObject("the error in setJWTAuth is", e);
-    next(new HttpError(e.message, httpStatus.INTERNAL_SERVER_ERROR));
-    return;
-  }
-}
-
 const setGuestToken = (req, res) => {
   const guest = { guest: true, role: "guest" };
   const token = jwt.sign(guest, constants.JWT_SECRET);
@@ -1715,15 +1121,6 @@ const authGuest = (req, res, next) => {
   }
 };
 
-function authJWT(req, res, next) {
-  if (req.body && req.body.user_id) {
-    logText("Skipping authJWT due to user_id in request body.");
-    next();
-    return;
-  }
-  passport.authenticate("jwt", { session: false })(req, res, next);
-}
-
 function parseJWTokenFromHeader(authHeader) {
   const match = authHeader && authHeader.match(/^JWT\s+(.+)$/i);
   if (!match || !match[1].trim()) return null;
@@ -1955,26 +1352,6 @@ const optionalJWTAuth = (req, res, next) => {
   }
 };
 
-function authenticateJWT(req, res, next) {
-  try {
-    if (req.body && req.body.user_id) {
-      logText("Skipping setJWTAuth due to user_id in request body.");
-      next();
-      return;
-    }
-    const errors = extractErrorsFromRequest(req);
-    if (errors) {
-      next(new HttpError("bad request errors", httpStatus.BAD_REQUEST, errors));
-      return;
-    }
-    setJWTStrategy("airqo", req, res, next);
-    passport.authenticate("jwt", { session: false })(req, res, next);
-  } catch (e) {
-    logger.error(`the error in authenticateJWT is: ${e.message}`);
-    next(new HttpError(e.message, httpStatus.INTERNAL_SERVER_ERROR));
-  }
-}
-
 // ============================================
 // REFRESH TOKEN AUTH MIDDLEWARE
 // ============================================
@@ -2157,12 +1534,10 @@ module.exports = {
   persistOAuthResponseMode,
   OAUTH_RESPONSE_MODE_COOKIE,
   setLocalAuth,
-  setJWTAuth,
   setGoogleAuth,
   setOAuthProvider,
   setGuestToken,
   authLocal,
-  authJWT,
   authGoogle,
   authGoogleCallback,
   authOAuth,
@@ -2170,7 +1545,6 @@ module.exports = {
   authGuest,
   enhancedJWTAuth,
   refreshTokenAuth,
-  authenticateJWT,
   optionalJWTAuth,
   specificRouteUris,
   matchesRoute,

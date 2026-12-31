@@ -29,7 +29,6 @@ const adminCheck = (options = {}) => {
     requireSuperAdmin = true, // Whether to require SUPER_ADMIN role
     allowedRoles = ["SUPER_ADMIN"], // Roles that grant access
     requiredPermissions = ["GROUP_MANAGEMENT"], // Required permissions
-    useGroupTitle = false, // Whether to lookup by grp_title instead of _id
   } = options;
 
   return async (req, res, next) => {
@@ -78,9 +77,7 @@ const adminCheck = (options = {}) => {
       let targetContext;
       if (contextType === "group") {
         let lookupQuery = {};
-        if (useGroupTitle) {
-          lookupQuery["grp_title"] = contextId;
-        } else if (mongoose.Types.ObjectId.isValid(contextId)) {
+        if (mongoose.Types.ObjectId.isValid(contextId)) {
           lookupQuery["_id"] = contextId;
         } else {
           lookupQuery["$or"] = [
@@ -299,63 +296,6 @@ const requireGroupSettings = (groupIdParam = "grp_id") => {
 };
 
 /**
- * Legacy adminCheck replacement that maintains backward compatibility
- * @returns {Function} Express middleware
- */
-const legacyAdminCheck = async (req, res, next) => {
-  try {
-    // Handle organization-requests endpoints (AirQo-specific admin)
-    if (
-      req.path.includes("/organization-requests") ||
-      req.originalUrl.includes("/organization-requests")
-    ) {
-      return adminCheck({
-        contextType: "group",
-        idParam: "grp_id",
-        useGroupTitle: true,
-        fallbackIdParams: ["grp_slug"],
-        requireSuperAdmin: true,
-      })(req, res, next);
-    }
-
-    // Get the group identifier from various sources
-    const groupSlug =
-      req.params.groupSlug ||
-      req.params.grp_slug ||
-      req.params.grp_id ||
-      req.query.group ||
-      req.body.group;
-
-    if (!groupSlug) {
-      return next(
-        new HttpError("Bad Request", httpStatus.BAD_REQUEST, {
-          message: "Group identifier required",
-        })
-      );
-    }
-
-    // Determine if we should use grp_title or _id for lookup
-    const useGroupTitle =
-      req.query.useGroupTitle === "true" ||
-      req.body.useGroupTitle === true ||
-      !groupSlug.match(/^[0-9a-fA-F]{24}$/); // If it's not a valid ObjectId, assume it's a title
-
-    return adminCheck({
-      contextType: "group",
-      idParam: "grp_id",
-      useGroupTitle,
-      requireSuperAdmin: true,
-    })(req, res, next);
-  } catch (error) {
-    return next(
-      new HttpError("Internal Server Error", httpStatus.INTERNAL_SERVER_ERROR, {
-        message: error.message,
-      })
-    );
-  }
-};
-
-/**
  * Check if user is a system-wide super admin (across all tenants)
  * @returns {Function} Express middleware
  */
@@ -409,57 +349,10 @@ const requireSystemAdmin = () => {
   };
 };
 
-/**
- * Debug middleware to show admin access info (development only)
- */
-const debugAdminAccess = () => {
-  return async (req, res, next) => {
-    try {
-      if (constants.ENVIRONMENT === "production") {
-        return next();
-      }
-
-      const user = req.user;
-      if (user && user._id) {
-        const tenant = req.query.tenant || constants.DEFAULT_TENANT;
-        const rbacService = getRBACService(tenant);
-
-        const debugInfo = await rbacService.debugUserPermissions(user._id);
-
-        logger.info(`[DEBUG] Admin access info for ${user.email}:`, {
-          isSuperAdmin: debugInfo.isSuperAdmin,
-          groupRoles: debugInfo.groupRoles?.slice(0, 3), // First 3 group roles
-          allPermissions: debugInfo.allPermissions?.slice(0, 10), // First 10 permissions
-        });
-
-        if (req.query.debug === "true") {
-          res.set(
-            "X-Admin-Debug",
-            JSON.stringify({
-              isSuperAdmin: debugInfo.isSuperAdmin,
-              totalGroupRoles: debugInfo.groupRoles?.length || 0,
-              totalPermissions: debugInfo.allPermissions?.length || 0,
-            })
-          );
-        }
-      }
-
-      next();
-    } catch (error) {
-      logger.error(`Debug admin access error: ${error.message}`);
-      next();
-    }
-  };
-};
-
 module.exports = {
-  adminCheck,
   requireGroupAdmin,
   requireGroupAccess,
   requireGroupUserManagement,
   requireGroupSettings,
-  legacyAdminCheck,
   requireSystemAdmin,
-  debugAdminAccess,
-  adminCheck: legacyAdminCheck,
 };
