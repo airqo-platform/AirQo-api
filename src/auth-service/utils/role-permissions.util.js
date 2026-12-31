@@ -2118,12 +2118,11 @@ const rolePermissionUtil = {
 
       const group = await GroupModel(tenant).findById(grp_id);
       if (!group) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `Group ${grp_id.toString()} Not Found`,
           }),
         );
-        return;
       }
 
       const roleResponse = await RoleModel(tenant).aggregate([
@@ -2191,7 +2190,7 @@ const rolePermissionUtil = {
       const filter = generateFilter.roles(request, next);
 
       if (isEmpty(filter._id)) {
-        next(
+        return next(
           new HttpError("Bad Request", httpStatus.BAD_REQUEST, {
             message:
               "the role ID is missing -- required when updating corresponding users",
@@ -2409,7 +2408,7 @@ const rolePermissionUtil = {
       const role = await RoleModel(tenant).findById(role_id);
 
       if (!role) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `Invalid role ID ${role_id}, please crosscheck`,
           }),
@@ -2591,7 +2590,7 @@ const rolePermissionUtil = {
           status: httpStatus.OK,
         };
       } else {
-        next(
+        return next(
           new HttpError(
             "Internal Server Error",
             httpStatus.INTERNAL_SERVER_ERROR,
@@ -2618,7 +2617,7 @@ const rolePermissionUtil = {
       const roleObject = await RoleModel(tenant).findById(role_id).lean();
 
       if (isEmpty(roleObject)) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `Role ${role_id.toString()} does not exist`,
           }),
@@ -2628,7 +2627,7 @@ const rolePermissionUtil = {
       const roleType = isGroupRoleOrNetworkRole(roleObject);
 
       if (roleType === "none") {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `Role ${role_id.toString()} is not associated with any group`,
           }),
@@ -2648,17 +2647,22 @@ const rolePermissionUtil = {
         .find({ _id: { $in: user_ids } })
         .lean();
 
-      for (const user of users) {
-        if (isEmpty(user)) {
+      const knownIds = new Set(users.map((user) => user._id.toString()));
+      const requestedIds = new Set(
+        user_ids.map((userId) => userId.toString().toLowerCase()),
+      );
+      for (const userId of requestedIds) {
+        if (!knownIds.has(userId)) {
           assignUserPromises.push({
             success: false,
             message: "Bad Request Error",
-            errors: { message: `One of the Users does not exist` },
+            errors: { message: `User ${userId} does not exist` },
             status: httpStatus.BAD_REQUEST,
           });
-          continue;
         }
+      }
 
+      for (const user of users) {
         const userRoles = user.group_roles;
 
         const roles = userRoles || [];
@@ -2762,7 +2766,7 @@ const rolePermissionUtil = {
         unsuccessfulAssignments.length > 0 &&
         successfulAssignments.length === 0
       ) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message:
               "None of the provided users could be assigned to the role.",
@@ -2797,7 +2801,7 @@ const rolePermissionUtil = {
       const role = await RoleModel(tenant).findById(role_id);
 
       if (!role) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `Invalid role ID ${role_id.toString()}, please crosscheck`,
           }),
@@ -2934,7 +2938,7 @@ const rolePermissionUtil = {
       );
 
       if (isEmpty(updatedUser)) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message:
               "User not found or not assigned to the specified Role in the Group provided",
@@ -2965,7 +2969,7 @@ const rolePermissionUtil = {
       const { role_id, tenant, user_ids } = { ...body, ...query, ...params };
       const roleObject = await RoleModel(tenant).findById(role_id).lean();
       if (isEmpty(roleObject)) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `Role ${role_id} not found`,
           }),
@@ -2983,7 +2987,7 @@ const rolePermissionUtil = {
       );
 
       if (nonExistentUsers.length > 0) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `The following users do not exist: ${nonExistentUsers.join(
               ", ",
@@ -3155,14 +3159,8 @@ const rolePermissionUtil = {
       let newRequest = Object.assign({}, request);
       newRequest["query"]["role_id"] = role_id;
       const filter = generateFilter.roles(newRequest, next);
-      const listRoleResponse = await RoleModel(tenant).list(
-        {
-          skip,
-          limit,
-          filter,
-        },
-        next,
-      );
+      // skip and limit page through the permissions, not the role itself.
+      const listRoleResponse = await RoleModel(tenant).list({ filter }, next);
 
       if (listRoleResponse.success === true) {
         if (
@@ -3174,12 +3172,11 @@ const rolePermissionUtil = {
 
         const permissions = listRoleResponse.data[0].role_permissions;
         const permissionsArray = permissions.map((obj) => obj.permission);
-        filter = { permission: { $in: permissionsArray } };
-        let responseFromListPermissions = await PermissionModel(tenant).list(
+        const responseFromListPermissions = await PermissionModel(tenant).list(
           {
             skip,
             limit,
-            filter,
+            filter: { permission: { $in: permissionsArray } },
           },
           next,
         );
@@ -3206,14 +3203,8 @@ const rolePermissionUtil = {
       let newRequest = Object.assign({}, request);
       newRequest["query"]["role_id"] = role_id;
       const filter = generateFilter.roles(newRequest, next);
-      const listRoleResponse = await RoleModel(tenant).list(
-        {
-          skip,
-          limit,
-          filter,
-        },
-        next,
-      );
+      // skip and limit page through the permissions, not the role itself.
+      const listRoleResponse = await RoleModel(tenant).list({ filter }, next);
 
       if (listRoleResponse.success === true) {
         if (
@@ -3225,12 +3216,11 @@ const rolePermissionUtil = {
 
         const permissions = listRoleResponse.data[0].role_permissions;
         const permissionsArray = permissions.map((obj) => obj.permission);
-        filter = { permission: { $nin: permissionsArray } };
-        let responseFromListPermissions = await PermissionModel(tenant).list(
+        const responseFromListPermissions = await PermissionModel(tenant).list(
           {
             skip,
             limit,
-            filter,
+            filter: { permission: { $nin: permissionsArray } },
           },
           next,
         );
@@ -3759,7 +3749,7 @@ const rolePermissionUtil = {
 
       const role = await RoleModel(tenant).findById(role_id);
       if (!role) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `Role ${role_id.toString()} Not Found`,
           }),
@@ -3771,7 +3761,7 @@ const rolePermissionUtil = {
 
       const permission = await PermissionModel(tenant).findById(permission_id);
       if (!permission) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `Permission ${permission_id.toString()} Not Found`,
           }),
@@ -3784,7 +3774,7 @@ const rolePermissionUtil = {
       });
 
       if (!roleResponse) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `Permission ${permission_id.toString()} is not assigned to the Role ${role_id.toString()}`,
           }),
@@ -3839,7 +3829,7 @@ const rolePermissionUtil = {
       // Check if role exists
       const role = await RoleModel(tenant).findById(role_id);
       if (!role) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `Role ${role_id} not found`,
           }),
@@ -3856,7 +3846,7 @@ const rolePermissionUtil = {
         );
       });
       if (missingPermissions.length > 0) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `Permissions not found: ${missingPermissions.join(", ")}`,
           }),
@@ -3872,7 +3862,7 @@ const rolePermissionUtil = {
       );
 
       if (notAssigned.length > 0) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `Some of the provided permissions are not assigned to the Role ${role_id.toString()}, they include: ${notAssigned.join(
               ", ",
@@ -3895,7 +3885,7 @@ const rolePermissionUtil = {
           data: updatedRole,
         };
       } else if (isEmpty(updatedRole)) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: "unable to remove the permissions",
           }),
@@ -3930,7 +3920,7 @@ const rolePermissionUtil = {
       // Check if role exists
       const role = await RoleModel(tenant).findById(role_id);
       if (!role) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `Role ${role_id} not found`,
           }),
@@ -3947,7 +3937,7 @@ const rolePermissionUtil = {
         );
       });
       if (missingPermissions.length > 0) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: `Permissions not found: ${missingPermissions.join(", ")}`,
           }),
@@ -3970,7 +3960,7 @@ const rolePermissionUtil = {
           data: updatedRole,
         };
       } else if (isEmpty(updatedRole)) {
-        next(
+        return next(
           new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
             message: "unable to update the permissions",
           }),
@@ -4909,7 +4899,8 @@ const rolePermissionUtil = {
       const defaultTenant = constants.DEFAULT_TENANT || "airqo";
       const actualTenant = isEmpty(tenant) ? defaultTenant : tenant;
 
-      const filter = user_id ? { _id: user_id } : {};
+      // An aggregate does not convert strings to ids.
+      const filter = user_id ? { _id: ObjectId(user_id) } : {};
       const includeDeprecated = include_deprecated === "true";
 
       const result = await UserModel(actualTenant).getEnhancedUserDetails(
@@ -5617,7 +5608,7 @@ const rolePermissionUtil = {
   getUserRolesAndPermissionsViaRBAC: async (request, next) => {
     try {
       const { user_id } = request.params;
-      const { tenant, include_inherited = false } = request.query;
+      const { tenant } = request.query;
 
       if (!user_id) {
         return {
@@ -5625,25 +5616,6 @@ const rolePermissionUtil = {
           message: "user_id parameter is required",
           status: httpStatus.BAD_REQUEST,
           errors: { message: "user_id parameter is required" },
-        };
-      }
-
-      // Use RBAC service for comprehensive role analysis
-      const rbacService = new RBACService(tenant);
-
-      // Get effective permissions from RBAC service
-      const effectivePermissions =
-        await rbacService.getUserEffectivePermissions(user_id);
-
-      if (
-        !effectivePermissions ||
-        Object.keys(effectivePermissions).length === 0
-      ) {
-        return {
-          success: false,
-          message: `User ${user_id} not found or has no role assignments`,
-          status: httpStatus.NOT_FOUND,
-          errors: { message: "User not found or no roles assigned" },
         };
       }
 
@@ -5662,21 +5634,26 @@ const rolePermissionUtil = {
         };
       }
 
-      // Transform group permissions into desired format
-      const groupDetails = [];
-      for (const [groupId, groupData] of Object.entries(
-        effectivePermissions.group_permissions || {},
-      )) {
-        groupDetails.push({
-          group: {
-            _id: groupId,
-            name: groupData.group_name,
-          },
-          role: groupData.role,
-          permissions: groupData.permissions,
-          permissions_count: groupData.permissions.length,
-        });
-      }
+      const rbacService = RBACService.getInstance(tenant);
+      const [allPermissions, { groupMemberships }, isSystemSuperAdmin] =
+        await Promise.all([
+          rbacService.getUserPermissions(user_id),
+          rbacService.getUserPermissionsByContext(user_id),
+          rbacService.isSystemSuperAdmin(user_id),
+        ]);
+      const globalPermissions = [...new Set(allPermissions)].sort();
+
+      const groupDetails = groupMemberships.map(
+        ({ group, role, permissions }) => {
+          const groupPermissions = [...new Set(permissions)];
+          return {
+            group: { _id: group.id, name: group.title },
+            role: role && { id: role.id, name: role.name },
+            permissions: groupPermissions,
+            permissions_count: groupPermissions.length,
+          };
+        },
+      );
 
       const responseData = {
         user: {
@@ -5692,14 +5669,13 @@ const rolePermissionUtil = {
         group_roles: groupDetails,
         summary: {
           total_groups: groupDetails.length,
-          total_unique_permissions:
-            effectivePermissions.global_permissions.length,
-          all_permissions: effectivePermissions.global_permissions.sort(),
-          is_system_super_admin: effectivePermissions.is_system_super_admin,
+          total_unique_permissions: globalPermissions.length,
+          all_permissions: globalPermissions,
+          is_system_super_admin: isSystemSuperAdmin,
         },
         rbac_analysis: {
-          is_system_super_admin: effectivePermissions.is_system_super_admin,
-          global_permissions: effectivePermissions.global_permissions,
+          is_system_super_admin: isSystemSuperAdmin,
+          global_permissions: globalPermissions,
         },
         generated_at: new Date().toISOString(),
       };

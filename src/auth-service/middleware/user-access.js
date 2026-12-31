@@ -1,6 +1,8 @@
 // middleware/user-access.js
 //
-// Who may read another user's account record (GET /users/:user_id).
+// Who may read another user's account record (GET /users/:user_id, and the
+// role details under GET /users/roles/users/:user_id), and who may list the
+// users that hold a role (requireRoleMembersAccess, at the end of this file).
 // Allowed: the user themselves, system admins, and members of a group the
 // target belongs to who hold MEMBER_VIEW there (what Nexus requires for its
 // org member pages). Every regular account sits in the default AirQo group
@@ -57,16 +59,51 @@ const resolveDefaultGroupIds = async (rbacService) => {
   return ids;
 };
 
+// True when the caller may view the members of at least one of the groups.
+const canViewMembersOfAny = async (rbacService, callerId, groupIds) => {
+  if (groupIds.size === 0) return false;
+  // Without a resolved default group id we can't tell the AirQo group apart,
+  // so group-based access is skipped (fails closed).
+  const defaultGroupIds = await resolveDefaultGroupIds(rbacService);
+  if (defaultGroupIds.size === 0) return false;
+
+  const { groupPermissions = {} } =
+    await rbacService.getUserPermissionsByContext(callerId);
+
+  return Object.entries(groupPermissions).some(([groupId, permissions]) => {
+    if (!groupIds.has(groupId)) return false;
+    const needed = defaultGroupIds.has(groupId)
+      ? DEFAULT_GROUP_MEMBER_PERMISSIONS
+      : MEMBER_VIEW_PERMISSIONS;
+    const held = new Set(
+      (permissions || []).map((p) => String(p).toUpperCase())
+    );
+    return needed.some((p) => held.has(p));
+  });
+};
+
+const tenantOf = (req) =>
+  String(req.query.tenant || constants.DEFAULT_TENANT || "airqo").toLowerCase();
+
+const signInRequired = () =>
+  new HttpError("Authentication required", httpStatus.UNAUTHORIZED, {
+    message: "You must be logged in to access this resource",
+  });
+
+const accessDenied = (message) =>
+  new HttpError("Access denied", httpStatus.FORBIDDEN, { message });
+
+const checkFailed = (error) =>
+  new HttpError("Internal Server Error", httpStatus.INTERNAL_SERVER_ERROR, {
+    message: error.message,
+  });
+
 const requireUserRecordAccess = (paramName = "user_id") => {
   return async (req, res, next) => {
     try {
       const caller = req.user;
       if (!caller || !caller._id) {
-        return next(
-          new HttpError("Authentication required", httpStatus.UNAUTHORIZED, {
-            message: "You must be logged in to access this resource",
-          })
-        );
+        return next(signInRequired());
       }
 
       pinTargetToPath(req);
@@ -75,10 +112,7 @@ const requireUserRecordAccess = (paramName = "user_id") => {
       if (!mongoose.Types.ObjectId.isValid(targetId)) return next();
       if (idOf(caller._id) === targetId) return next();
 
-      const tenant = String(
-        req.query.tenant || constants.DEFAULT_TENANT || "airqo"
-      ).toLowerCase();
-      const rbacService = RBACService.getInstance(tenant);
+      const rbacService = RBACService.getInstance(tenantOf(req));
 
       if (await rbacService.isSystemSuperAdmin(caller._id)) return next();
 
@@ -93,49 +127,62 @@ const requireUserRecordAccess = (paramName = "user_id") => {
           .filter(Boolean)
       );
 
-      // Without a resolved default group id we can't tell the AirQo group
-      // apart, so group-based access is skipped (fails closed).
-      const defaultGroupIds =
-        targetGroups.size > 0 ? await resolveDefaultGroupIds(rbacService) : null;
-
-      if (targetGroups.size > 0 && defaultGroupIds.size > 0) {
-        const { groupPermissions = {} } =
-          await rbacService.getUserPermissionsByContext(caller._id);
-
-        const allowed = Object.entries(groupPermissions).some(
-          ([groupId, permissions]) => {
-            if (!targetGroups.has(groupId)) return false;
-            const needed = defaultGroupIds.has(groupId)
-              ? DEFAULT_GROUP_MEMBER_PERMISSIONS
-              : MEMBER_VIEW_PERMISSIONS;
-            const held = new Set(
-              (permissions || []).map((p) => String(p).toUpperCase())
-            );
-            return needed.some((p) => held.has(p));
-          }
-        );
-        if (allowed) return next();
+      if (await canViewMembersOfAny(rbacService, caller._id, targetGroups)) {
+        return next();
       }
 
       logger.warn(
         `User record access denied: caller ${idOf(caller._id)} -> user ${targetId}`
       );
-      return next(
-        new HttpError("Access denied", httpStatus.FORBIDDEN, {
-          message: "You don't have access to this user's details",
-        })
-      );
+      return next(accessDenied("You don't have access to this user's details"));
     } catch (error) {
       logger.error(`User record access check error: ${error.message}`);
-      return next(
-        new HttpError(
-          "Internal Server Error",
-          httpStatus.INTERNAL_SERVER_ERROR,
-          { message: error.message }
-        )
-      );
+      return next(checkFailed(error));
     }
   };
 };
 
-module.exports = { requireUserRecordAccess };
+/**
+ * Who may list the users that hold the role in req.params.role_id: system
+ * admins, and those who may view the members of the group the role belongs to.
+ */
+const requireRoleMembersAccess = () => {
+  return async (req, res, next) => {
+    try {
+      const caller = req.user;
+      if (!caller || !caller._id) return next(signInRequired());
+
+      const roleId = idOf(req.params.role_id);
+      // A malformed id is left to the route's validators (400, as today).
+      if (!mongoose.Types.ObjectId.isValid(roleId)) return next();
+
+      const rbacService = RBACService.getInstance(tenantOf(req));
+      if (await rbacService.isSystemSuperAdmin(caller._id)) return next();
+
+      const role = await rbacService
+        .getRoleModel()
+        .findById(roleId)
+        .select("group_id")
+        .lean();
+      // An unknown role is left to the controller (400, as today).
+      if (!role) return next();
+
+      const groupIds = new Set([idOf(role.group_id)].filter(Boolean));
+      if (await canViewMembersOfAny(rbacService, caller._id, groupIds)) {
+        return next();
+      }
+
+      logger.warn(
+        `Role members access denied: caller ${idOf(caller._id)} -> role ${roleId}`
+      );
+      return next(
+        accessDenied("You don't have access to the members of this role")
+      );
+    } catch (error) {
+      logger.error(`Role members access check error: ${error.message}`);
+      return next(checkFailed(error));
+    }
+  };
+};
+
+module.exports = { requireUserRecordAccess, requireRoleMembersAccess };

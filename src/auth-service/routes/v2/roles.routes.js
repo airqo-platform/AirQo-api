@@ -7,12 +7,20 @@ const { enhancedJWTAuth } = require("@middleware/passport");
 const { validate, headers, pagination } = require("@validators/common");
 const { requireSystemAdmin } = require("@middleware/adminAccess");
 const { requireRoleManagementAccess } = require("@middleware/roleAccessAuth");
+const {
+  requireUserRecordAccess,
+  requireRoleMembersAccess,
+} = require("@middleware/user-access");
 
 const requireAirQoSuperAdmin = requireSystemAdmin();
 // Role-changing routes: AirQo super admins, or managers/admins of the
 // role's group. See middleware/roleAccessAuth.js.
 const requireRoleAccess = requireRoleManagementAccess();
 const requireRoleCreateAccess = requireRoleManagementAccess({ mode: "create" });
+
+// Role details of a user follow the same rule as GET /users/:user_id. See
+// middleware/user-access.js.
+const requireUserAccess = requireUserRecordAccess("user_id");
 
 const injectCurrentUserId = (req, res, next) => {
   req.params.user_id = req.user._id;
@@ -72,6 +80,7 @@ router.get(
   roleValidations.listUsersWithRole,
   validate,
   enhancedJWTAuth,
+  requireRoleMembersAccess(),
   pagination(),
   roleController.listUsersWithRole,
 );
@@ -81,6 +90,7 @@ router.get(
   roleValidations.listAvailableUsersForRole,
   validate,
   enhancedJWTAuth,
+  requireRoleAccess,
   pagination(),
   roleController.listAvailableUsersForRole,
 );
@@ -216,6 +226,7 @@ router.get(
   roleValidations.getUserRoles,
   validate,
   enhancedJWTAuth,
+  requireUserAccess,
   pagination(),
   roleController.getUserGroupRoles,
 );
@@ -225,6 +236,7 @@ router.get(
   roleValidations.getUserRoles,
   validate,
   enhancedJWTAuth,
+  requireUserAccess,
   pagination(),
   roleController.getUserRoleSummary,
 );
@@ -234,6 +246,7 @@ router.get(
   roleValidations.auditDeprecatedFields,
   validate,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   pagination(),
   roleController.auditDeprecatedFields,
 );
@@ -243,6 +256,7 @@ router.get(
   roleValidations.getEnhancedUserDetails,
   validate,
   enhancedJWTAuth,
+  requireUserAccess,
   pagination(),
   roleController.getEnhancedUserDetails,
 );
@@ -252,6 +266,7 @@ router.get(
   roleValidations.getUserRolesWithFilters,
   validate,
   enhancedJWTAuth,
+  requireUserAccess,
   pagination(),
   roleController.getUserRolesAndPermissionsDetailed,
 );
@@ -261,6 +276,7 @@ router.get(
   roleValidations.getUserPermissionsForGroup,
   validate,
   enhancedJWTAuth,
+  requireUserAccess,
   pagination(),
   roleController.getUserPermissionsForGroup,
 );
@@ -270,6 +286,7 @@ router.get(
   roleValidations.getUserPermissionsForGroup,
   validate,
   enhancedJWTAuth,
+  requireUserAccess,
   pagination(),
   roleController.getUserPermissionsForGroup,
 );
@@ -289,6 +306,7 @@ router.get(
   roleValidations.getUserPermissionsForGroup,
   validate,
   enhancedJWTAuth,
+  requireUserAccess,
   pagination(),
   roleController.getSimplifiedPermissionsForGroup,
 );
@@ -308,6 +326,7 @@ router.post(
   roleValidations.bulkPermissionsCheck,
   validate,
   enhancedJWTAuth,
+  requireUserAccess,
   pagination(),
   roleController.bulkPermissionsCheck,
 );
@@ -327,6 +346,7 @@ router.post(
   roleValidations.checkUserPermissionsForActions,
   validate,
   enhancedJWTAuth,
+  requireUserAccess,
   pagination(),
   roleController.checkUserPermissionsForActions,
 );
@@ -336,6 +356,7 @@ router.get(
   roleValidations.getUserRolesWithFilters,
   validate,
   enhancedJWTAuth,
+  requireUserAccess,
   pagination(),
   roleController.getUserRolesByGroup,
 );
@@ -345,6 +366,7 @@ router.get(
   roleValidations.getUserRoles,
   validate,
   enhancedJWTAuth,
+  requireUserAccess,
   pagination(),
   roleController.getUserGroupsWithPermissionsSummary,
 );
@@ -364,6 +386,7 @@ router.get(
   roleValidations.getUserRoles,
   validate,
   enhancedJWTAuth,
+  requireUserAccess,
   pagination(),
   roleController.getUserRolesAndPermissionsViaRBAC,
 );
@@ -373,6 +396,7 @@ router.get(
   roleValidations.getUserRoles,
   validate,
   enhancedJWTAuth,
+  requireUserAccess,
   pagination(),
   roleController.getUserRolesSimplified,
 );
