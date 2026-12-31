@@ -8,6 +8,7 @@ const {
   requireGroupMembership,
   debugPermissions,
 } = require("@middleware/permissionAuth");
+const { requireOwnAccount } = require("@middleware/user-access");
 const { validate } = require("@validators/common");
 
 module.exports = (router) => {
@@ -23,6 +24,7 @@ module.exports = (router) => {
     enhancedJWTAuth,
     userValidations.refreshPermissions,
     validate,
+    requireOwnAccount(),
     userController.refreshPermissions
   );
 

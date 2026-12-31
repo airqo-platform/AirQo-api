@@ -3,6 +3,8 @@
 // Who may read another user's account record (GET /users/:user_id, and the
 // role details under GET /users/roles/users/:user_id), and who may list the
 // users that hold a role (requireRoleMembersAccess, at the end of this file).
+// Session and permission endpoints that take a userId act on the caller's own
+// account only, unless they are a system admin (requireOwnAccount).
 // Allowed: the user themselves, system admins, and members of a group the
 // target belongs to who hold MEMBER_VIEW there (what Nexus requires for its
 // org member pages). Every regular account sits in the default AirQo group
@@ -188,4 +190,38 @@ const requireRoleMembersAccess = () => {
   };
 };
 
-module.exports = { requireUserRecordAccess, requireRoleMembersAccess };
+/**
+ * For endpoints that take an optional userId in the query or body: callers may
+ * name themselves only, unless they are a system admin.
+ */
+const requireOwnAccount = () => {
+  return async (req, res, next) => {
+    try {
+      const caller = req.user;
+      if (!caller || !caller._id) return next(signInRequired());
+
+      const callerId = idOf(caller._id).toLowerCase();
+      const others = [req.query, req.body]
+        .map((source) => source && source.userId)
+        .filter((id) => id && String(id).toLowerCase() !== callerId);
+      if (others.length === 0) return next();
+
+      const rbacService = RBACService.getInstance(tenantOf(req));
+      if (await rbacService.isSystemSuperAdmin(caller._id)) return next();
+
+      logger.warn(
+        `Account access denied: caller ${callerId} -> user ${others[0]} [${req.method} ${req.path}]`
+      );
+      return next(accessDenied("You can only do this for your own account"));
+    } catch (error) {
+      logger.error(`Account access check error: ${error.message}`);
+      return next(checkFailed(error));
+    }
+  };
+};
+
+module.exports = {
+  requireUserRecordAccess,
+  requireRoleMembersAccess,
+  requireOwnAccount,
+};

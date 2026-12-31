@@ -6,6 +6,7 @@ const { enhancedJWTAuth, refreshTokenAuth } = require("@middleware/passport");
 const rateLimiter = require("@middleware/rate-limiter");
 const { trackApiUsage } = require("@middleware/usage-tracker.middleware");
 const { requirePermissions } = require("@middleware/permissionAuth");
+const { requireOwnAccount } = require("@middleware/user-access");
 
 module.exports = (router) => {
   router.post(
@@ -39,6 +40,7 @@ module.exports = (router) => {
     userValidations.generateToken,
     requirePermissions(["TOKEN_GENERATE"]),
     validate,
+    requireOwnAccount(),
     userController.generateOptimizedToken,
   );
 
@@ -56,6 +58,7 @@ module.exports = (router) => {
     enhancedJWTAuth,
     userValidations.updateTokenStrategy,
     validate,
+    requireOwnAccount(),
     userController.updateTokenStrategy,
   );
 

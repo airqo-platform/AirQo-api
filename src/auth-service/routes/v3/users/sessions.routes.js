@@ -5,6 +5,7 @@ const constants = require("@config/constants");
 const { enhancedJWTAuth } = require("@middleware/passport");
 const { trackApiUsage } = require("@middleware/usage-tracker.middleware");
 const { requirePermissions } = require("@middleware/permissionAuth");
+const { requireOwnAccount } = require("@middleware/user-access");
 const { validate } = require("@validators/common");
 
 module.exports = (router) => {
@@ -22,6 +23,7 @@ module.exports = (router) => {
     userValidations.generateToken,
     requirePermissions([constants.TOKEN_GENERATE]),
     validate,
+    requireOwnAccount(),
     userController.generateOptimizedToken
   );
 
@@ -52,6 +54,7 @@ module.exports = (router) => {
     enhancedJWTAuth,
     userValidations.updateTokenStrategy,
     validate,
+    requireOwnAccount(),
     userController.updateTokenStrategy
   );
 
