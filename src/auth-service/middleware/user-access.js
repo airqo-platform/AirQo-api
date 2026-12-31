@@ -110,7 +110,10 @@ const requireUserRecordAccess = (paramName = "user_id") => {
       const targetId = idOf(req.params[paramName]);
       // A malformed id is left to the route's validators (400, as today).
       if (!mongoose.Types.ObjectId.isValid(targetId)) return next();
-      if (idOf(caller._id) === targetId) return next();
+      // The same id may be written in upper or lower case.
+      if (idOf(caller._id).toLowerCase() === targetId.toLowerCase()) {
+        return next();
+      }
 
       const rbacService = RBACService.getInstance(tenantOf(req));
 

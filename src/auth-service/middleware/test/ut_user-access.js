@@ -65,6 +65,12 @@ describe("Middleware: requireUserRecordAccess", () => {
     expect(rbac.isSystemSuperAdmin.called).to.equal(false);
   });
 
+  it("recognises the caller's own id in upper case", async () => {
+    const err = await run({ user_id: CALLER.toUpperCase() });
+    expect(err).to.equal(undefined);
+    expect(rbac.isSystemSuperAdmin.called).to.equal(false);
+  });
+
   it("leaves malformed ids to the route validators", async () => {
     const err = await run({ user_id: "not-an-id" });
     expect(err).to.equal(undefined);

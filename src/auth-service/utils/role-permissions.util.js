@@ -5635,6 +5635,9 @@ const rolePermissionUtil = {
       }
 
       const rbacService = RBACService.getInstance(tenant);
+      // Only getUserPermissions is cached. Without this, its answer could be
+      // older than the others and contradict them.
+      rbacService.clearUserCache(user_id);
       const [allPermissions, { groupMemberships }, isSystemSuperAdmin] =
         await Promise.all([
           rbacService.getUserPermissions(user_id),
@@ -5643,7 +5646,12 @@ const rolePermissionUtil = {
         ]);
       const globalPermissions = [...new Set(allPermissions)].sort();
 
-      const groupDetails = groupMemberships.map(
+      // A user can hold several roles in a group. Each membership carries all
+      // the permissions of the user in that group, so one per group is enough.
+      const membershipByGroup = new Map(
+        groupMemberships.map((membership) => [membership.group.id, membership]),
+      );
+      const groupDetails = [...membershipByGroup.values()].map(
         ({ group, role, permissions }) => {
           const groupPermissions = [...new Set(permissions)];
           return {

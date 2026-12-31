@@ -613,10 +613,16 @@ const roleController = {
           } else if (operation === "unassign") {
             result = await unassign();
           } else {
-            // Reassign: only the outcome of the assignment counts.
-            await unassign();
-            failure = null;
-            result = await assign();
+            // Reassign: assigning replaces any other role in the group, so
+            // nothing is taken away first, in case the assignment is refused.
+            const summary = await rolePermissionsUtil.getUserRoleSummary(
+              userId,
+              actualTenant
+            );
+            const hasRole = summary?.group_roles.roles.some(
+              (role) => role.role_id.toString() === role_id.toString()
+            );
+            result = hasRole ? { success: true } : await assign();
           }
         } catch (error) {
           failure = error;

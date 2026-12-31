@@ -502,6 +502,20 @@ describe("role routes with a database", function () {
       expect(await roleIn(me)).to.equal(`${editor}`);
       expect(await roleIn(member)).to.equal(`${editor}`);
     });
+
+    it("never takes a role away when reassigning", async () => {
+      const otherRoles = () =>
+        Array.from({ length: 10 }, () => ({ group: id(), role: id() }));
+      const holder = await addUser({ group, role: editor }, ...otherRoles());
+      const full = await addUser({ group, role: null }, ...otherRoles());
+
+      const res = await bulk("reassign", holder, full).expect(206);
+
+      const { details, errors } = res.body.bulk_operation_results;
+      expect(details.map((d) => d.user_id)).to.deep.equal([`${holder}`]);
+      expect(await roleIn(holder)).to.equal(`${editor}`);
+      expect(errors[0].error).to.include("maximum limit of 10");
+    });
   });
 
   describe("creating and deleting roles", () => {
@@ -646,6 +660,33 @@ describe("role routes with a database", function () {
       expect(inGroup.permissions_count).to.equal(2);
 
       await api.get("/roles/me/rbac-analysis").expect(200);
+    });
+
+    it("analyses the current permissions after a role changes", async () => {
+      await get("rbac-analysis");
+      await api
+        .put(`/roles/${editor}/permissions`)
+        .send({ permission_ids: [permissions[2]] })
+        .expect(200);
+
+      const { user_roles_and_permissions: analysis } =
+        await get("rbac-analysis");
+
+      expect(analysis.summary.all_permissions).to.include(names[2]);
+      expect(analysis.summary.all_permissions).to.not.include(names[0]);
+      expect(analysis.group_roles[0].permissions).to.deep.equal([names[2]]);
+    });
+
+    it("counts a group once for a user with two roles in it", async () => {
+      const manager = await addRole(group, "ALPHA_MANAGER", [permissions[2]]);
+      caller = await addUser({ group, role: editor }, { group, role: manager });
+
+      const res = await api.get("/roles/me/rbac-analysis").expect(200);
+
+      const analysis = res.body.user_roles_and_permissions;
+      expect(analysis.summary.total_groups).to.equal(1);
+      expect(analysis.group_roles).to.have.length(1);
+      expect(analysis.group_roles[0].permissions).to.have.members(names);
     });
 
     it("gives the details of the user with their roles", async () => {
