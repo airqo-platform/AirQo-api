@@ -25,13 +25,15 @@ describe("legacy networks field on user updates", () => {
     ["updateUser", `/users?id=${ID}`],
     ["updateUserById", `/users/${ID}`],
   ].forEach(([name, url]) => {
-    it(`${name} accepts a request that still sends networks`, async () => {
-      const res = await request(app(userValidations[name]))
-        .put(url)
-        .send({ firstName: "Jane", networks: [ID] });
+    [[ID], [], "not-an-array", ["not-an-id"]].forEach((networks) => {
+      it(`${name} ignores networks: ${JSON.stringify(networks)}`, async () => {
+        const res = await request(app(userValidations[name]))
+          .put(url)
+          .send({ firstName: "Jane", networks });
 
-      expect(res.status, JSON.stringify(res.body.errors)).to.equal(200);
-      expect(res.body.body.firstName).to.equal("Jane");
+        expect(res.status, JSON.stringify(res.body.errors)).to.equal(200);
+        expect(res.body.body.firstName).to.equal("Jane");
+      });
     });
   });
 

@@ -30,6 +30,12 @@ const validateAndSetupRequest = (req, next) => {
   return request;
 };
 
+// The specific reason in an HttpError, whose errors are a list or an object
+const failureReason = (error) => {
+  const details = Array.isArray(error?.errors) ? error.errors[0] : error?.errors;
+  return details?.message || error?.message;
+};
+
 // Helper function for standard response handling
 const handleStandardResponse = (res, result, responseConfig = {}) => {
   if (isEmpty(result) || res.headersSent) {
@@ -582,68 +588,80 @@ const roleController = {
         details: [],
       };
 
+      let firstFailure = null;
       for (const userId of user_ids) {
+        // The role functions report a refusal through next. Collect it here,
+        // so that one refused user does not answer for the whole request.
+        let failure = null;
+        const collect = (error) => {
+          failure = error;
+        };
+        const request = {
+          params: { role_id, user_id: userId },
+          query: { tenant: actualTenant },
+          body: { group_id },
+        };
+        const assign = () =>
+          rolePermissionsUtil.enhancedAssignUserToRole(request, collect);
+        const unassign = () =>
+          rolePermissionsUtil.enhancedUnAssignUserFromRole(request, collect);
+
+        let result;
         try {
-          let result;
-          const request = {
-            params: { role_id, user_id: userId },
-            query: { tenant: actualTenant },
-            body: { group_id },
-          };
-
-          switch (operation) {
-            case "assign":
-              result = await rolePermissionsUtil.enhancedAssignUserToRole(
-                request,
-                next
-              );
-              break;
-            case "unassign":
-              result = await rolePermissionsUtil.enhancedUnAssignUserFromRole(
-                request,
-                next
-              );
-              break;
-            case "reassign":
-              // First unassign, then assign
-              await rolePermissionsUtil.enhancedUnAssignUserFromRole(
-                request,
-                next
-              );
-              result = await rolePermissionsUtil.enhancedAssignUserToRole(
-                request,
-                next
-              );
-              break;
-          }
-
-          if (result && result.success) {
-            results.successful++;
-            results.details.push({
-              user_id: userId,
-              status: "success",
-              operation,
-            });
+          if (operation === "assign") {
+            result = await assign();
+          } else if (operation === "unassign") {
+            result = await unassign();
           } else {
-            results.failed++;
-            results.errors.push({
-              user_id: userId,
-              error: result?.message || "Unknown error",
-            });
+            // Reassign: assigning replaces any other role in the group, so
+            // nothing is taken away first, in case the assignment is refused.
+            const summary = await rolePermissionsUtil.getUserRoleSummary(
+              userId,
+              actualTenant
+            );
+            const hasRole = summary?.group_roles.roles.some(
+              (role) => role.role_id.toString() === role_id.toString()
+            );
+            result = hasRole ? { success: true } : await assign();
           }
         } catch (error) {
+          failure = error;
+        }
+
+        if (result && result.success) {
+          results.successful++;
+          results.details.push({
+            user_id: userId,
+            status: "success",
+            operation,
+          });
+        } else {
+          firstFailure = firstFailure || failure;
           results.failed++;
           results.errors.push({
             user_id: userId,
-            error: error.message,
+            error: failureReason(failure) || result?.message || "Unknown error",
           });
         }
       }
 
       // Clear RBAC cache for all affected users
-      const rbacService = new RBACService(actualTenant);
+      const rbacService = RBACService.getInstance(actualTenant);
       for (const userId of user_ids) {
         rbacService.clearUserCache(userId);
+      }
+
+      if (results.successful === 0 && results.failed > 0) {
+        return next(
+          new HttpError(
+            "Bad Request Error",
+            firstFailure?.statusCode || httpStatus.BAD_REQUEST,
+            {
+              message: `Bulk ${operation} operation failed for all users`,
+              bulk_operation_results: results,
+            }
+          )
+        );
       }
 
       const status =
