@@ -3784,6 +3784,30 @@ describe("create-user-util", function () {
     });
   });
 
+  describe("_fixEmailCasingAllCollections", function () {
+    it("checks every collection without errors", async function () {
+      const fix = sinon
+        .stub(createUser, "_fixEmailCasingForCollection")
+        .resolves({ usersFixed: 0 });
+      try {
+        const summary = await createUser._fixEmailCasingAllCollections(
+          "airqo",
+          true,
+        );
+
+        expect(summary.details.map((d) => [d.collection, d.error])).to.deep.equal(
+          [
+            ["User", undefined],
+            ["Inquiry", undefined],
+          ],
+        );
+        expect(summary.collectionsProcessed).to.equal(2);
+      } finally {
+        fix.restore();
+      }
+    });
+  });
+
   describe("_constructLoginUpdate", function () {
     const user = { verified: true, preferredTokenStrategy: null };
 

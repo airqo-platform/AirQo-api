@@ -4796,7 +4796,6 @@ const createUserModule = {
         email,
         organization,
         long_organization,
-        network_id,
         tenant,
       } = {
         ...request.body,
@@ -4924,7 +4923,6 @@ const createUserModule = {
         long_organization,
         userName: normalizedEmail,
         password,
-        network_id,
         ...(request.body.interests && { interests: request.body.interests }),
         ...(request.body.interestsDescription && {
           interestsDescription: request.body.interestsDescription,
@@ -8291,7 +8289,6 @@ const createUserModule = {
   _fixEmailCasingAllCollections: async (tenant, dryRun) => {
     const collections = [
       { model: "User", field: "email" },
-      { model: "Network", field: "net_email" },
       { model: "Inquiry", field: "email" },
     ];
 

@@ -80,12 +80,12 @@ describe("admin and permission access checks", () => {
     });
     permission = proxyquire("@middleware/permissionAuth", {
       ...shared,
-      "@middleware/groupNetworkAuth": { isVerifiedGroupMember },
+      "@middleware/groupAuth": { isVerifiedGroupMember },
     });
     accessRequest = proxyquire("@middleware/accessRequestAuth", {
       "@services/rbac.service": { getInstance },
       "@models/AccessRequest": () => ({ findById: lean(findRequest) }),
-      "@middleware/groupNetworkAuth": { requireGroupManagerAccess },
+      "@middleware/groupAuth": { requireGroupManagerAccess },
       "@middleware/adminAccess": admin,
     });
   });

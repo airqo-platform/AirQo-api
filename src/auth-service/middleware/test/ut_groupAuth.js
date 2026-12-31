@@ -29,7 +29,7 @@ const request = ({ user, params = {}, body = {}, query = {} } = {}) => ({
 
 const user = (extra = {}) => ({ _id: USER_ID, email: "user@example.com", ...extra });
 
-describe("Middleware: groupNetworkAuth", () => {
+describe("Middleware: groupAuth", () => {
   let rbac, getInstance, auth;
 
   beforeEach(() => {
@@ -43,7 +43,7 @@ describe("Middleware: groupNetworkAuth", () => {
       debugUserPermissions: sinon.stub().resolves({}),
     };
     getInstance = sinon.stub().returns(rbac);
-    auth = proxyquire("@middleware/groupNetworkAuth", {
+    auth = proxyquire("@middleware/groupAuth", {
       "@services/rbac.service": { getInstance },
     });
   });
