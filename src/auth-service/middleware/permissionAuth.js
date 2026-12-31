@@ -4,7 +4,7 @@ const { HttpError } = require("@utils/shared");
 const log4js = require("log4js");
 const constants = require("@config/constants");
 const RBACService = require("@services/rbac.service");
-const { isVerifiedGroupMember } = require("@middleware/groupNetworkAuth");
+const { isVerifiedGroupMember } = require("@middleware/groupAuth");
 
 const logger = log4js.getLogger(`${constants.ENVIRONMENT} -- permission-auth`);
 

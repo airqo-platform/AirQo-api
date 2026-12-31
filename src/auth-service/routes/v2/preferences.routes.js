@@ -7,7 +7,7 @@ const groupChartConfigController = require("@controllers/group-chart-config.cont
 const groupChartConfigValidations = require("@validators/group-chart-config.validators");
 const { enhancedJWTAuth } = require("@middleware/passport");
 const { accountUpdateAccess } = require("@middleware/account-update-access");
-const { requireGroupManagerAccess } = require("@middleware/groupNetworkAuth");
+const { requireGroupManagerAccess } = require("@middleware/groupAuth");
 const { requireGroupMembership } = require("@middleware/permissionAuth");
 const { validate, headers, pagination } = require("@validators/common");
 

@@ -63,7 +63,7 @@ const notifyAccessRequestOutcome = (
   );
 };
 
-// Mirrors middleware/groupNetworkAuth.js's requireGroupManagerAccess — used
+// Mirrors middleware/groupAuth.js's requireGroupManagerAccess — used
 // where a group-manager-level check is needed from inside a util function
 // rather than as route middleware (e.g. gating auto-approve below).
 const isGroupManagerOrAdmin = async (tenant, userId, groupId) => {

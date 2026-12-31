@@ -11,7 +11,7 @@ This RBAC system provides comprehensive role and permission management for appli
 1. **RBACService** (`services/rbac.service.js`): Core service handling all RBAC operations
 2. **Permission Auth Middleware** (`middleware/permissionAuth.js`): Permission-based access control
 3. **Admin Access Middleware** (`middleware/adminAccess.js`): Provides higher-level access checks like `requireGroupAdmin` and `requireGroupAccess`.
-4. **Group/Network Auth Middleware** (`middleware/groupNetworkAuth.js`): Provides specialized middleware for common group/network operations like `requireGroupManagerAccess` and `requireGroupAdminAccess`.
+4. **Group Auth Middleware** (`middleware/groupAuth.js`): Provides specialized middleware for common group operations like `requireGroupManagerAccess` and `requireGroupAdminAccess`.
 
 ## Usage Examples
 
@@ -82,7 +82,7 @@ router.get(
 const {
   requireGroupManagerAccess,
   requireGroupMemberManagementAccess,
-} = require("@middleware/groupNetworkAuth");
+} = require("@middleware/groupAuth");
 
 // Require group manager access
 router.get(
@@ -137,7 +137,7 @@ Ensure all new files are in place:
 - `services/rbac.service.js`
 - `middleware/permissionAuth.js`
 - `middleware/adminAccess.js`
-- `middleware/groupNetworkAuth.js`
+- `middleware/groupAuth.js`
 
 ### Step 2: Replace adminCheck Middleware
 
