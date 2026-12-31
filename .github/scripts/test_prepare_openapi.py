@@ -207,6 +207,78 @@ class PrepareTest(unittest.TestCase):
         spec["paths"][path]["post"] = body({"$ref": REF + "Device"}, example={"own": 1})
         self.assertEqual(sample(run(spec=spec), path), {"own": 1})
 
+    def test_adds_what_the_config_says_about_an_endpoint(self):
+        spec = copy.deepcopy(SPEC)
+        path = "/api/v2/beacon/{id}"
+        identifier = {"name": "id", "in": "path", "required": True}
+        page = {"name": "page", "in": "query"}
+        spec["paths"][path]["get"] = {
+            "summary": "Generated",
+            "parameters": [identifier, {**page, "description": "Generated"}],
+            "responses": {"200": {"description": "Successful"}},
+        }
+        extra = {
+            "summary": "Written",
+            "parameters": [{**page, "description": "Written"}],
+            "responses": {"404": {"description": "Not found"}},
+        }
+        sent = {"type": "object", "properties": {"name": {"type": "string"}}}
+        config = {
+            **copy.deepcopy(CONFIG),
+            "operations": {f"GET {path}": extra, "GET /api/v2/beacon/": body(sent)},
+        }
+        paths = prepare(spec, "beacon-api", config)["paths"]
+        result = paths[path]["get"]
+        self.assertEqual(result["summary"], "Written")
+        self.assertEqual(
+            result["parameters"], [identifier, {**page, "description": "Written"}]
+        )
+        self.assertEqual(set(result["responses"]), {"200", "404"})
+        added = paths["/api/v2/beacon/"]["get"]["requestBody"]["content"]
+        self.assertEqual(
+            added["application/json"]["example"], {"name": "example name"}
+        )
+
+    def test_keeps_other_shared_parameters(self):
+        spec = copy.deepcopy(SPEC)
+        ref = "#/components/parameters/"
+        spec["components"]["parameters"] = {
+            "Limit": {"name": "limit", "in": "query"},
+            "Offset": {"name": "offset", "in": "query"},
+        }
+        limit, offset = {"$ref": ref + "Limit"}, {"$ref": ref + "Offset"}
+        written = {"name": "limit", "in": "query", "description": "Written"}
+        path = "/api/v2/beacon/{id}"
+        for extra, expected in [
+            ([offset], [limit, offset]),
+            ([written], [written]),
+        ]:
+            changed = copy.deepcopy(spec)
+            changed["paths"][path]["get"]["parameters"] = [limit]
+            config = {
+                **copy.deepcopy(CONFIG),
+                "operations": {f"GET {path}": {"parameters": extra}},
+            }
+            result = prepare(changed, "beacon-api", config)["paths"][path]["get"]
+            self.assertEqual(result["parameters"], expected)
+
+    def test_adds_to_a_field_that_is_called_parameters(self):
+        spec = copy.deepcopy(SPEC)
+        path = "/api/v2/beacon/devices/{id}"
+
+        def sent(field):
+            return body({"type": "object", "properties": {"parameters": field}})
+
+        spec["paths"][path]["post"] = sent({"type": "object"})
+        extra = sent({"description": "Written"})
+        config = {**copy.deepcopy(CONFIG), "operations": {f"POST {path}": extra}}
+        post = prepare(spec, "beacon-api", config)["paths"][path]["post"]
+        schema = post["requestBody"]["content"]["application/json"]["schema"]
+        self.assertEqual(
+            schema["properties"]["parameters"],
+            {"type": "object", "description": "Written"},
+        )
+
     def test_explains_what_is_wrong_with_the_config(self):
         for config, message in [
             ({"base_paths": []}, "base_paths"),
@@ -214,6 +286,7 @@ class PrepareTest(unittest.TestCase):
             ({"folder": {}}, "Unknown settings: folder"),
             ({"examples": {"Gone": {}}}, "no JSON request body uses: Gone"),
             ({"token_only": ["/api/v2/beacon/gone"]}, "unknown paths: .*/gone"),
+            ({"operations": {"GET /gone": {}}}, "unknown endpoints: GET /gone"),
         ]:
             with self.assertRaisesRegex(PrepareError, message):
                 run(config)

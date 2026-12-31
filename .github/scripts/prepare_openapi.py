@@ -23,6 +23,9 @@ The config, src/<service>/openapi.config.json:
     token_only  optional, the paths, and everything under them, where the gateway
                 refuses a login token and only takes an API token. They are the
                 `specificRoutes` in src/auth-service/middleware/passport.js
+    operations  optional, {"POST <path>": <part of an OpenAPI operation>}, for what
+                the generated spec lacks, such as the query parameters and request
+                bodies of a Flask service. It is added to the generated operation
 
 Standard library only, so that it runs without installing anything.
 """
@@ -36,6 +39,7 @@ import sys
 METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 SCHEMA_REF = "#/components/schemas/"
 BODY_REF = "#/components/requestBodies/"
+PARAMETER_REF = "#/components/parameters/"
 SERVERS = [{"url": "https://api.airqo.net"}, {"url": "https://staging-api.airqo.net"}]
 SECURITY_SCHEMES = {
     "JWT": {
@@ -237,6 +241,45 @@ class Sampler:
         return text[: schema.get("maxLength")]
 
 
+def merged(generated, extra):
+    """Adds to an object. Where both have a value, the one in `extra` wins."""
+    result = dict(generated)
+    for key, value in extra.items():
+        both = isinstance(value, dict) and isinstance(result.get(key), dict)
+        result[key] = merged(result[key], value) if both else value
+    return result
+
+
+def merged_parameters(spec, generated, extra):
+    """Adds to a list of parameters. The same name and place is the same parameter."""
+    shared = spec.get("components", {}).get("parameters", {})
+
+    def identity(parameter):
+        if parameter.get("$ref", "").startswith(PARAMETER_REF):
+            name = parameter["$ref"][len(PARAMETER_REF) :]
+            parameter = shared.get(name, {"name": name})
+        return parameter.get("name"), parameter.get("in")
+
+    given = {identity(p) for p in extra}
+    return [p for p in generated if identity(p) not in given] + extra
+
+
+def add_operations(spec, extras):
+    """Adds what the config says about endpoints to the generated spec."""
+    known = {f"{method.upper()} {path}": path for path, method, _ in operations(spec)}
+    unused = sorted(set(extras) - set(known))
+    if unused:
+        raise PrepareError(f"operations has unknown endpoints: {', '.join(unused)}")
+    for key, extra in extras.items():
+        item, method = spec["paths"][known[key]], key.split(" ")[0].lower()
+        extra = copy.deepcopy(extra)
+        if "parameters" in extra:
+            extra["parameters"] = merged_parameters(
+                spec, item[method].get("parameters", []), extra["parameters"]
+            )
+        item[method] = merged(item[method], extra)
+
+
 def json_body(spec, operation):
     body = operation.get("requestBody", {})
     if body.get("$ref", "").startswith(BODY_REF):
@@ -282,7 +325,8 @@ def add_samples(spec, examples, renamed):
 
 def prepare(spec, service, config):
     base_paths = [base.rstrip("/") for base in config.get("base_paths", [])]
-    unknown = set(config) - {"base_paths", "folders", "examples", "token_only"}
+    settings = {"base_paths", "folders", "examples", "token_only", "operations"}
+    unknown = set(config) - settings
     if unknown:
         raise PrepareError(f"Unknown settings: {', '.join(sorted(unknown))}")
     if not base_paths:
@@ -295,6 +339,8 @@ def prepare(spec, service, config):
     }
     if not any(operations(spec)):
         raise PrepareError(f"No endpoint starts with {' or '.join(base_paths)}.")
+
+    add_operations(spec, config.get("operations", {}))
 
     token_only = [path.rstrip("/") for path in config.get("token_only", [])]
     unused = [t for t in token_only if not any(base_of(p, [t]) for p in spec["paths"])]
