@@ -69,7 +69,7 @@ const passportStub = {
   // POST /verify and GET /feedback/staff are wired through enhancedJWTAuth
   // (see routes/v2/users.routes.js) — that's the name this router actually
   // imports from @middleware/passport, so that's the property that needs
-  // stubbing, not setJWTAuth/authJWT (neither of which this router uses).
+  // stubbing.
   enhancedJWTAuth: (req, res, next) => enhancedJWTAuthImpl(req, res, next),
 };
 
