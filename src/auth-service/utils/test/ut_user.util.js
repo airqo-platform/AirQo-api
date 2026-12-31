@@ -138,6 +138,29 @@ describe("create-user-util", function () {
       expect(err.message).to.equal("Internal Server Error");
     });
   });
+  describe("refreshUserPermissions", function () {
+    it("clears the cached permissions before reading them", async function () {
+      const RBACService = require("@services/rbac.service");
+      const userId = new ObjectId().toString();
+      const invalidate = sinon
+        .stub(RBACService, "invalidateUserRBACCache")
+        .resolves();
+      const read = sinon
+        .stub(RBACService.prototype, "getUserPermissionsForLogin")
+        .resolves({ allPermissions: ["CURRENT"] });
+
+      const result = await rewireCreateUser.refreshUserPermissions({
+        body: { userId },
+        query: { tenant: "airqo" },
+      });
+
+      expect(result.data.permissions.allPermissions).to.deep.equal(["CURRENT"]);
+      expect(invalidate.calledOnceWith(userId, "airqo")).to.equal(true);
+      expect(invalidate.calledBefore(read)).to.equal(true);
+      sinon.restore();
+    });
+  });
+
   describe("listKnownDevices", function () {
     let origUserModel;
     let findByIdStub;

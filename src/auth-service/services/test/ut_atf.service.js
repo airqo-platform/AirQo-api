@@ -63,3 +63,53 @@ describe("atf.service — StandardTokenStrategy", () => {
     expect(decoded).to.not.have.property("networkMemberships");
   });
 });
+
+describe("atf.service: permission service", () => {
+  const { AbstractTokenFactory } = require("@services/atf.service");
+  const tenant = "ut-atf-tenant";
+  const user = { _id: "507f1f77bcf86cd799439011", userName: "tester" };
+  let shared;
+
+  beforeEach(() => {
+    const permissionData = {
+      allPermissions: ["DASHBOARD_VIEW"],
+      systemPermissions: ["DASHBOARD_VIEW"],
+      groupPermissions: {},
+      groupMemberships: [],
+      isSuperAdmin: false,
+    };
+    const { prototype } = RBACService;
+    sinon.stub(prototype, "getUserPermissions").resolves(["DASHBOARD_VIEW"]);
+    sinon.stub(prototype, "getUserPermissionsByContext").resolves(permissionData);
+    sinon.stub(prototype, "getUserPermissionsForLogin").resolves(permissionData);
+    shared = RBACService.getInstance(tenant);
+  });
+
+  afterEach(() => {
+    RBACService.getInstance(tenant).destroy();
+    sinon.restore();
+  });
+
+  Object.values(constants.TOKEN_STRATEGIES).forEach((strategy) => {
+    it(`is shared by every ${strategy} token`, async () => {
+      const factory = new AbstractTokenFactory(tenant);
+
+      const token = await factory.createToken(user, strategy);
+      await factory.decodeToken(token);
+
+      expect(token).to.be.a("string");
+      expect(RBACService.getInstance(tenant)).to.equal(shared);
+    });
+  });
+
+  it("writes current permissions into a legacy token", async () => {
+    await new AbstractTokenFactory(tenant).createToken(
+      user,
+      constants.TOKEN_STRATEGIES.LEGACY,
+    );
+
+    expect(
+      shared.getUserPermissions.calledWith(user._id, { fresh: true }),
+    ).to.equal(true);
+  });
+});

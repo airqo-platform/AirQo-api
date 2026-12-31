@@ -5635,12 +5635,10 @@ const rolePermissionUtil = {
       }
 
       const rbacService = RBACService.getInstance(tenant);
-      // Only getUserPermissions is cached. Without this, its answer could be
-      // older than the others and contradict them.
-      rbacService.clearUserCache(user_id);
       const [allPermissions, { groupMemberships }, isSystemSuperAdmin] =
         await Promise.all([
-          rbacService.getUserPermissions(user_id),
+          // Fresh, so that it can't contradict the others, which are not cached.
+          rbacService.getUserPermissions(user_id, { fresh: true }),
           rbacService.getUserPermissionsByContext(user_id),
           rbacService.isSystemSuperAdmin(user_id),
         ]);
