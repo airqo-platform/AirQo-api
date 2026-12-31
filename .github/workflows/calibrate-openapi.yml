@@ -1,0 +1,23 @@
+name: calibrate-openapi
+
+on:
+  pull_request:
+    paths: ["src/calibrate/**", ".github/workflows/calibrate-openapi.yml"]
+  push:
+    branches: [staging]
+    paths: ["src/calibrate/**", ".github/workflows/calibrate-openapi.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  openapi:
+    uses: ./.github/workflows/python-openapi.yml
+    with:
+      service: calibrate
+      python-version: "3.10"
+      generate: >-
+        python ../../.github/scripts/flask_openapi.py app:app
+        --title "AirQo Calibrate API"
+    secrets:
+      APIDOG_ACCESS_TOKEN: ${{ secrets.APIDOG_ACCESS_TOKEN }}

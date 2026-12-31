@@ -1,0 +1,289 @@
+{
+  "base_paths": [
+    "/api/v2/calibrate"
+  ],
+  "folders": {
+    "tool": "calibration-tool"
+  },
+  "operations": {
+    "POST /api/v2/calibrate/tool": {
+      "summary": "Calibrate sensor readings from a CSV file",
+      "description": "Returns a CSV with the calibrated PM2.5 and PM10 of each row. If one row is not valid, the whole file is refused.\n\nThe other fields are only needed if your columns have other names: give the name of your column.",
+      "requestBody": {
+        "required": true,
+        "content": {
+          "multipart/form-data": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "file"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "format": "binary",
+                  "description": "CSV file with the readings, at most 20 MB"
+                },
+                "datetime": {
+                  "type": "string",
+                  "description": "Column with the time of the reading. If left out, datetime."
+                },
+                "pm2_5": {
+                  "type": "string",
+                  "description": "Column with the PM2.5 of the first sensor. If left out, pm2_5."
+                },
+                "s2_pm2_5": {
+                  "type": "string",
+                  "description": "Column with the PM2.5 of the second sensor. If left out, s2_pm2_5 if the file has it, otherwise the first sensor is used."
+                },
+                "pm10": {
+                  "type": "string",
+                  "description": "Column with the PM10 of the first sensor. If left out, pm10."
+                },
+                "s2_pm10": {
+                  "type": "string",
+                  "description": "Column with the PM10 of the second sensor. If left out, s2_pm10 if the file has it, otherwise the first sensor is used."
+                },
+                "humidity": {
+                  "type": "string",
+                  "description": "Column with the humidity, from 0 to 100. If left out, humidity."
+                },
+                "temperature": {
+                  "type": "string",
+                  "description": "Column with the temperature. If left out, temperature."
+                }
+              }
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "CSV with avg_pm2_5, avg_pm10, datetime, calibrated_pm2_5 and calibrated_pm10",
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "The file is missing or not valid"
+        },
+        "413": {
+          "description": "The file is larger than 20 MB"
+        },
+        "500": {
+          "description": "The calibration failed"
+        },
+        "503": {
+          "description": "The calibration models are not available"
+        }
+      }
+    },
+    "POST /api/v2/calibrate/tool/train": {
+      "summary": "Train a calibration model on your own data",
+      "description": "Upload sensor readings next to those of a reference monitor at the same site. The training runs in the background: use the returned job_id to follow it. At least 30 different times are needed after averaging. Needs a login token: an API token is not enough.\n\nColumn names work as in the calibration tool.",
+      "requestBody": {
+        "required": true,
+        "content": {
+          "multipart/form-data": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "file"
+              ],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "format": "binary",
+                  "description": "CSV file with the sensor and reference readings of one site, at most 20 MB"
+                },
+                "datetime": {
+                  "type": "string",
+                  "description": "Column with the time of the reading. If left out, datetime."
+                },
+                "pm2_5": {
+                  "type": "string",
+                  "description": "Column with the PM2.5 of the first sensor. If left out, pm2_5."
+                },
+                "s2_pm2_5": {
+                  "type": "string",
+                  "description": "Column with the PM2.5 of the second sensor. If left out, s2_pm2_5 if the file has it, otherwise the first sensor is used."
+                },
+                "pm10": {
+                  "type": "string",
+                  "description": "Column with the PM10 of the first sensor. If left out, pm10."
+                },
+                "s2_pm10": {
+                  "type": "string",
+                  "description": "Column with the PM10 of the second sensor. If left out, s2_pm10 if the file has it, otherwise the first sensor is used."
+                },
+                "humidity": {
+                  "type": "string",
+                  "description": "Column with the humidity, from 0 to 100. If left out, humidity."
+                },
+                "temperature": {
+                  "type": "string",
+                  "description": "Column with the temperature. If left out, temperature."
+                },
+                "reference_pm2_5": {
+                  "type": "string",
+                  "description": "Column with the PM2.5 of the reference monitor. If left out, reference_pm2_5."
+                },
+                "reference_pm10": {
+                  "type": "string",
+                  "description": "Column with the PM10 of the reference monitor. If left out, reference_pm10."
+                },
+                "pollutant": {
+                  "type": "string",
+                  "description": "What to train for. If left out, the pollutants that have a reference column.",
+                  "enum": [
+                    "pm2_5",
+                    "pm10",
+                    "both"
+                  ]
+                },
+                "averaging_interval": {
+                  "type": "string",
+                  "description": "1h averages the readings per hour. raw uses them as they are.",
+                  "enum": [
+                    "1h",
+                    "raw"
+                  ],
+                  "default": "1h"
+                }
+              }
+            }
+          }
+        }
+      },
+      "responses": {
+        "202": {
+          "description": "The job was accepted. status_url tells where to follow it."
+        },
+        "400": {
+          "description": "The file or a field is not valid"
+        },
+        "401": {
+          "description": "The login token is missing, not valid or expired"
+        },
+        "413": {
+          "description": "The file is larger than 20 MB"
+        },
+        "503": {
+          "description": "The training service is not available"
+        }
+      }
+    },
+    "GET /api/v2/calibrate/tool/train/{job_id}": {
+      "summary": "Get the status of a training job",
+      "description": "When the job is completed, also returns how accurate the model is and where to download the results. Jobs are deleted some time after they were submitted: see expires_at. Needs a login token: an API token is not enough.",
+      "parameters": [
+        {
+          "name": "job_id",
+          "in": "path",
+          "required": true,
+          "description": "ID of the training job, as returned when it was submitted",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "responses": {
+        "401": {
+          "description": "The login token is missing, not valid or expired"
+        },
+        "404": {
+          "description": "The job was not found, has expired or belongs to someone else"
+        },
+        "503": {
+          "description": "The training service is not available"
+        }
+      }
+    },
+    "GET /api/v2/calibrate/tool/train/{job_id}/result": {
+      "summary": "Download the validation results of a training job",
+      "description": "The readings that were kept out of the training, with their calibrated values, as CSV. Needs a login token: an API token is not enough.",
+      "parameters": [
+        {
+          "name": "job_id",
+          "in": "path",
+          "required": true,
+          "description": "ID of the training job, as returned when it was submitted",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "CSV with the validation results",
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "The login token is missing, not valid or expired"
+        },
+        "404": {
+          "description": "The job was not found, has expired or belongs to someone else"
+        },
+        "503": {
+          "description": "The training service is not available"
+        },
+        "409": {
+          "description": "The job is not completed"
+        }
+      }
+    },
+    "GET /api/v2/calibrate/tool/train/{job_id}/model": {
+      "summary": "Download the model of a training job",
+      "description": "The trained model, as a joblib file for Python. Needs a login token: an API token is not enough.",
+      "parameters": [
+        {
+          "name": "job_id",
+          "in": "path",
+          "required": true,
+          "description": "ID of the training job, as returned when it was submitted",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "description": "The model file",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "The login token is missing, not valid or expired"
+        },
+        "404": {
+          "description": "The job was not found, has expired or belongs to someone else"
+        },
+        "503": {
+          "description": "The training service is not available"
+        },
+        "409": {
+          "description": "The job is not completed"
+        }
+      }
+    }
+  }
+}
