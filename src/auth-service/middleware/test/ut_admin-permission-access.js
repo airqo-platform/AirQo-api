@@ -378,11 +378,15 @@ describe("admin and permission access checks", () => {
       const req = forRequest(REQUEST_ID);
       // A group sent by the caller must not decide which group is checked.
       req.params.grp_id = "60d21b4667d0d8992e610c99";
+      const groupsChecked = [];
+      requireGroupManagerAccess.withArgs("grp_id").returns((r, _res, next) => {
+        groupsChecked.push(r.params.grp_id);
+        next();
+      });
       const check = accessRequest.requireAccessRequestManagerAccess();
 
       expect(await status(check, req)).to.equal("allowed");
-      expect(requireGroupManagerAccess.calledWith("grp_id")).to.equal(true);
-      expect(req.params.grp_id).to.equal(GROUP_ID);
+      expect(groupsChecked).to.deep.equal([GROUP_ID]);
     });
 
     it("refuses missing, invalid, unknown and unsupported requests", async () => {
