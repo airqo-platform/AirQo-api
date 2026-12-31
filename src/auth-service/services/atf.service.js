@@ -198,9 +198,11 @@ class LegacyTokenStrategy extends TokenStrategy {
       const expiresAtISO = new Date(expirationTime * 1000).toISOString();
 
       const RBACService = require("@services/rbac.service");
-      const rbacService = new RBACService(tenant);
+      const rbacService = RBACService.getInstance(tenant);
 
-      const permissions = await rbacService.getUserPermissions(user._id);
+      const permissions = await rbacService.getUserPermissions(user._id, {
+        fresh: true,
+      });
       const roles = [user.userType, user.privilege].filter(Boolean);
 
       if (Array.isArray(user.group_roles) && user.group_roles.length > 0) {
@@ -257,7 +259,7 @@ class StandardTokenStrategy extends TokenStrategy {
         Math.floor(Date.now() / 1000) + this.parseExpiry(expiresIn);
       const expiresAtISO = new Date(expirationTime * 1000).toISOString();
       const RBACService = require("@services/rbac.service");
-      const rbacService = new RBACService(tenant);
+      const rbacService = RBACService.getInstance(tenant);
 
       const permissionData = await rbacService.getUserPermissionsByContext(
         user._id
@@ -416,7 +418,7 @@ class UltraCompressedTokenStrategy extends TokenStrategy {
       // On decode, we must fetch all user data from the database.
       const RBACService = require("@services/rbac.service");
 
-      const rbacService = new RBACService(tenant);
+      const rbacService = RBACService.getInstance(tenant);
       const permissionData = await rbacService.getUserPermissionsForLogin(
         decoded.id
       );
@@ -442,7 +444,7 @@ class CompressedTokenStrategy extends TokenStrategy {
         Math.floor(Date.now() / 1000) + this.parseExpiry(expiresIn);
       const expiresAtISO = new Date(expirationTime * 1000).toISOString();
       const RBACService = require("@services/rbac.service");
-      const rbacService = new RBACService(tenant);
+      const rbacService = RBACService.getInstance(tenant);
       const permissionData = await rbacService.getUserPermissionsForLogin(
         user._id
       );
@@ -506,7 +508,7 @@ class HashBasedTokenStrategy extends TokenStrategy {
         Math.floor(Date.now() / 1000) + this.parseExpiry(expiresIn);
       const expiresAtISO = new Date(expirationTime * 1000).toISOString();
       const RBACService = require("@services/rbac.service");
-      const rbacService = new RBACService(tenant);
+      const rbacService = RBACService.getInstance(tenant);
       const permissionData = await rbacService.getUserPermissionsForLogin(
         user._id
       );
@@ -535,7 +537,7 @@ class HashBasedTokenStrategy extends TokenStrategy {
     const permissionData = this.permissionCache.get(decoded.ph);
     if (!permissionData) {
       const RBACService = require("@services/rbac.service");
-      const rbacService = new RBACService(tenant);
+      const rbacService = RBACService.getInstance(tenant);
       const freshData = await rbacService.getUserPermissionsForLogin(
         decoded._id
       );
@@ -570,7 +572,7 @@ class RoleOnlyTokenStrategy extends TokenStrategy {
 
   async decodeToken(decoded, tenant) {
     const RBACService = require("@services/rbac.service");
-    const rbacService = new RBACService(tenant);
+    const rbacService = RBACService.getInstance(tenant);
     const permissionData = await rbacService.getUserPermissionsForLogin(
       decoded._id
     );
@@ -600,7 +602,7 @@ class OptimizedHashTokenStrategy extends TokenStrategy {
         Math.floor(Date.now() / 1000) + this.parseExpiry(expiresIn);
       const expiresAtISO = new Date(expirationTime * 1000).toISOString();
       const RBACService = require("@services/rbac.service");
-      const rbacService = new RBACService(tenant);
+      const rbacService = RBACService.getInstance(tenant);
       const permissionData = await rbacService.getUserPermissionsForLogin(
         user._id
       );
@@ -638,7 +640,7 @@ class OptimizedHashTokenStrategy extends TokenStrategy {
     const cachedData = this.permissionCache.get(decoded.oh);
     if (!cachedData) {
       const RBACService = require("@services/rbac.service");
-      const rbacService = new RBACService(tenant);
+      const rbacService = RBACService.getInstance(tenant);
       const freshData = await rbacService.getUserPermissionsForLogin(
         decoded.id
       );
@@ -656,7 +658,7 @@ class BitFlagsTokenStrategy extends TokenStrategy {
         Math.floor(Date.now() / 1000) + this.parseExpiry(expiresIn);
       const expiresAtISO = new Date(expirationTime * 1000).toISOString();
       const RBACService = require("@services/rbac.service");
-      const rbacService = new RBACService(tenant);
+      const rbacService = RBACService.getInstance(tenant);
       const permissionData = await rbacService.getUserPermissionsForLogin(
         user._id
       );
@@ -723,7 +725,7 @@ class OptimizedRoleOnlyTokenStrategy extends TokenStrategy {
 
   async decodeToken(decoded, tenant) {
     const RBACService = require("@services/rbac.service");
-    const rbacService = new RBACService(tenant);
+    const rbacService = RBACService.getInstance(tenant);
     const permissionData = await rbacService.getUserPermissionsForLogin(
       decoded.id
     );
@@ -866,7 +868,7 @@ class OptimizedBitFlagsTokenStrategy extends TokenStrategy {
         Math.floor(Date.now() / 1000) + this.parseExpiry(expiresIn);
       const expiresAtISO = new Date(expirationTime * 1000).toISOString();
       const RBACService = require("@services/rbac.service");
-      const rbacService = new RBACService(tenant);
+      const rbacService = RBACService.getInstance(tenant);
       const permissionData = await rbacService.getUserPermissionsForLogin(
         user._id
       );

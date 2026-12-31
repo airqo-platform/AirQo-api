@@ -27,10 +27,10 @@ const MANUAL_SUPER_ADMIN_EMAILS = [
 
 const SUPER_ADMIN_EMAIL_ALLOWLIST = MANUAL_SUPER_ADMIN_EMAILS;
 
-const __rbacInstances = new Map();
 // Helper function to validate setup secret
 const validateSetupSecret = (secret) => {
-  return secret === SETUP_SECRET;
+  // Without a configured secret, a missing one must not count as a match.
+  return Boolean(SETUP_SECRET) && secret === SETUP_SECRET;
 };
 
 // Helper function to check if operation is allowed in production
@@ -208,8 +208,7 @@ const admin = {
       }
 
       logText("User update successful. Clearing RBAC cache...");
-      const rbacService = new RBACService(tenant);
-      rbacService.clearUserCache(targetUserId);
+      RBACService.getInstance(tenant).clearUserCache(targetUserId);
       logText("--- Finished setupSuperAdmin ---");
 
       return {
@@ -990,9 +989,7 @@ const admin = {
         };
       }
 
-      const RBACService = require("@services/rbac.service");
-      const rbacService = new RBACService(tenant);
-      await rbacService.clearAllCache();
+      RBACService.getInstance(tenant).clearCache();
 
       return {
         success: true,

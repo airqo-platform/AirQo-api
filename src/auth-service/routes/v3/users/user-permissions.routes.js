@@ -82,7 +82,7 @@ module.exports = (router) => {
         const userId = req.params.userId;
         const tenant = req.query.tenant || "airqo";
 
-        const rbacService = new RBACService(tenant);
+        const rbacService = RBACService.getInstance(tenant);
         const debugInfo = await rbacService.debugUserPermissions(userId);
 
         res.json({
