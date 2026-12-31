@@ -15,9 +15,12 @@ const {
 // per-replica). Both caches are optional and fail safe to a DB lookup.
 //
 // Redis key format:  airqo:rbac:<tenant>:<userId>
-// TTL:              5 minutes — short enough that role changes propagate
-//                  within a reasonable window without a manual invalidation.
-const REDIS_RBAC_TTL = 5 * 60; // seconds
+//
+// Roles and permissions change in many places, and the in-process cache of
+// another replica can't be cleared from here. A short lifetime is what makes a
+// change apply everywhere, so keep both at a minute or less.
+const REDIS_RBAC_TTL = 60; // seconds
+const LOCAL_RBAC_TTL = 60 * 1000; // milliseconds
 
 const _redisGet = async (key) => {
   try {
@@ -76,12 +79,12 @@ class RBACService {
     this.tenant = tenant;
     this.rolePermissionCache = new Map();
     this.cacheExpiry = new Map();
-    this.CACHE_TTL = 10 * 60 * 1000; // 10 minutes (L1 in-process cache)
+    this.CACHE_TTL = LOCAL_RBAC_TTL; // L1 in-process cache
 
     // Register in the static registry so invalidateUserRBACCache can reach
     // this instance's L1 cache without a circular import.
     // Note: do NOT destroy the existing registry entry here — external pools
-    // (e.g. middleware __rbacInstances) may still hold a reference to it.
+    // may still hold a reference to it.
     // Lifecycle management is the responsibility of getInstance() and callers.
     RBACService._registry.set(tenant, this);
 
@@ -157,13 +160,20 @@ class RBACService {
     }
   }
 
-  async getUserPermissions(userId, { strict = false } = {}) {
+  /**
+   * All permissions of a user, across their groups.
+   * @param {Object} [options]
+   * @param {boolean} [options.strict] - rethrow lookup errors
+   * @param {boolean} [options.fresh] - skip the cached answer, e.g. for
+   *   permissions that are written into a token
+   */
+  async getUserPermissions(userId, { strict = false, fresh = false } = {}) {
     try {
       const cacheKey = userId.toString();
       const now = Date.now();
 
       // Check cache first
-      if (this.rolePermissionCache.has(cacheKey)) {
+      if (!fresh && this.rolePermissionCache.has(cacheKey)) {
         const expiry = this.cacheExpiry.get(cacheKey);
         if (expiry && expiry > now) {
           logger.debug(`Cache hit for user permissions: ${userId}`);

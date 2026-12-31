@@ -304,6 +304,41 @@ describe("admin util", () => {
     });
   });
 
+  describe("clearCache()", () => {
+    const RBACService = require("@services/rbac.service");
+    let origSetupSecret;
+
+    beforeEach(() => {
+      origSetupSecret = rewireAdmin.__get__("SETUP_SECRET");
+    });
+
+    afterEach(() => {
+      rewireAdmin.__set__("SETUP_SECRET", origSetupSecret);
+    });
+
+    it("clears the cached permissions of the tenant", async () => {
+      const setupSecret = `test-${Date.now()}`;
+      rewireAdmin.__set__("SETUP_SECRET", setupSecret);
+      const cache = RBACService.getInstance("airqo").rolePermissionCache;
+      cache.set("someone", ["OLD"]);
+      req.body = { secret: setupSecret };
+
+      const result = await rewireAdmin.clearCache(req, next);
+
+      expect(result.status).to.equal(httpStatus.OK);
+      expect(next.called).to.equal(false);
+      expect(cache.size).to.equal(0);
+    });
+
+    it("refuses a missing secret when none is configured", async () => {
+      rewireAdmin.__set__("SETUP_SECRET", undefined);
+
+      const result = await rewireAdmin.clearCache(req, next);
+
+      expect(result.status).to.equal(httpStatus.FORBIDDEN);
+    });
+  });
+
   describe("databaseCleanup()", () => {
     it("should return forbidden when secret is invalid", async () => {
       const origSetupSecret = rewireAdmin.__get__("SETUP_SECRET");

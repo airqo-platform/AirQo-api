@@ -7177,7 +7177,7 @@ const createUserModule = {
       }
 
       // Initialize RBAC service
-      const rbacService = new RBACService(dbTenant);
+      const rbacService = RBACService.getInstance(dbTenant);
 
       // Get comprehensive permission data
       logObject("🔍 Getting comprehensive permissions for user:", user._id);
@@ -7738,9 +7738,9 @@ const createUserModule = {
 
       const dbTenant = tenant || constants.DEFAULT_TENANT || "airqo";
 
-      // Clear cache for this user
-      const rbacService = new RBACService(dbTenant);
-      rbacService.clearUserCache(userId);
+      // Clear both caches for this user
+      const rbacService = RBACService.getInstance(dbTenant);
+      await RBACService.invalidateUserRBACCache(userId, dbTenant);
 
       // Get fresh permissions
       const loginPermissions =
@@ -7909,7 +7909,7 @@ const createUserModule = {
       }
 
       const dbTenant = tenant || constants.DEFAULT_TENANT || "airqo";
-      const rbacService = new RBACService(dbTenant);
+      const rbacService = RBACService.getInstance(dbTenant);
 
       let permissions;
       if (contextId && contextType) {

@@ -159,6 +159,45 @@ describe("RBACService — network branch characterization", () => {
     });
   });
 
+  describe("how long permissions are cached", () => {
+    let clock, permission;
+
+    beforeEach(() => {
+      clock = sinon.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+      permission = "OLD_PERMISSION";
+      service.getPermissionModel = () => ({
+        find: () => ({
+          select: () => ({
+            lean: async () => [{ _id: groupPermId, permission }],
+          }),
+        }),
+      });
+    });
+
+    it("applies a change within a minute, without clearing anything", async () => {
+      const allowed = () => service.hasPermission(userId, "OLD_PERMISSION");
+      expect(await allowed()).to.equal(true);
+      permission = "NEW_PERMISSION";
+
+      clock.tick(59 * 1000);
+      expect(await allowed()).to.equal(true);
+      clock.tick(2 * 1000);
+      expect(await allowed()).to.equal(false);
+    });
+
+    it("skips the cached answer when asked, and replaces it", async () => {
+      await service.getUserPermissions(userId);
+      permission = "NEW_PERMISSION";
+
+      expect(
+        await service.getUserPermissions(userId, { fresh: true }),
+      ).to.include("NEW_PERMISSION");
+      expect(await service.getUserPermissions(userId)).to.include(
+        "NEW_PERMISSION",
+      );
+    });
+  });
+
   describe("hasPermission()", () => {
     it("still works normally for contextType 'group'", async () => {
       const result = await service.hasPermission(
