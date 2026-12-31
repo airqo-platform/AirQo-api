@@ -7,7 +7,7 @@ const sinon = require("sinon");
 // merge in any keys missing from our stub), regardless of whether our stub
 // is already complete. The real @controllers/group.controller,
 // @middleware/passport, @middleware/permissionAuth, @middleware/adminAccess
-// and @middleware/groupNetworkAuth all transitively require @config/constants
+// and @middleware/groupAuth all transitively require @config/constants
 // and RBAC/DB-backed services, which this test suite cannot survive (see the
 // ut_index.js comment for the full explanation). noCallThru skips that real
 // load entirely.
@@ -119,7 +119,7 @@ const adminAccessStub = {
   requireGroupUserManagement: passthroughFactory,
   requireGroupSettings: passthroughFactory,
 };
-const groupNetworkAuthStub = {
+const groupAuthStub = {
   requireGroupManagerAccess: passthroughFactory,
   requireGroupAdminAccess: passthroughFactory,
   requireGroupMemberManagementAccess: passthroughFactory,
@@ -130,7 +130,7 @@ const router = proxyquire("../groups.routes", {
   "@middleware/passport": passportStub,
   "@middleware/permissionAuth": permissionAuthStub,
   "@middleware/adminAccess": adminAccessStub,
-  "@middleware/groupNetworkAuth": groupNetworkAuthStub,
+  "@middleware/groupAuth": groupAuthStub,
 });
 
 describe("v2 groups route", () => {

@@ -102,8 +102,6 @@
 
 | Variable | Development | Staging | Production |
 |----------|------------|---------|------------|
-| Network | `DEV_DEFAULT_NETWORK` | `STAGE_DEFAULT_NETWORK` | `PROD_DEFAULT_NETWORK` |
-| Network Role | `DEV_DEFAULT_NETWORK_ROLE` | `STAGE_DEFAULT_NETWORK_ROLE` | `PROD_DEFAULT_NETWORK_ROLE` |
 | Group | `DEV_DEFAULT_GROUP` | `STAGE_DEFAULT_GROUP` | `PROD_DEFAULT_GROUP` |
 | Group Role | `DEV_DEFAULT_GROUP_ROLE` | `STAGE_DEFAULT_GROUP_ROLE` | `PROD_DEFAULT_GROUP_ROLE` |
 | AirQLoud | `DEV_DEFAULT_AIRQLOUD` | `STAGE_DEFAULT_AIRQLOUD` | `PROD_DEFAULT_AIRQLOUD` |
@@ -113,9 +111,6 @@
 ---
 
 ## Additional Environment-Specific Features
-
-### Development Only
-- `DEVELOPMENT_DEFAULT_NETWORK` - Extra network configuration for dev
 
 ### Staging & Production Only
 - `NEXT_PUBLIC_GRIDS` - Next.js public grid configuration

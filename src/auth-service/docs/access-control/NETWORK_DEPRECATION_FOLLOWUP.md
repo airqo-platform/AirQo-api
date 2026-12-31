@@ -181,7 +181,7 @@ confirmed safe to remove. `isNetworkMember`, `isNetworkManager`,
 **Access-request flow — removed.** Confirmed zero pending `AccessRequest`
 documents with `requestType: "network"` in any tenant before touching this.
 `requireNetworkManagerAccess`/`isVerifiedNetworkMember`
-(`middleware/groupNetworkAuth.js`) and every `requestType === "network"`
+(in `middleware/groupNetworkAuth.js`, since renamed to `groupAuth.js`) and every `requestType === "network"`
 branch in `utils/request.util.js` are gone — the `AccessRequest.requestType`
 schema enum is now `["group"]` only. (Also found: two dead calls to
 `createNetworkUtil.assignOneUser`/`unAssignUser` inside that removed code —

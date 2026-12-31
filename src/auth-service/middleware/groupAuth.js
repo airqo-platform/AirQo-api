@@ -1,4 +1,4 @@
-// middleware/groupNetworkAuth.js
+// middleware/groupAuth.js
 const httpStatus = require("http-status");
 const { HttpError } = require("@utils/shared");
 const log4js = require("log4js");

@@ -28,7 +28,7 @@ const {
   requireGroupManagerAccess,
   requireGroupAdminAccess,
   requireGroupMemberManagementAccess,
-} = require("@middleware/groupNetworkAuth");
+} = require("@middleware/groupAuth");
 
 const { validate, headers, pagination } = require("@validators/common");
 

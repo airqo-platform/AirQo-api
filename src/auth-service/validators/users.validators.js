@@ -795,19 +795,6 @@ const updateUser = [
       .bail()
       .isMobilePhone()
       .withMessage("the phoneNumber must be valid"),
-    body("networks")
-      .optional()
-      .custom((value) => {
-        return Array.isArray(value);
-      })
-      .withMessage("the networks should be an array")
-      .bail()
-      .notEmpty()
-      .withMessage("the networks should not be empty"),
-    body("networks.*")
-      .optional()
-      .isMongoId()
-      .withMessage("each network should be an object ID"),
     ...createInterestValidation(),
   ],
 ];
@@ -857,19 +844,6 @@ const updateUserById = [
       .bail()
       .isMobilePhone()
       .withMessage("the phoneNumber must be valid"),
-    body("networks")
-      .optional()
-      .custom((value) => {
-        return Array.isArray(value);
-      })
-      .withMessage("the networks should be an array")
-      .bail()
-      .notEmpty()
-      .withMessage("the networks should not be empty"),
-    body("networks.*")
-      .optional()
-      .isMongoId()
-      .withMessage("each network should be an object ID"),
   ],
   ...createInterestValidation(),
 ];

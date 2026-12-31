@@ -4,7 +4,7 @@ const notificationController = require("@controllers/notification.controller");
 const notificationValidations = require("@validators/notification.validators");
 const { enhancedJWTAuth } = require("@middleware/passport");
 const { requirePermissions } = require("@middleware/permissionAuth");
-const { requireGroupManagerAccess } = require("@middleware/groupNetworkAuth");
+const { requireGroupManagerAccess } = require("@middleware/groupAuth");
 const constants = require("@config/constants");
 const { validate, headers, pagination } = require("@validators/common");
 
