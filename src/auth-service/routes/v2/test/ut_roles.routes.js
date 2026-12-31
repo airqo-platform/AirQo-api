@@ -109,11 +109,18 @@ const roleAccessAuthStub = {
   requireRoleManagementAccess: () => (req, res, next) => next(),
 };
 
+// Has its own unit tests in middleware/test/ut_user-access.js.
+const userAccessStub = {
+  requireUserRecordAccess: () => (req, res, next) => next(),
+  requireRoleMembersAccess: () => (req, res, next) => next(),
+};
+
 const router = proxyquire("@routes/v2/roles.routes", {
   "@controllers/role.controller": roleControllerStub,
   "@middleware/passport": passportStub,
   "@middleware/adminAccess": adminAccessStub,
   "@middleware/roleAccessAuth": roleAccessAuthStub,
+  "@middleware/user-access": userAccessStub,
 });
 
 // Most routes in roles.routes.js run the shared `validate` middleware

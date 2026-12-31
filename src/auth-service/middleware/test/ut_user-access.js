@@ -65,6 +65,12 @@ describe("Middleware: requireUserRecordAccess", () => {
     expect(rbac.isSystemSuperAdmin.called).to.equal(false);
   });
 
+  it("recognises the caller's own id in upper case", async () => {
+    const err = await run({ user_id: CALLER.toUpperCase() });
+    expect(err).to.equal(undefined);
+    expect(rbac.isSystemSuperAdmin.called).to.equal(false);
+  });
+
   it("leaves malformed ids to the route validators", async () => {
     const err = await run({ user_id: "not-an-id" });
     expect(err).to.equal(undefined);
@@ -161,5 +167,69 @@ describe("Middleware: requireUserRecordAccess", () => {
     rbac.isSystemSuperAdmin.rejects(new Error("db down"));
     const err = await run();
     expect(err.statusCode || err.status).to.equal(500);
+  });
+
+  describe("requireRoleMembersAccess", () => {
+    const ROLE = "60d21b4667d0d8992e610c94";
+    let role;
+
+    const runForRole = async (role_id = ROLE, user = { _id: CALLER }) => {
+      const next = sinon.spy();
+      const { requireRoleMembersAccess } = proxyquire(
+        "@middleware/user-access",
+        { "@services/rbac.service": { getInstance: () => rbac } }
+      );
+      await requireRoleMembersAccess()(
+        { user, params: { role_id }, query: {} },
+        {},
+        next
+      );
+      expect(next.calledOnce).to.equal(true);
+      const err = next.firstCall.args[0];
+      return err && err.statusCode;
+    };
+
+    beforeEach(() => {
+      role = { _id: ROLE, group_id: ORG };
+      rbac.getRoleModel = () => ({
+        findById: () => ({ select: () => ({ lean: async () => role }) }),
+      });
+    });
+
+    it("needs MEMBER_VIEW in the group of the role", async () => {
+      expect(await runForRole()).to.equal(403);
+      groupPermissions = { [ORG]: ["DEVICE_VIEW"] };
+      expect(await runForRole()).to.equal(403);
+      groupPermissions = { [ORG]: ["MEMBER_VIEW"] };
+      expect(await runForRole()).to.equal(undefined);
+    });
+
+    it("needs member management for roles of the default group", async () => {
+      role.group_id = DEFAULT_GROUP;
+      groupPermissions = { [DEFAULT_GROUP]: ["MEMBER_VIEW"] };
+      expect(await runForRole()).to.equal(403);
+      groupPermissions = { [DEFAULT_GROUP]: ["USER_MANAGEMENT"] };
+      expect(await runForRole()).to.equal(undefined);
+    });
+
+    it("leaves roles without a group to system admins", async () => {
+      role.group_id = null;
+      groupPermissions = { [ORG]: ["MEMBER_VIEW"] };
+      expect(await runForRole()).to.equal(403);
+      rbac.isSystemSuperAdmin.resolves(true);
+      expect(await runForRole()).to.equal(undefined);
+    });
+
+    it("leaves malformed ids and unknown roles to the route", async () => {
+      expect(await runForRole("not-an-id")).to.equal(undefined);
+      role = null;
+      expect(await runForRole()).to.equal(undefined);
+    });
+
+    it("answers 401 without a user and 500 when the check fails", async () => {
+      expect(await runForRole(ROLE, null)).to.equal(401);
+      rbac.isSystemSuperAdmin.rejects(new Error("db down"));
+      expect(await runForRole()).to.equal(500);
+    });
   });
 });
