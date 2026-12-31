@@ -965,6 +965,9 @@ const isIPBlacklistedHelper = async (
       );
       return "IP_BLOCKED";
     } else if (blacklistedIpPrefixes.includes(ipPrefix)) {
+      // Each entry covers 16.7 million addresses, so real users can be refused.
+      // Counted for the weekly report; not awaited, it never throws.
+      recordSecurityEvent("ip_prefix_blocked", `${ipPrefix}:${client_id}`, `ip=${ip}`);
       return "IP_BLOCKED";
     } else if (
       blacklistedIP &&
@@ -3629,7 +3632,6 @@ const token = {
       const MIN_REQUESTS_FOR_ANALYSIS = 10;
       const MIN_PATTERN_OCCURRENCES = 5;
       const MIN_INTERVAL_MINUTES = 20; // Ignore intervals less than 20 minutes
-      const MAX_PREFIX_BOTS = 3;
 
       // Fetch requests specifically for this IP and endpoint
       const requests = await IPRequestLogModel(tenant).getRequestsForEndpoint(
@@ -3717,35 +3719,9 @@ const token = {
         blacklistResponse.success && blacklistResponse.inserted === true;
       await IPRequestLogModel(tenant).markAsBot(ip, mostFrequentInterval);
 
-      // 2. Handle serverless/cloud provider IPs by blacklisting the prefix
+      // 2. Count it for the weekly admin report, by network. The network itself is
+      // not blocked: that would also refuse everyone else who uses it.
       const ipPrefix = ip.split(".").slice(0, 2).join(".");
-      const prefixBotLogs =
-        await IPRequestLogModel(tenant).getBotLogsByPrefix(ipPrefix);
-
-      if (prefixBotLogs.length >= MAX_PREFIX_BOTS) {
-        logger.warn(
-          `Multiple bots (${prefixBotLogs.length}) detected from prefix ${ipPrefix}. Blacklisting prefix.`,
-        );
-        const prefixBlacklistResponse = await BlacklistedIPPrefixModel(
-          tenant,
-        ).register({
-          prefix: ipPrefix,
-        });
-        if (!prefixBlacklistResponse.success) {
-          logger.error(
-            `Failed to blacklist prefix ${ipPrefix}: ${prefixBlacklistResponse.message}`,
-          );
-        } else {
-          // New prefix written — invalidate cache so the next request picks it up immediately
-          redisDelAsync(IP_PREFIX_CACHE_KEY).catch((err) =>
-            logger.warn(
-              `Failed to invalidate IP prefix cache after auto-blacklist of ${ipPrefix}: ${err.message}`,
-            ),
-          );
-        }
-      }
-
-      // 3. Count it for the weekly admin report, by network prefix
       if (claimedBlacklist) {
         await recordSecurityEvent(
           "bot_ip_blocked",

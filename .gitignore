@@ -32,3 +32,13 @@ src/data-mgt/java/measurements-consumer/src/main/resources/application.propertie
 
 # Local PR description drafts (written next to each service; never commit)
 PR_DESCRIPTION*.md
+
+# Office documents and PDFs. Share them outside the repo, and write
+# documentation that belongs with the code as Markdown.
+*.doc
+*.docx
+*.pdf
+*.ppt
+*.pptx
+*.xls
+*.xlsx
