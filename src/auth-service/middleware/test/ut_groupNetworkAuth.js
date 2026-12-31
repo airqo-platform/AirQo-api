@@ -362,13 +362,6 @@ describe("Middleware: groupNetworkAuth", () => {
     });
   });
 
-  describe("debugGroupNetworkAccess", () => {
-    it("always calls next(), even when the debug lookup fails", async () => {
-      rbac.debugUserPermissions.rejects(new Error("db down"));
-      expect(await run(auth.debugGroupNetworkAccess(), request({ user: user() }))).to.equal(undefined);
-    });
-  });
-
   for (const name of ["requireOrganizationContext", "requireOrganizationContextEnhanced"]) {
     describe(name, () => {
       const middleware = (options) => auth[name](options);

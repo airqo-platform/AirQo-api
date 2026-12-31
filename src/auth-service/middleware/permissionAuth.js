@@ -91,13 +91,6 @@ const requirePermissions = (requiredPermissions, options = {}) => {
 };
 
 /**
- * Check if user has ALL specified permissions
- */
-const requireAllPermissions = (requiredPermissions) => {
-  return requirePermissions(requiredPermissions, { requireAll: true });
-};
-
-/**
  * Check if user has required permissions within a specific group context
  */
 const requireGroupPermissions = (
@@ -266,78 +259,6 @@ const requireGroupPermissions = (
 };
 
 /**
- * Check if user has required roles
- */
-const requireRoles = (
-  requiredRoles,
-  contextId = null,
-  contextType = "group"
-) => {
-  return async (req, res, next) => {
-    try {
-      const user = req.user;
-      const tenant = req.query.tenant || constants.DEFAULT_TENANT;
-
-      if (!user || !user._id) {
-        return next(
-          new HttpError("Authentication required", httpStatus.UNAUTHORIZED)
-        );
-      }
-
-      const rbacService = getRBACService(tenant);
-
-      // If contextId is a parameter name, get it from req.params
-      let actualContextId = contextId;
-      if (typeof contextId === "string" && req.params[contextId]) {
-        actualContextId = req.params[contextId];
-      }
-
-      const hasRole = await rbacService.hasRole(
-        user._id,
-        requiredRoles,
-        actualContextId,
-        contextType
-      );
-
-      if (!hasRole) {
-        const roles = Array.isArray(requiredRoles)
-          ? requiredRoles
-          : [requiredRoles];
-
-        logger.warn(
-          `Role access denied for user ${user.email} (ID: ${
-            user._id
-          }): Required ${roles.join(" OR ")} in ${contextType}${
-            actualContextId ? ` ${actualContextId}` : ""
-          }`
-        );
-
-        return next(
-          new HttpError(
-            "Access denied: You don't have the required role",
-            httpStatus.FORBIDDEN,
-            {
-              required: roles,
-              contextType,
-              contextId: actualContextId,
-              message:
-                "You don't have the required role to access this resource",
-            }
-          )
-        );
-      }
-
-      next();
-    } catch (error) {
-      logger.error(`Role check error: ${error.message}`);
-      next(
-        new HttpError("Authorization error", httpStatus.INTERNAL_SERVER_ERROR)
-      );
-    }
-  };
-};
-
-/**
  * Check if user is a group member
  */
 const requireGroupMembership = (groupIdParam = "grp_id") => {
@@ -443,66 +364,12 @@ const requireGroupManager = (groupIdParam = "grp_id") => {
 };
 
 /**
- * Check resource ownership
- */
-const requireResourceOwnership = (resourceFetcher, ownerExtractor) => {
-  return async (req, res, next) => {
-    try {
-      const user = req.user;
-      const tenant = req.query.tenant || constants.DEFAULT_TENANT;
-
-      if (!user || !user._id) {
-        return next(
-          new HttpError(
-            "Access denied: Authentication required",
-            httpStatus.FORBIDDEN
-          )
-        );
-      }
-
-      const resource = await resourceFetcher(req);
-
-      if (!resource) {
-        return next(new HttpError("Resource not found", httpStatus.NOT_FOUND));
-      }
-
-      const ownerId = ownerExtractor(resource);
-
-      const rbacService = getRBACService(tenant);
-      const isSuperAdmin = await rbacService.hasRole(user._id, [
-        "SUPER_ADMIN",
-        "super_admin",
-      ]);
-
-      const isOwner = ownerId && ownerId.toString() === user._id.toString();
-
-      if (!isOwner && !isSuperAdmin) {
-        return next(
-          new HttpError(
-            "Access denied: You don't own this resource",
-            httpStatus.FORBIDDEN
-          )
-        );
-      }
-
-      req.resource = resource;
-      next();
-    } catch (error) {
-      logger.error(`Resource ownership check error: ${error.message}`);
-      next(
-        new HttpError("Authorization error", httpStatus.INTERNAL_SERVER_ERROR)
-      );
-    }
-  };
-};
-
-/**
  * Debug permissions middleware (development only)
  */
 const debugPermissions = () => {
   return async (req, res, next) => {
     try {
-      if (constants.ENVIRONMENT === "production") {
+      if (constants.ENVIRONMENT === "PRODUCTION ENVIRONMENT") {
         return next();
       }
 
@@ -548,16 +415,11 @@ const getRBACService = (tenant = constants.DEFAULT_TENANT) =>
 module.exports = {
   // Permission checking middleware
   requirePermissions,
-  requireAllPermissions,
   requireGroupPermissions,
-  requireRoles,
 
   // Membership checking middleware
   requireGroupMembership,
   requireGroupManager,
-
-  // Resource access middleware
-  requireResourceOwnership,
 
   // Utility middleware
   debugPermissions,

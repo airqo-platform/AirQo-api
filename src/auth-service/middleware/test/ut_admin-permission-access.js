@@ -2,6 +2,7 @@ require("module-alias/register");
 const { expect } = require("chai");
 const sinon = require("sinon");
 const proxyquire = require("proxyquire").noCallThru();
+const constants = require("@config/constants");
 
 const USER_ID = "60d21b4667d0d8992e610c90";
 const GROUP_ID = "60d21b4667d0d8992e610c92";
@@ -349,6 +350,15 @@ describe("admin and permission access checks", () => {
 
       await run(permission.debugPermissions(), debug());
       expect(res.set.calledWith("X-User-Permissions")).to.equal(true);
+    });
+
+    it("does nothing in production", async () => {
+      sinon.stub(constants, "ENVIRONMENT").value("PRODUCTION ENVIRONMENT");
+
+      await run(permission.debugPermissions(), debug());
+
+      expect(rbac.debugUserPermissions.called).to.equal(false);
+      expect(res.set.called).to.equal(false);
     });
 
     it("never blocks the request", async () => {
