@@ -169,6 +169,40 @@ describe("Middleware: requireUserRecordAccess", () => {
     expect(err.statusCode || err.status).to.equal(500);
   });
 
+  describe("requireOwnAccount", () => {
+    const runWith = async ({ user = { _id: CALLER }, query = {}, body } = {}) => {
+      const next = sinon.spy();
+      const { requireOwnAccount } = proxyquire("@middleware/user-access", {
+        "@services/rbac.service": { getInstance: () => rbac },
+      });
+      await requireOwnAccount()({ user, query, body }, {}, next);
+      expect(next.calledOnce).to.equal(true);
+      const err = next.firstCall.args[0];
+      return err && err.statusCode;
+    };
+
+    it("allows no userId, or the caller's own, without lookups", async () => {
+      expect(await runWith()).to.equal(undefined);
+      expect(await runWith({ body: { userId: CALLER } })).to.equal(undefined);
+      expect(rbac.isSystemSuperAdmin.called).to.equal(false);
+    });
+
+    it("checks the query and the body", async () => {
+      const own = { userId: CALLER };
+      const other = { userId: TARGET };
+      expect(await runWith({ query: own, body: other })).to.equal(403);
+      expect(await runWith({ query: other, body: own })).to.equal(403);
+      rbac.isSystemSuperAdmin.resolves(true);
+      expect(await runWith({ query: other })).to.equal(undefined);
+    });
+
+    it("answers 401 without a user and 500 when the check fails", async () => {
+      expect(await runWith({ user: null })).to.equal(401);
+      rbac.isSystemSuperAdmin.rejects(new Error("db down"));
+      expect(await runWith({ body: { userId: TARGET } })).to.equal(500);
+    });
+  });
+
   describe("requireRoleMembersAccess", () => {
     const ROLE = "60d21b4667d0d8992e610c94";
     let role;
