@@ -21,14 +21,23 @@ coverage:
 
 # Each service uploads its coverage under its own flag (its folder name). A
 # service that a PR does not change keeps its last result from the base branch.
+# The services are listed by name because default_rules would also apply to the
+# nameless flag that Codecov lists for this repo.
 flag_management:
-  default_rules:
-    carryforward: true
-    statuses:
+  individual_flags:
+    - name: auth-service
+      carryforward: true
       # Rounding or a base report a commit behind can move coverage slightly.
-      - type: project
-        target: auto
-        threshold: 1%
+      statuses: &service_check
+        - type: project
+          target: auto
+          threshold: 1%
+    - name: device-registry
+      carryforward: true
+      statuses: *service_check
+    - name: predict
+      carryforward: true
+      statuses: *service_check
 
 parsers:
   gcov:
