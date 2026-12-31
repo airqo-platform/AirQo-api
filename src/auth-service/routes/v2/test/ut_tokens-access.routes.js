@@ -172,6 +172,18 @@ describe("token administration access", function () {
     await api.delete("/blocked-domains/example.org").expect(200);
   });
 
+  it("accepts the tenant in any letter case", async () => {
+    for (const user of [owner, admin]) {
+      const token = await addToken(1);
+      caller = user;
+      await api
+        .get("/expiring?tenant=AIRQO")
+        .expect(user === admin ? 200 : 403);
+      await api.delete(`/${token}?tenant=AIRQO`).expect(200);
+      expect(await exists(token)).to.equal(false);
+    }
+  });
+
   describe("DELETE /:token", () => {
     it("works for the owner and for system admins", async () => {
       for (const user of [owner, admin]) {
@@ -200,8 +212,8 @@ describe("token administration access", function () {
 
     it("answers as before when the token does not exist", async () => {
       caller = member;
-      const { status } = await api.delete(`/T${id()}`);
-      expect(status).to.not.be.oneOf([200, 403, 500]);
+      const { body } = await api.delete(`/T${id()}`).expect(400);
+      expect(JSON.stringify(body)).to.include("Token does not exist");
     });
   });
 });

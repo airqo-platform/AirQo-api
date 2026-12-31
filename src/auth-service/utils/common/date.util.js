@@ -210,10 +210,10 @@ function monthsInfront(number, next) {
 
     // Calculate the year and month separately to handle both integers and decimals
     const year = d.getFullYear() + Math.floor(targetMonth / 12);
-    const month = targetMonth % 12;
+    // Kept within 0-11: a negative month would move the year back twice.
+    const month = ((targetMonth % 12) + 12) % 12;
 
-    d.setFullYear(year);
-    d.setMonth(month);
+    d.setFullYear(year, month);
 
     if (d.getMonth() !== month) {
       // If the month is not what we expected, set it to the last day of the previous month
