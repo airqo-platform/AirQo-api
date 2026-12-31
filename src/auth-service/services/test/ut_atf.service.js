@@ -96,6 +96,8 @@ describe("atf.service: permission service", () => {
 
       const token = await factory.createToken(user, strategy);
       await factory.decodeToken(token);
+      // Another request has a factory without the permissions of this one.
+      await new AbstractTokenFactory(tenant).decodeToken(token);
 
       expect(token).to.be.a("string");
       expect(RBACService.getInstance(tenant)).to.equal(shared);
