@@ -4,6 +4,7 @@ const router = express.Router();
 const createFavoriteController = require("@controllers/favorite.controller");
 const favoriteValidations = require("@validators/favorites.validators");
 const { enhancedJWTAuth } = require("@middleware/passport");
+const { systemAdminOnly } = require("@middleware/adminAccess");
 const { validate, headers, pagination } = require("@validators/common");
 
 router.use(headers); // Keep headers global
@@ -12,6 +13,7 @@ router.get(
   "/",
   favoriteValidations.list,
   enhancedJWTAuth,
+  systemAdminOnly,
   pagination(), // Apply pagination here
   createFavoriteController.list
 );
@@ -42,6 +44,7 @@ router.put(
   "/:favorite_id",
   favoriteValidations.update,
   enhancedJWTAuth,
+  systemAdminOnly,
   createFavoriteController.update
 );
 
@@ -49,6 +52,7 @@ router.delete(
   "/:favorite_id",
   favoriteValidations.deleteFavorite,
   enhancedJWTAuth,
+  systemAdminOnly,
   createFavoriteController.delete
 );
 
@@ -56,6 +60,7 @@ router.get(
   "/:favorite_id",
   favoriteValidations.getById,
   enhancedJWTAuth,
+  systemAdminOnly,
   createFavoriteController.list
 );
 

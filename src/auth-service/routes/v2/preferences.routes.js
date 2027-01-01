@@ -6,6 +6,7 @@ const preferenceValidations = require("@validators/preferences.validators");
 const groupChartConfigController = require("@controllers/group-chart-config.controller");
 const groupChartConfigValidations = require("@validators/group-chart-config.validators");
 const { enhancedJWTAuth } = require("@middleware/passport");
+const { requireOwnRecords } = require("@middleware/user-access");
 const { accountUpdateAccess } = require("@middleware/account-update-access");
 const { requireGroupManagerAccess } = require("@middleware/groupAuth");
 const { requireGroupMembership } = require("@middleware/permissionAuth");
@@ -94,6 +95,7 @@ router.get(
   "/recent/:user_id",
   preferenceValidations.getPreferenceByUserId,
   enhancedJWTAuth,
+  requireOwnRecords(),
   preferenceController.getMostRecent
 );
 
@@ -102,6 +104,7 @@ router.get(
   preferenceValidations.getPreferenceByUserId,
   pagination(),
   enhancedJWTAuth,
+  requireOwnRecords(),
   preferenceController.listAll
 );
 
@@ -215,6 +218,7 @@ router.get(
   "/theme/user/:user_id",
   preferenceValidations.getUserPersonalTheme,
   enhancedJWTAuth,
+  requireOwnRecords(),
   preferenceController.getUserPersonalTheme
 );
 
@@ -222,6 +226,7 @@ router.put(
   "/theme/user/:user_id",
   preferenceValidations.updateUserPersonalTheme,
   enhancedJWTAuth,
+  requireOwnRecords(),
   preferenceController.updateUserPersonalTheme
 );
 
@@ -230,6 +235,7 @@ router.get(
   "/theme/user/:user_id/group/:group_id",
   preferenceValidations.getUserGroupTheme,
   enhancedJWTAuth,
+  requireOwnRecords(),
   preferenceController.getUserGroupTheme
 );
 
@@ -237,6 +243,7 @@ router.put(
   "/theme/user/:user_id/group/:group_id",
   preferenceValidations.updateUserGroupTheme,
   enhancedJWTAuth,
+  requireOwnRecords(),
   preferenceController.updateUserGroupTheme
 );
 
@@ -245,6 +252,7 @@ router.get(
   "/theme/user/:user_id/group",
   preferenceValidations.getUserDefaultGroupTheme,
   enhancedJWTAuth,
+  requireOwnRecords(),
   preferenceController.getUserDefaultGroupTheme
 );
 
@@ -252,6 +260,7 @@ router.put(
   "/theme/user/:user_id/group",
   preferenceValidations.updateUserDefaultGroupTheme,
   enhancedJWTAuth,
+  requireOwnRecords(),
   preferenceController.updateUserDefaultGroupTheme
 );
 
@@ -283,6 +292,7 @@ router.get(
   "/theme/effective/:user_id",
   preferenceValidations.getEffectiveTheme,
   enhancedJWTAuth,
+  requireOwnRecords(),
   preferenceController.getEffectiveTheme
 );
 
@@ -291,6 +301,7 @@ router.get(
   preferenceValidations.getPreferenceByUserId,
   pagination(),
   enhancedJWTAuth,
+  requireOwnRecords(),
   preferenceController.list
 );
 

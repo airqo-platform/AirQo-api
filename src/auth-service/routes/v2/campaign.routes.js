@@ -2,6 +2,7 @@ const express = require("express");
 const CampaignController = require("@controllers/campaign.controller");
 const campaignValidations = require("@validators/campaign.validators");
 const { enhancedJWTAuth } = require("@middleware/passport");
+const { requireCampaignOwner } = require("@middleware/user-access");
 const { validate, headers, pagination } = require("@validators/common");
 
 const router = express.Router();
@@ -53,6 +54,7 @@ router.patch(
   "/:id/update",
   campaignValidations.update,
   enhancedJWTAuth,
+  requireCampaignOwner(),
   CampaignController.updateCampaign
 );
 
@@ -61,6 +63,7 @@ router.delete(
   "/:id/delete",
   campaignValidations.idOperation,
   enhancedJWTAuth,
+  requireCampaignOwner(),
   CampaignController.deleteCampaign
 );
 
@@ -69,6 +72,7 @@ router.post(
   "/:id/updates",
   campaignValidations.createUpdate,
   enhancedJWTAuth,
+  requireCampaignOwner(),
   CampaignController.createCampaignUpdate
 );
 
@@ -86,6 +90,7 @@ router.patch(
   "/:id/toggle-status",
   campaignValidations.idOperation,
   enhancedJWTAuth,
+  requireCampaignOwner(),
   CampaignController.toggleCampaignStatus
 );
 
