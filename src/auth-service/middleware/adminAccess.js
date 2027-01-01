@@ -349,10 +349,24 @@ const requireSystemAdmin = () => {
   };
 };
 
+// For endpoints that manage settings shared by the whole platform.
+const systemAdminOnly = [
+  // The tenant is accepted in any letter case; the access check and the handler
+  // must read the same one that sign-in used.
+  (req, res, next) => {
+    if (typeof req.query.tenant === "string") {
+      req.query.tenant = req.query.tenant.toLowerCase();
+    }
+    next();
+  },
+  requireSystemAdmin(),
+];
+
 module.exports = {
   requireGroupAdmin,
   requireGroupAccess,
   requireGroupUserManagement,
   requireGroupSettings,
   requireSystemAdmin,
+  systemAdminOnly,
 };

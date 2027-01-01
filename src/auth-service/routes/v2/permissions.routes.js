@@ -4,6 +4,7 @@ const router = express.Router();
 const createPermissionController = require("@controllers/permission.controller");
 const permissionValidations = require("@validators/permissions.validators");
 const { enhancedJWTAuth } = require("@middleware/passport");
+const { systemAdminOnly } = require("@middleware/adminAccess");
 const { validate, headers, pagination } = require("@validators/common");
 
 router.use(headers); // Keep headers global
@@ -20,6 +21,7 @@ router.post(
   "/",
   permissionValidations.create,
   enhancedJWTAuth,
+  systemAdminOnly,
   createPermissionController.create
 );
 
@@ -27,6 +29,7 @@ router.put(
   "/:permission_id",
   permissionValidations.update,
   enhancedJWTAuth,
+  systemAdminOnly,
   createPermissionController.update
 );
 
@@ -34,6 +37,7 @@ router.delete(
   "/:permission_id",
   permissionValidations.deletePermission,
   enhancedJWTAuth,
+  systemAdminOnly,
   createPermissionController.delete
 );
 

@@ -45,6 +45,10 @@ const passportStub = {
 const router = proxyquire("@routes/v2/scopes.routes", {
   "@controllers/scope.controller": scopeControllerStub,
   "@middleware/passport": passportStub,
+  // Covered by ut_platform-settings-access.routes.js.
+  "@middleware/adminAccess": {
+    systemAdminOnly: (req, res, next) => next(),
+  },
 });
 
 describe("Scope Router API Tests", () => {

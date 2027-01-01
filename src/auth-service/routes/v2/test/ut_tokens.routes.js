@@ -58,7 +58,7 @@ let listBlacklistedIpPrefixImpl;
 
 // Placeholder for controller methods this file does not exercise (they are
 // behind admin-only / DB-backed middleware — @middleware/adminAccess's
-// requireSystemAdmin() — that is out of scope for this route-wiring test).
+// systemAdminOnly — that is out of scope for this route-wiring test).
 // They still need to be real functions so route registration doesn't throw.
 const notImplemented = (req, res) => res.status(200).json({});
 
@@ -122,10 +122,8 @@ const passportStub = {
 // noCallThru) and the REAL modules were always loaded, each transitively
 // requiring @config/constants. tokenVerifyIpRateLimiter/tokenVerifyRateLimiter
 // are named exports (an object); domainBlockingMiddleware and
-// honeypotHandler are each a bare exported function; requireSystemAdmin is a
-// factory called once at router-registration time to produce the actual
-// middleware (mirrored the same way as the adminAccess stub in
-// ut_roles.routes.js).
+// honeypotHandler are each a bare exported function; systemAdminOnly is used
+// directly as middleware.
 const rateLimitMiddlewareStub = {
   tokenVerifyIpRateLimiter: (req, res, next) => next(),
   tokenVerifyRateLimiter: (req, res, next) => next(),
@@ -133,7 +131,7 @@ const rateLimitMiddlewareStub = {
 const domainBlockingMiddlewareStub = (req, res, next) => next();
 const honeypotMiddlewareStub = (req, res, next) => next();
 const adminAccessStub = {
-  requireSystemAdmin: () => (req, res, next) => next(),
+  systemAdminOnly: (req, res, next) => next(),
 };
 
 const router = proxyquire("@routes/v2/tokens.routes", {

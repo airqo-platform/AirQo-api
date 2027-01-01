@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const scopeRuleController = require("@controllers/scope-rule.controller");
 const { enhancedJWTAuth } = require("@middleware/passport");
+const { systemAdminOnly } = require("@middleware/adminAccess");
 const { headers, pagination } = require("@validators/common");
 const { query, body, param, oneOf } = require("express-validator");
 const { validate } = require("@validators/common");
@@ -78,6 +79,7 @@ router.post(
   validateTenant,
   validate,
   enhancedJWTAuth,
+  systemAdminOnly,
   scopeRuleController.seedDefaults
 );
 
@@ -95,6 +97,7 @@ router.post(
   validateCreate,
   validate,
   enhancedJWTAuth,
+  systemAdminOnly,
   scopeRuleController.create
 );
 
@@ -103,6 +106,7 @@ router.put(
   validateUpdate,
   validate,
   enhancedJWTAuth,
+  systemAdminOnly,
   scopeRuleController.update
 );
 
@@ -111,6 +115,7 @@ router.delete(
   [validateTenant, validateRuleId],
   validate,
   enhancedJWTAuth,
+  systemAdminOnly,
   scopeRuleController.delete
 );
 
