@@ -57,6 +57,106 @@ const findGroupAssignmentIndex = (user, grp_id) => {
   );
 };
 
+/**
+ * Aggregation stages that list each member of a group once. Someone can have
+ * two memberships in a group (member and manager): the manager one is shown,
+ * with the date they first joined. "member_roles" has all their role ids.
+ */
+const oneMembershipPerPerson = async (grp_id, tenant) => {
+  const groupId = ObjectId(String(grp_id));
+  const managerRoleIds = await groupUtil.getGroupManagerRoleIds(grp_id, tenant);
+  const filterMemberships = (cond) => ({
+    $filter: { input: "$group_roles", as: "own", cond },
+  });
+  const joinedDates = {
+    $map: {
+      input: filterMemberships({
+        $eq: [{ $type: "$$own.createdAt" }, "date"],
+      }),
+      as: "own",
+      in: "$$own.createdAt",
+    },
+  };
+
+  return [
+    { $match: { "group_roles.group": groupId } },
+    {
+      $addFields: {
+        group_roles: filterMemberships({ $eq: ["$$own.group", groupId] }),
+      },
+    },
+    {
+      $addFields: {
+        member_roles: "$group_roles.role",
+        group_roles: {
+          $mergeObjects: [
+            {
+              $arrayElemAt: [
+                {
+                  $concatArrays: [
+                    filterMemberships({ $in: ["$$own.role", managerRoleIds] }),
+                    filterMemberships({
+                      $ne: [{ $ifNull: ["$$own.role", null] }, null],
+                    }),
+                    "$group_roles",
+                  ],
+                },
+                0,
+              ],
+            },
+            { createdAt: { $min: joinedDates } },
+          ],
+        },
+      },
+    },
+  ];
+};
+
+/**
+ * Aggregation stages that give the permissions of all the roles a person has
+ * in the group, for use after oneMembershipPerPerson.
+ */
+const permissionsOfAllRoles = (grp_id) => [
+  {
+    $lookup: {
+      from: "roles",
+      localField: "member_roles",
+      foreignField: "_id",
+      as: "member_roles",
+    },
+  },
+  {
+    $addFields: {
+      permission_ids: {
+        $reduce: {
+          input: {
+            $filter: {
+              input: "$member_roles",
+              as: "own",
+              cond: { $eq: ["$$own.group_id", ObjectId(String(grp_id))] },
+            },
+          },
+          initialValue: [],
+          in: {
+            $setUnion: [
+              "$$value",
+              { $ifNull: ["$$this.role_permissions", []] },
+            ],
+          },
+        },
+      },
+    },
+  },
+  {
+    $lookup: {
+      from: "permissions",
+      localField: "permission_ids",
+      foreignField: "_id",
+      as: "role_permissions",
+    },
+  },
+];
+
 const assignPermissionsToRole = async (tenant, role_id, permissions, next) => {
   const permissionIds = await getPermissionIds(tenant, permissions, next);
 
@@ -190,9 +290,7 @@ const groupUtil = {
       // This leverages the existing listAssignedUsers function with some modifications
       const groupMembers = await UserModel(tenant)
         .aggregate([
-          { $match: { "group_roles.group": ObjectId(group._id) } },
-          { $unwind: "$group_roles" },
-          { $match: { "group_roles.group": ObjectId(group._id) } },
+          ...(await oneMembershipPerPerson(group._id, tenant)),
           {
             $lookup: {
               from: "roles",
@@ -2224,9 +2322,7 @@ const groupUtil = {
 
       const responseFromListAssignedUsers = await UserModel(tenant)
         .aggregate([
-          { $match: { "group_roles.group": group._id } },
-          { $unwind: "$group_roles" },
-          { $match: { "group_roles.group": group._id } },
+          ...(await oneMembershipPerPerson(group._id, tenant)),
           {
             $lookup: {
               from: "roles",
@@ -2247,14 +2343,7 @@ const groupUtil = {
             },
           },
           { $unwind: { path: "$role", preserveNullAndEmptyArrays: true } },
-          {
-            $lookup: {
-              from: "permissions",
-              localField: "role.role_permissions",
-              foreignField: "_id",
-              as: "role_permissions",
-            },
-          },
+          ...permissionsOfAllRoles(group._id),
           {
             $project: {
               _id: 1,
@@ -2312,9 +2401,7 @@ const groupUtil = {
 
       const users = await UserModel(tenant)
         .aggregate([
-          { $match: { "group_roles.group": group._id } },
-          { $unwind: "$group_roles" },
-          { $match: { "group_roles.group": group._id } },
+          ...(await oneMembershipPerPerson(group._id, tenant)),
           {
             $lookup: {
               from: "roles",
@@ -2336,14 +2423,7 @@ const groupUtil = {
           },
           // Members without a role are listed too
           { $unwind: { path: "$role", preserveNullAndEmptyArrays: true } },
-          {
-            $lookup: {
-              from: "permissions",
-              localField: "role.role_permissions",
-              foreignField: "_id",
-              as: "role_permissions",
-            },
-          },
+          ...permissionsOfAllRoles(group._id),
           {
             $project: {
               _id: 1,
@@ -2753,6 +2833,16 @@ const groupUtil = {
         },
       );
 
+      // The manager role takes the place of the default member role when it
+      // covers everything that role allows. Any other role is kept.
+      const replaced = await groupUtil.replaceDefaultMembership(
+        user_id,
+        grp_id,
+        role_id,
+        tenant,
+      );
+      if (replaced) return replaced;
+
       // Add the new manager role
       const result = await UserModel(tenant).findByIdAndUpdate(
         user_id,
@@ -2774,6 +2864,62 @@ const groupUtil = {
       logger.error(`Error assigning manager role: ${error.message}`);
       return null;
     }
+  },
+
+  /**
+   * Turn a default membership into a manager one, in one write. Returns null,
+   * with nothing changed, when that would take any permission away.
+   */
+  replaceDefaultMembership: async (user_id, grp_id, role_id, tenant) => {
+    const user = await UserModel(tenant)
+      .findById(user_id)
+      .select("group_roles")
+      .lean();
+    const memberships = (user?.group_roles || []).filter(
+      ({ group }) => String(group) === String(grp_id),
+    );
+    const group = await GroupModel(tenant)
+      .findById(grp_id)
+      .select("grp_title")
+      .lean();
+    const [managerRole, defaultRole] = await Promise.all([
+      RoleModel(tenant).findById(role_id).select("role_permissions").lean(),
+      RoleModel(tenant)
+        .findOne({
+          group_id: grp_id,
+          role_code: rolePermissionsUtil.getDefaultMemberRoleCode(
+            group?.grp_title,
+          ),
+        })
+        .select("role_permissions")
+        .lean(),
+    ]);
+    const current = memberships.find(
+      ({ role }) => defaultRole && String(role) === String(defaultRole._id),
+    );
+    const held = new Set((managerRole?.role_permissions || []).map(String));
+    const isCovered = (defaultRole?.role_permissions || []).every((id) =>
+      held.has(String(id)),
+    );
+    if (!current || !isCovered) return null;
+
+    const { userType } = current;
+    return UserModel(tenant).findOneAndUpdate(
+      {
+        _id: user_id,
+        group_roles: { $elemMatch: { group: grp_id, role: defaultRole._id } },
+      },
+      {
+        $set: {
+          "group_roles.$.role": role_id,
+          // An admin type gives access by itself, so it is not lowered.
+          "group_roles.$.userType": ["admin", "super_admin"].includes(userType)
+            ? userType
+            : "user",
+        },
+      },
+      { new: true },
+    );
   },
 
   /**
@@ -3048,9 +3194,7 @@ const groupUtil = {
   getRoleDistribution: async (grp_id, tenant) => {
     try {
       const pipeline = [
-        { $match: { "group_roles.group": ObjectId(grp_id) } },
-        { $unwind: "$group_roles" },
-        { $match: { "group_roles.group": ObjectId(grp_id) } },
+        ...(await oneMembershipPerPerson(grp_id, tenant)),
         {
           $lookup: {
             from: "roles",
@@ -3313,16 +3457,11 @@ const groupUtil = {
         };
       }
 
-      const result = await UserModel(tenant).findOneAndUpdate(
-        {
-          _id: user_id,
-          "group_roles.group": grp_id,
-        },
-        {
-          $set: { "group_roles.$.role": role_id },
-        },
-        { new: true },
-      );
+      const result = await rolePermissionsUtil.setRoleInGroup(tenant, {
+        user_id,
+        grp_id,
+        role_id,
+      });
 
       return {
         success: !!result,
@@ -3465,19 +3604,11 @@ const groupUtil = {
       await rolePermissionsUtil.syncGroupManagerRolePermissions(tenant, role);
 
       // Update user's role in the group
-      const updatedUser = await UserModel(tenant).findOneAndUpdate(
-        {
-          _id: user_id,
-          "group_roles.group": grp_id,
-        },
-        {
-          $set: {
-            "group_roles.$.role": role_id,
-            "group_roles.$.updatedAt": new Date(),
-          },
-        },
-        { new: true },
-      );
+      const updatedUser = await rolePermissionsUtil.setRoleInGroup(tenant, {
+        user_id,
+        grp_id,
+        role_id,
+      });
 
       if (!updatedUser) {
         next(
@@ -3966,9 +4097,7 @@ const groupUtil = {
 
       // Build aggregation pipeline
       const pipeline = [
-        { $match: { "group_roles.group": ObjectId(grp_id) } },
-        { $unwind: "$group_roles" },
-        { $match: { "group_roles.group": ObjectId(grp_id) } },
+        ...(await oneMembershipPerPerson(grp_id, tenant)),
       ];
 
       // Add search filter if provided
@@ -4158,9 +4287,7 @@ const groupUtil = {
       // Include members if requested
       if (include_members) {
         const members = await UserModel(tenant).aggregate([
-          { $match: { "group_roles.group": ObjectId(grp_id) } },
-          { $unwind: "$group_roles" },
-          { $match: { "group_roles.group": ObjectId(grp_id) } },
+          ...(await oneMembershipPerPerson(grp_id, tenant)),
           {
             $lookup: {
               from: "roles",
@@ -4757,9 +4884,7 @@ const groupUtil = {
   getRoleAnalyticsData: async (grp_id, tenant, timeRange) => {
     try {
       const roleDistribution = await UserModel(tenant).aggregate([
-        { $match: { "group_roles.group": ObjectId(grp_id) } },
-        { $unwind: "$group_roles" },
-        { $match: { "group_roles.group": ObjectId(grp_id) } },
+        ...(await oneMembershipPerPerson(grp_id, tenant)),
         {
           $lookup: {
             from: "roles",
