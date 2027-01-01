@@ -89,40 +89,43 @@ describe("short codes sent by email", function () {
     {
       name: "POST /reset-password/:token (v2)",
       length: 6,
-      attempt: (code) =>
+      attempt: (code, email) =>
         appOf("v2")
           .post(`/reset-password/${code}`)
-          .send({ password, confirmPassword: password }),
+          .send({ password, confirmPassword: password, email }),
+      takesEmail: true,
       isUsed: async () => (await passwordOf()) !== "before",
     },
     {
       name: "POST /reset-password/:token (v3)",
       length: 6,
-      attempt: (code) =>
+      attempt: (code, email) =>
         appOf("v3")
           .post(`/reset-password/${code}`)
-          .send({ password, confirmPassword: password }),
+          .send({ password, confirmPassword: password, email }),
+      takesEmail: true,
       isUsed: async () => (await passwordOf()) !== "before",
     },
     {
       name: "PUT /updatePasswordViaEmail",
       length: 6,
-      attempt: (code) =>
+      attempt: (code, email) =>
         appOf("v2")
           .put("/updatePasswordViaEmail")
-          .send({ resetPasswordToken: code, password }),
+          .send({ resetPasswordToken: code, password, email }),
       isUsed: async () => (await passwordOf()) !== "before",
       takesLists: true,
     },
     {
       name: "POST /delete/mobile/confirm",
       length: 5,
-      attempt: (code) =>
-        appOf("v2").post("/delete/mobile/confirm").send({ token: code }),
+      attempt: (code, email) =>
+        appOf("v2").post("/delete/mobile/confirm").send({ token: code, email }),
+      takesEmail: true,
       isUsed: async () => !(await User.exists({ _id: user })),
       takesLists: true,
     },
-  ].forEach(({ name, length, attempt, isUsed, takesLists }) =>
+  ].forEach(({ name, length, attempt, isUsed, takesLists, takesEmail }) =>
     describe(name, () => {
       const code = digits(150, length);
 
@@ -164,6 +167,58 @@ describe("short codes sent by email", function () {
         // One alert, however many attempts are refused.
         expect(await AlertLog.countDocuments({})).to.equal(1);
       });
+
+      if (takesEmail) {
+        const useUp = (count) => Counter.updateOne({ _id: /_code:/ }, { count });
+
+        it("accepts the code with the email of its account", async () => {
+          await from(attempt(code, ` ${user}@Example.com`), "203.0.113.1").expect(200);
+          expect(await isUsed()).to.equal(true);
+        });
+
+        it("refuses the code with the email of another account", async () => {
+          const other = await newUser();
+          const email = `${other}@example.com`;
+          await from(attempt(code, email), "203.0.113.1").expect(400);
+          await User.collection.deleteOne({ _id: other });
+          expect(await isUsed()).to.equal(false);
+        });
+
+        it("still works with an email when the shared attempts are used up", async () => {
+          await from(attempt(digits(1, length)), "203.0.113.1").expect(400);
+          await useUp(100);
+          await from(attempt(code), "203.0.113.2").expect(429);
+          await from(attempt(code, `${user}@example.com`), "203.0.113.2").expect(200);
+        });
+
+        it("refuses more than 10 attempts in an hour for one email", async () => {
+          const email = `${user}@example.com`;
+          for (let guess = 1; guess <= 10; guess += 1) {
+            const address = `203.0.113.${guess}`;
+            await from(attempt(digits(guess, length), email), address).expect(400);
+          }
+          await from(attempt(code, email), "203.0.113.20").expect(429);
+          expect(await isUsed()).to.equal(false);
+          // It is about one account, so there is no alert, and the shared
+          // attempts are untouched.
+          expect(await AlertLog.countDocuments({})).to.equal(0);
+          expect(await Counter.countDocuments({ _id: /_code:/ })).to.equal(0);
+        });
+
+        it("treats an empty email as none and refuses other values", async () => {
+          for (const email of ["not an email", [`${user}@example.com`], { a: 1 }]) {
+            await from(attempt(code, email), "203.0.113.1").expect(400);
+          }
+          expect(await isUsed()).to.equal(false);
+          await from(attempt(code, ""), "203.0.113.1").expect(200);
+        });
+      } else {
+        it("counts attempts as shared ones, whatever email is sent", async () => {
+          const email = `${user}@example.com`;
+          await from(attempt(digits(1, length), email), "203.0.113.1").expect(400);
+          expect(await Counter.countDocuments({ _id: /_code:/ })).to.equal(1);
+        });
+      }
 
       if (takesLists) {
         it("refuses a list of codes", async () => {

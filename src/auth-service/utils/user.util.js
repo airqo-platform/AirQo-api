@@ -66,6 +66,7 @@ const {
   dbRateLimiter,
   EMAIL_RATE_LIMITS,
 } = require("@utils/common/email-rate-limit.util");
+const { emailOfCode } = require("@middleware/short-code-attempts");
 
 const EXPORT_STATS_DEFAULT_LIMIT = 500;
 const EXPORT_STATS_MAX_LIMIT = 1000;
@@ -2911,11 +2912,14 @@ const createUserModule = {
   confirmMobileAccountDeletion: async (request, next) => {
     // This re-uses the logic from the web confirmation, but is called from a different route.
     // The logic is identical because it just needs a token and tenant.
-    // The mobile app will pass the numeric code as the token.
-    return createUserModule.confirmAccountDeletion(request, next);
+    // The mobile app will pass the numeric code as the token. With an email, the
+    // code must belong to that account.
+    return createUserModule.confirmAccountDeletion(request, next, {
+      email: emailOfCode(request),
+    });
   },
 
-  confirmAccountDeletion: async (request, next) => {
+  confirmAccountDeletion: async (request, next, { email } = {}) => {
     try {
       const { tenant } = request.query;
       const token = request.params.token || request.body.token;
@@ -2931,6 +2935,7 @@ const createUserModule = {
             deletionTokenExpires: { $gt: moment().tz(timeZone).toDate() },
           }
         : {
+            ...(email && { email }),
             deletionToken: token,
             deletionTokenExpires: { $gt: moment().tz(timeZone).toDate() },
           };
@@ -5703,7 +5708,11 @@ const createUserModule = {
     }
   },
 
-  resetPassword: async ({ token, password, tenant, revokeSessions }, next) => {
+  // With an email, the code must belong to that account.
+  resetPassword: async (
+    { token, password, tenant, revokeSessions, email: ownerEmail },
+    next,
+  ) => {
     try {
       // 1. Manually validate the new password
       const validationResult = createUserModule._validatePassword(password);
@@ -5714,6 +5723,7 @@ const createUserModule = {
       const resetPasswordToken = token;
       const timeZone = moment.tz.guess();
       const filter = {
+        ...(ownerEmail && { email: ownerEmail }),
         resetPasswordToken,
         resetPasswordExpires: {
           $gt: moment().tz(timeZone).toDate(),

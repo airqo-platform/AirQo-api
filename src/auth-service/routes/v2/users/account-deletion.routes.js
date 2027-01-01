@@ -42,6 +42,7 @@ module.exports = (router) => {
     limitShortCodeAttempts(
       "account_deletion_code",
       (req) => req.body && req.body.token,
+      { byEmail: true },
     ),
     userValidations.confirmMobileAccountDeletion,
     validate,

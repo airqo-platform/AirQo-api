@@ -11774,6 +11774,12 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "nullable": true,
+                    "description": "the email of the account the code was sent to; if sent, the code must belong to it"
+                  },
                   "token": {
                     "type": "number",
                     "minLength": 5,
@@ -30380,6 +30386,12 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "nullable": true,
+                    "description": "the email of the account the code was sent to; if sent, the code must belong to it"
+                  },
                   "password": {
                     "minLength": 6,
                     "type": "string",
@@ -51206,6 +51218,12 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "nullable": true,
+                    "description": "the email of the account the code was sent to; if sent, the code must belong to it"
+                  },
                   "password": {
                     "minLength": 6,
                     "type": "string",
