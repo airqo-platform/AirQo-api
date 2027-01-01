@@ -452,6 +452,70 @@ const syncGroupManagerRolePermissions = async (tenant, role) => {
     return 0;
   }
 };
+
+/**
+ * When the default member role of a group gains permissions, its manager roles
+ * gain them too, so a manager never sees less than a member. Only ever adds.
+ */
+const syncManagerRolesWithMemberRole = async (tenant, role) => {
+  try {
+    const isDefaultMemberRole = [role?.role_code, role?.role_name].some(
+      (name) => /_DEFAULT_MEMBER$/i.test(name || ""),
+    );
+    const permissions = role?.role_permissions || [];
+    if (!isDefaultMemberRole || !role.group_id || permissions.length === 0) {
+      return;
+    }
+    const group = await GroupModel(tenant)
+      .findById(role.group_id)
+      .select("grp_title")
+      .lean();
+    await RoleModel(tenant).updateMany(
+      {
+        group_id: role.group_id,
+        $or: [
+          { role_name: { $regex: GROUP_MANAGER_ROLE_PATTERN } },
+          // Renamed older ones. Custom "*_MANAGER" roles are left alone.
+          { role_name: `${group?.grp_title || ""}_MANAGER`.toUpperCase() },
+        ],
+      },
+      { $addToSet: { role_permissions: { $each: permissions } } },
+    );
+  } catch (error) {
+    // The change to the member role itself has succeeded.
+    logger.error(
+      `Failed to add member permissions to group manager roles: ${error.message}`,
+    );
+  }
+};
+
+/**
+ * Sets the role of a person in a group. If they have two memberships in it,
+ * both get the role in one write, so no earlier role stays in force, and the
+ * spare one is then removed. Returns null when they are not in the group.
+ */
+const setRoleInGroup = async (tenant, { user_id, grp_id, role_id }) => {
+  const groupId = ObjectId(String(grp_id));
+  const updatedUser = await UserModel(tenant).findOneAndUpdate(
+    { _id: user_id, "group_roles.group": groupId },
+    {
+      $set: {
+        "group_roles.$[own].role": ObjectId(String(role_id)),
+      },
+    },
+    { new: true, arrayFilters: [{ "own.group": groupId }] },
+  );
+  const spare = (updatedUser?.group_roles || [])
+    .filter(({ group }) => String(group) === String(groupId))
+    .slice(1);
+  if (spare.length === 0) return updatedUser;
+
+  return UserModel(tenant).findByIdAndUpdate(
+    user_id,
+    { $pull: { group_roles: { _id: { $in: spare.map(({ _id }) => _id) } } } },
+    { new: true },
+  );
+};
 const findAssociatedIdForRole = async ({
   role_id,
   tenant = "airqo",
@@ -2240,6 +2304,12 @@ const rolePermissionUtil = {
       const responseFromUpdateRole = await RoleModel(
         tenant.toLowerCase(),
       ).modify({ filter, update }, next);
+      if (update.role_permissions && responseFromUpdateRole?.success) {
+        await syncManagerRolesWithMemberRole(
+          tenant,
+          responseFromUpdateRole.data,
+        );
+      }
       return responseFromUpdateRole;
     } catch (error) {
       logger.error(`🐛🐛 Internal Server Error ${error.message}`);
@@ -3325,6 +3395,7 @@ const rolePermissionUtil = {
           { $addToSet: { role_permissions: { $each: toAddIds } } },
           { new: true },
         );
+        await syncManagerRolesWithMemberRole(tenant, updatedRole);
       }
 
       if (isEmpty(updatedRole)) {
@@ -3951,6 +4022,7 @@ const rolePermissionUtil = {
         { role_permissions: uniquePermissions },
         { new: true },
       );
+      await syncManagerRolesWithMemberRole(tenant, updatedRole);
 
       if (!isEmpty(updatedRole)) {
         return {
@@ -5900,4 +5972,5 @@ module.exports = {
   isGroupManagerRole,
   getGroupManagerPermissionIds,
   syncGroupManagerRolePermissions,
+  setRoleInGroup,
 };

@@ -589,6 +589,269 @@ describe("managing a group", function () {
     });
   });
 
+  describe("people with two memberships in a group", () => {
+    const addPermission = async () => {
+      const permission = `TEST_${id()}`;
+      const _id = await insert("Permission", { permission });
+      // Also next to the roles, where the lists read it: another test file may
+      // have registered the model on a different database.
+      await models.Role.db
+        .collection("permissions")
+        .updateOne({ _id }, { $set: { permission } }, { upsert: true });
+      return _id;
+    };
+    const addBoth = (first, second, fields = {}) =>
+      addUser(null, {
+        group_roles: [
+          { _id: id(), group, role: first, userType: "user", createdAt: daysAgo(9) },
+          { _id: id(), group, role: second, userType: "user", createdAt: daysAgo(2) },
+        ],
+        ...fields,
+      });
+    const permissionsOf = async (role) => {
+      const { role_permissions } = await models.Role.findById(role).lean();
+      return role_permissions.map(String);
+    };
+    const allow = (role, ...role_permissions) =>
+      models.Role.collection.updateOne(
+        { _id: role },
+        { $set: { role_permissions } },
+      );
+    const setManager = (user) =>
+      send("put", `/:group/set-manager/${user}`).expect(200);
+
+    describe("in lists", () => {
+      let person, memberOnly, managerOnly, shared;
+      const entries = (list) => list.filter(({ _id }) => _id === `${person}`);
+
+      beforeEach(async () => {
+        [memberOnly, managerOnly, shared] = [
+          await addPermission(),
+          await addPermission(),
+          await addPermission(),
+        ];
+        await allow(memberRole, memberOnly, shared);
+        await allow(managerRole, managerOnly, shared);
+        person = await addBoth(memberRole, managerRole, { firstName: "Two" });
+      });
+
+      ["assigned-users", "all-users"].forEach((list) =>
+        it(`${list} shows them once, with every permission they have`, async () => {
+          caller = await addViewer();
+          const { body } = await send("get", `/:group/${list}`).expect(200);
+          expect(body.data).to.have.length(2);
+          const [entry, ...rest] = entries(body.data);
+          expect(rest).to.deep.equal([]);
+          expect(entry.role_id).to.equal(`${managerRole}`);
+          expect(entry.role_permissions.map(({ _id }) => _id)).to.have.members(
+            [memberOnly, managerOnly, shared].map(String),
+          );
+          expect(entry).to.not.have.any.keys("member_roles", "permission_ids");
+        }),
+      );
+
+      it("the members page, search and export show them once", async () => {
+        const joined = daysAgo(9).toISOString().slice(0, 10);
+        const members = await send("get", "/:group/members").expect(200);
+        expect(members.body.data.members).to.have.length(1);
+        expect(members.body.data.totalCount).to.equal(1);
+        expect(members.body.data.members[0].role_id).to.equal(`${managerRole}`);
+        expect(members.body.data.members[0].joined).to.equal(joined);
+
+        const exported = await send("get", "/:group/export").expect(200);
+        expect(exported.body.member_count).to.equal(1);
+        expect(exported.body.members[0].joined_date).to.equal(joined);
+
+        caller = await addViewer();
+        const search = async (query) =>
+          (await send("get", `/:group/members/search?${query}`).expect(200))
+            .body.data;
+        const found = await search("search=Two");
+        expect(found.members).to.have.length(1);
+        expect(found.members[0].role_id).to.equal(`${managerRole}`);
+        expect(found.pagination.total_count).to.equal(1);
+        expect((await search(`role_id=${managerRole}`)).members).to.have.length(1);
+      });
+
+      it("role counts include them once", async () => {
+        const { body } = await send("get", "/:group/manager/dashboard").expect(200);
+        expect(body.data.role_distribution).to.deep.equal([
+          {
+            role_name: "KAMPALA AIR_GROUP_MANAGER",
+            role_id: `${managerRole}`,
+            member_count: 1,
+          },
+        ]);
+        const analytics = await send("get", "/:group/analytics").expect(200);
+        const counts = analytics.body.data.data.role_overview.map(({ count }) => count);
+        expect(counts).to.deep.equal([1]);
+      });
+
+      it("shows the role of someone whose other membership has none", async () => {
+        caller = await addViewer();
+        person = await addBoth(null, memberRole);
+        const { body } = await send("get", "/:group/assigned-users").expect(200);
+        const roles = entries(body.data).map(({ role_id }) => role_id);
+        expect(roles).to.deep.equal([`${memberRole}`]);
+      });
+    });
+
+    describe("when someone becomes the manager", () => {
+      it("replaces the default membership and keeps the date they joined", async () => {
+        await allow(memberRole, await addPermission());
+        const elsewhere = { group: id(), role: id(), userType: "user" };
+        const own = { group, role: memberRole, userType: "guest", createdAt: daysAgo(9) };
+        const next = await addUser(null, { group_roles: [elsewhere, own] });
+        await setManager(next);
+        const { group_roles } = await models.User.findById(next).lean();
+        expect(group_roles).to.have.length(2);
+        expect(group_roles[0]).to.deep.equal(elsewhere);
+        expect(`${group_roles[1].role}`).to.equal(`${managerRole}`);
+        expect(group_roles[1].userType).to.equal("user");
+        expect(group_roles[1].createdAt).to.deep.equal(own.createdAt);
+      });
+
+      it("does not lower an admin type", async () => {
+        const next = await addUser(null, {
+          group_roles: [{ group, role: memberRole, userType: "admin" }],
+        });
+        await setManager(next);
+        const { group_roles } = await models.User.findById(next).lean();
+        expect(group_roles.map(({ userType }) => userType)).to.deep.equal(["admin"]);
+      });
+
+      it("keeps any other role", async () => {
+        const editor = await addRole("KAMPALA_AIR_EDITOR");
+        const next = await addUser(editor);
+        await setManager(next);
+        expect(await rolesOf(next)).to.have.members([`${editor}`, `${managerRole}`]);
+      });
+
+      it("keeps the default role while the manager role does not cover it", async () => {
+        await allow(memberRole, await addPermission());
+        const roles = require("@utils/role-permissions.util");
+        sinon.stub(roles, "syncGroupManagerRolePermissions").resolves(0);
+        const next = await addUser(memberRole);
+        await setManager(next);
+        expect(await rolesOf(next)).to.have.members([
+          `${memberRole}`,
+          `${managerRole}`,
+        ]);
+      });
+    });
+
+    describe("when their role is changed", () => {
+      const roles = require("@utils/role-permissions.util");
+      let editor, person, elsewhere;
+
+      beforeEach(async () => {
+        editor = await addRole("KAMPALA_AIR_EDITOR");
+        person = await addBoth(memberRole, managerRole);
+        elsewhere = { _id: id(), group: id(), role: id(), userType: "user" };
+        await models.User.collection.updateOne(
+          { _id: person },
+          { $push: { group_roles: elsewhere } },
+        );
+      });
+      afterEach(async () => {
+        // No earlier role stays in force, and other groups are untouched.
+        expect(await rolesOf(person)).to.deep.equal([`${editor}`]);
+        const { group_roles } = await models.User.findById(person).lean();
+        expect(group_roles).to.have.length(2);
+        expect(group_roles[1]).to.deep.equal(elsewhere);
+      });
+
+      it("one at a time", () =>
+        send("put", `/:group/members/${person}/role`, {
+          role_id: `${editor}`,
+        }).expect(200));
+
+      it("in bulk", async () => {
+        const { body } = await send("post", "/:group/bulk-member-management", {
+          actions: [
+            {
+              user_id: `${person}`,
+              action_type: "assign_role",
+              role_id: `${editor}`,
+            },
+          ],
+        }).expect(200);
+        expect(body.data.summary.successful).to.equal(1);
+      });
+
+      it("never leaves the earlier role behind if the clean-up fails", async () => {
+        const update = sinon
+          .stub(models.User, "findByIdAndUpdate")
+          .rejects(new Error("database error"));
+        const change = { user_id: person, grp_id: group, role_id: editor };
+        const error = await roles.setRoleInGroup("airqo", change).catch((e) => e);
+        expect(error.message).to.equal("database error");
+        update.restore();
+        expect(await rolesOf(person)).to.deep.equal([`${editor}`, `${editor}`]);
+        await roles.setRoleInGroup("airqo", change);
+      });
+    });
+
+    describe("when the default member role gains permissions", () => {
+      const roles = require("@utils/role-permissions.util");
+      let added, renamed, custom;
+      const fail = (error) => {
+        throw error;
+      };
+
+      beforeEach(async () => {
+        added = await addPermission();
+        renamed = await addRole("KAMPALA AIR_MANAGER");
+        custom = await addRole("KAMPALA_AIR_FIELD_MANAGER");
+      });
+
+      [
+        [
+          "added",
+          (role_id) =>
+            roles.assignPermissionsToRole(
+              { query: { tenant: "airqo" }, params: { role_id }, body: { permissions: [`${added}`] } },
+              fail,
+            ),
+        ],
+        [
+          "replaced",
+          (role_id) =>
+            roles.updateRolePermissions(
+              { query: { tenant: "airqo" }, params: { role_id }, body: { permission_ids: [`${added}`] } },
+              fail,
+            ),
+        ],
+        [
+          "sent with the role",
+          (role_id) =>
+            roles.updateRole(
+              { query: { tenant: "airqo" }, params: { role_id }, body: { role_permissions: [`${added}`] } },
+              fail,
+            ),
+        ],
+      ].forEach(([how, change]) =>
+        it(`the manager roles gain them too (${how})`, async () => {
+          const own = await addPermission();
+          await allow(managerRole, own);
+          expect((await change(memberRole)).success).to.equal(true);
+          expect(await permissionsOf(memberRole)).to.include(`${added}`);
+          expect(await permissionsOf(managerRole)).to.have.members([
+            `${own}`,
+            `${added}`,
+          ]);
+          expect(await permissionsOf(renamed)).to.deep.equal([`${added}`]);
+          expect(await permissionsOf(custom)).to.deep.equal([]);
+
+          // Other roles of the group do not affect the manager role.
+          await allow(managerRole);
+          expect((await change(custom)).success).to.equal(true);
+          expect(await permissionsOf(managerRole)).to.deep.equal([]);
+        }),
+      );
+    });
+  });
+
   describe("removing members", () => {
     const remove = (user) => send("delete", `/:group/unassign-user/${user}`);
     const removeMany = (...user_ids) =>
