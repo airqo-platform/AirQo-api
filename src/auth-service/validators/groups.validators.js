@@ -838,6 +838,20 @@ const getActivityLog = [
         "bulk_operation",
         "export_generated",
         "all",
+        // The types as they are stored and returned.
+        "DOMAIN_LIST_UPDATED",
+        "INVITE_CANCELLED",
+        "INVITE_SENT",
+        "JOIN_LINK_CREATED",
+        "JOIN_LINK_REVOKED",
+        "JOIN_LINK_USED",
+        "JOIN_REQUEST_APPROVED",
+        "JOIN_REQUEST_REJECTED",
+        "MANAGER_CHANGED",
+        "MEMBER_ADDED",
+        "MEMBER_LEFT",
+        "MEMBER_REMOVED",
+        "ROLE_ASSIGNED",
       ])
       .withMessage("activity_type must be a valid activity type"),
     query("actor_id")

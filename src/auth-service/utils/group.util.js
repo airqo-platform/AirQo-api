@@ -1384,6 +1384,7 @@ const groupUtil = {
             message: `Invalid group ID ${grp_id}`,
           }),
         );
+        return;
       }
 
       // Fetch the default role for this group
@@ -1398,6 +1399,7 @@ const groupUtil = {
             message: `Default Role not found for group ID ${grp_id}`,
           }),
         );
+        return;
       }
       const defaultRoleId = defaultGroupRole._id;
       const notAssignedUsers = [];
@@ -1793,6 +1795,8 @@ const groupUtil = {
         return;
       }
 
+      let deleteGroup = false;
+
       // Check if the user is the manager of the group
       if (
         group.grp_manager &&
@@ -1814,16 +1818,8 @@ const groupUtil = {
         });
 
         if (otherMembersCount === 0) {
-          // Manager is the last member, delete the group instead of orphaning it
-          try {
-            await RoleModel(tenant).deleteMany({ group_id: grp_id });
-            await GroupModel(tenant).findByIdAndDelete(grp_id);
-          } catch (error) {
-            logger.error(
-              `Error during group/role cleanup for grp_id ${grp_id}: ${error.message}`,
-            );
-            // Decide if you want to re-throw or just log
-          }
+          // Manager is the last member: delete the group once they are out of it
+          deleteGroup = true;
         } else {
           // There are other members, prevent the manager from leaving
           next(
@@ -1866,6 +1862,17 @@ const groupUtil = {
       );
 
       if (!isEmpty(updatedUser)) {
+        if (deleteGroup) {
+          try {
+            await RoleModel(tenant).deleteMany({ group_id: grp_id });
+            await GroupModel(tenant).findByIdAndDelete(grp_id);
+          } catch (error) {
+            logger.error(
+              `Error during group/role cleanup for grp_id ${grp_id}: ${error.message}`,
+            );
+          }
+        }
+
         ActivityLogger.logActivity({
           tenant,
           group_id: grp_id,
@@ -1931,6 +1938,8 @@ const groupUtil = {
         return;
       }
 
+      let deleteGroup = false;
+
       // Check if the manager is part of the unassignment list
       if (
         group.grp_manager &&
@@ -1960,19 +1969,8 @@ const groupUtil = {
           );
           return;
         } else {
-          // If this operation removes everyone, including the manager, proceed to delete the group and its roles
-          try {
-            await RoleModel(tenant).deleteMany({ group_id: grp_id });
-            await GroupModel(tenant).findByIdAndDelete(grp_id);
-            logger.info(
-              `Group ${grp_id} and its roles were deleted as the last members, including the manager, were unassigned.`,
-            );
-          } catch (error) {
-            logger.error(
-              `Error during group/role cleanup for grp_id ${grp_id} in bulk operation: ${error.message}`,
-            );
-            // Continue with user un-assignment but log the cleanup failure
-          }
+          // This removes everyone: delete the group once they are out of it
+          deleteGroup = true;
         }
       }
 
@@ -2062,6 +2060,20 @@ const groupUtil = {
           return;
         }
 
+        if (deleteGroup) {
+          try {
+            await RoleModel(tenant).deleteMany({ group_id: grp_id });
+            await GroupModel(tenant).findByIdAndDelete(grp_id);
+            logger.info(
+              `Group ${grp_id} and its roles were deleted as the last members, including the manager, were unassigned.`,
+            );
+          } catch (error) {
+            logger.error(
+              `Error during group/role cleanup for grp_id ${grp_id} in bulk operation: ${error.message}`,
+            );
+          }
+        }
+
         // Delete preferences for the users that were successfully unassigned
         const validUserIds = user_ids.filter((id) =>
           mongoose.Types.ObjectId.isValid(id),
@@ -2141,6 +2153,7 @@ const groupUtil = {
             message: `Invalid group ID ${grp_id}, please crosscheck`,
           }),
         );
+        return;
       }
 
       // Retrieve users who are not part of the group or don't have the specific group role
@@ -2206,6 +2219,7 @@ const groupUtil = {
             message: `Invalid group ID ${grp_id}, please crosscheck`,
           }),
         );
+        return;
       }
 
       const responseFromListAssignedUsers = await UserModel(tenant)
@@ -2293,6 +2307,7 @@ const groupUtil = {
             message: `Invalid group ID ${grp_id}, please crosscheck`,
           }),
         );
+        return;
       }
 
       const users = await UserModel(tenant)
@@ -2319,7 +2334,8 @@ const groupUtil = {
               as: "role",
             },
           },
-          { $unwind: "$role" }, // Unwind role after lookup
+          // Members without a role are listed too
+          { $unwind: { path: "$role", preserveNullAndEmptyArrays: true } },
           {
             $lookup: {
               from: "permissions",
@@ -2344,8 +2360,8 @@ const groupUtil = {
                 $dateToString: { format: "%Y-%m-%d %H:%M:%S", date: "$_id" },
               },
               email: 1,
-              role_name: "$role.role_name", // Access directly after $unwind
-              role_id: "$role._id", // Access directly after $unwind
+              role_name: { $ifNull: ["$role.role_name", "No Role Assigned"] },
+              role_id: { $ifNull: ["$role._id", null] },
               role_permissions: "$role_permissions",
             },
           },
@@ -2425,8 +2441,9 @@ const groupUtil = {
       const emailSet = new Set();
 
       const getUserTypeByGroupId = (groupRoles, grpId) => {
-        if (Array.isArray(groupRoles)) {
-          for (const groupRole of groupRoles) {
+        if (groupRoles) {
+          // Members come with one membership ($unwind), not a list.
+          for (const groupRole of [].concat(groupRoles)) {
             if (groupRole.group && groupRole.group.equals(grpId)) {
               return groupRole.userType || "guest";
             }
@@ -2769,6 +2786,50 @@ const groupUtil = {
         tenant,
       );
 
+      // When the manager role is their only one in the group, removing it would
+      // remove the membership too: they become an ordinary member instead.
+      const previous = await UserModel(tenant)
+        .findById(user_id)
+        .select("group_roles")
+        .lean();
+      const memberships = (previous?.group_roles || []).filter(
+        ({ group }) => String(group) === String(grp_id),
+      );
+      const isManagerRole = ({ role }) =>
+        managerRoleIds.some((id) => String(id) === String(role));
+      if (memberships.length > 0 && memberships.every(isManagerRole)) {
+        let memberRole = null;
+        try {
+          memberRole = await rolePermissionsUtil.getDefaultGroupRole(
+            tenant,
+            grp_id,
+          );
+        } catch (error) {
+          // They still lose the manager role; an admin can set another one.
+          logger.error(`No default role for group ${grp_id}: ${error.message}`);
+        }
+        // One write, so a failure leaves them exactly as they were.
+        return await UserModel(tenant).findByIdAndUpdate(
+          user_id,
+          {
+            $set: {
+              "group_roles.$[own].role": memberRole?._id || null,
+              // An admin type gives access by itself.
+              "group_roles.$[own].userType": "user",
+            },
+          },
+          {
+            new: true,
+            arrayFilters: [
+              {
+                "own.group": ObjectId(String(grp_id)),
+                "own.role": { $in: managerRoleIds },
+              },
+            ],
+          },
+        );
+      }
+
       const result = await UserModel(tenant).findByIdAndUpdate(
         user_id,
         {
@@ -2784,8 +2845,9 @@ const groupUtil = {
 
       return result;
     } catch (error) {
+      // The caller must not go on while they may still hold the role.
       logger.error(`Error removing manager role: ${error.message}`);
-      return null;
+      throw error;
     }
   },
 
@@ -2794,11 +2856,18 @@ const groupUtil = {
    */
   getGroupManagerRoleIds: async (grp_id, tenant) => {
     try {
+      const group = await GroupModel(tenant)
+        .findById(grp_id)
+        .select("grp_title")
+        .lean();
       const managerRoles = await RoleModel(tenant)
         .find({
           group_id: grp_id,
           $or: [
             { role_name: { $regex: /_GROUP_MANAGER$/ } },
+            // Older ones were renamed to "<TITLE>_MANAGER". Custom roles that
+            // only end in "_MANAGER" are left alone.
+            { role_name: `${group?.grp_title || ""}_MANAGER`.toUpperCase() },
             { role_name: { $regex: /_SUPER_ADMIN$/ } },
           ],
         })
@@ -2808,7 +2877,7 @@ const groupUtil = {
       return managerRoles.map((role) => role._id);
     } catch (error) {
       logger.error(`Error getting group manager role IDs: ${error.message}`);
-      return [];
+      throw error;
     }
   },
 
@@ -3021,7 +3090,7 @@ const groupUtil = {
       const requests = await AccessRequestModel(tenant).aggregate([
         {
           $match: {
-            targetId: grp_id,
+            targetId: ObjectId(grp_id),
             requestType: "group",
             status: "pending",
           },
@@ -3029,10 +3098,10 @@ const groupUtil = {
         {
           $lookup: {
             from: "users", // Collection name for the user model
-            localField: "user_id",
-            foreignField: "_id",
+            let: { userId: "$user_id" },
             as: "user_details",
             pipeline: [
+              { $match: { $expr: { $eq: ["$_id", "$$userId"] } } },
               {
                 $project: {
                   firstName: 1,
@@ -3484,7 +3553,7 @@ const groupUtil = {
       }
 
       const filter = {
-        targetId: grp_id,
+        targetId: ObjectId(grp_id),
         requestType: "group",
       };
 
@@ -3501,10 +3570,10 @@ const groupUtil = {
         {
           $lookup: {
             from: "users",
-            localField: "user_id",
-            foreignField: "_id",
+            let: { userId: "$user_id" },
             as: "user_details",
             pipeline: [
+              { $match: { $expr: { $eq: ["$_id", "$$userId"] } } },
               {
                 $project: {
                   firstName: 1,
@@ -3519,10 +3588,10 @@ const groupUtil = {
         {
           $lookup: {
             from: "users",
-            localField: "inviter_id",
-            foreignField: "_id",
+            let: { userId: "$inviter_id" },
             as: "inviter_details",
             pipeline: [
+              { $match: { $expr: { $eq: ["$_id", "$$userId"] } } },
               {
                 $project: {
                   firstName: 1,
@@ -3819,7 +3888,13 @@ const groupUtil = {
         if (end_date) filter.createdAt.$lte = new Date(end_date);
       }
 
-      if (activity_type) filter.activity_type = activity_type;
+      // Types are stored in upper case; "all" means no filter.
+      if (activity_type && activity_type !== "all") {
+        filter.activity_type =
+          activity_type === "invitation_sent"
+            ? "INVITE_SENT"
+            : activity_type.toUpperCase();
+      }
       if (user_id) filter["actor.user_id"] = user_id;
 
       const { activities, meta } = await groupUtil.getActivityLogEntries(
@@ -3898,13 +3973,15 @@ const groupUtil = {
 
       // Add search filter if provided
       if (search) {
+        // "." in an email address must not match every character.
+        const searchText = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         pipeline.push({
           $match: {
             $or: [
-              { firstName: { $regex: search, $options: "i" } },
-              { lastName: { $regex: search, $options: "i" } },
-              { email: { $regex: search, $options: "i" } },
-              { userName: { $regex: search, $options: "i" } },
+              { firstName: { $regex: searchText, $options: "i" } },
+              { lastName: { $regex: searchText, $options: "i" } },
+              { email: { $regex: searchText, $options: "i" } },
+              { userName: { $regex: searchText, $options: "i" } },
             ],
           },
         });
@@ -4119,14 +4196,14 @@ const groupUtil = {
       if (include_roles) {
         // Use aggregation instead of populate for roles
         const roles = await RoleModel(tenant).aggregate([
-          { $match: { group_id: grp_id } },
+          { $match: { group_id: ObjectId(grp_id) } },
           {
             $lookup: {
               from: "permissions",
-              localField: "role_permissions",
-              foreignField: "_id",
+              let: { permissionIds: { $ifNull: ["$role_permissions", []] } },
               as: "permissions_details",
               pipeline: [
+                { $match: { $expr: { $in: ["$_id", "$$permissionIds"] } } },
                 {
                   $project: {
                     permission: 1,
@@ -4466,7 +4543,9 @@ const groupUtil = {
             ? new Date(member.lastLogin).toISOString().split("T")[0]
             : "",
         ];
-        csvRows.push(row.map((field) => `"${field}"`).join(","));
+        csvRows.push(
+          row.map((field) => `"${String(field).replace(/"/g, '""')}"`).join(","),
+        );
       });
 
       return csvRows.join("\n");
@@ -4614,8 +4693,10 @@ const groupUtil = {
             new_members: { $sum: 1 },
           },
         },
-        { $sort: { _id: 1 } },
+        // The 30 most recent days, oldest first.
+        { $sort: { _id: -1 } },
         { $limit: 30 },
+        { $sort: { _id: 1 } },
       ];
 
       const dailyGrowth = await UserModel(tenant).aggregate(pipeline);

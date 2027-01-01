@@ -5,7 +5,6 @@ const GroupModel = require("@models/Group");
 const PermissionModel = require("@models/Permission");
 const { HttpError } = require("@utils/shared");
 const constants = require("@config/constants");
-const mongoose = require("mongoose");
 const isEmpty = require("is-empty");
 const RBACService = require("@services/rbac.service");
 const logger = require("log4js").getLogger(
@@ -69,15 +68,14 @@ const adminCheck = (options = {}) => {
 
       const rbacService = getRBACService(tenant);
 
-      // Always allow the system-wide super admin
       const isSystemSuperAdmin = await rbacService.isSystemSuperAdmin(user._id);
-      if (isSystemSuperAdmin) return next();
 
       // Find the target group
       let targetContext;
       if (contextType === "group") {
         let lookupQuery = {};
-        if (mongoose.Types.ObjectId.isValid(contextId)) {
+        // isValid() would also take any 12-character slug for an id.
+        if (/^[0-9a-f]{24}$/i.test(String(contextId))) {
           lookupQuery["_id"] = contextId;
         } else {
           lookupQuery["$or"] = [
@@ -86,7 +84,21 @@ const adminCheck = (options = {}) => {
           ];
         }
         targetContext = await GroupModel(tenant).findOne(lookupQuery).lean();
-      } else {
+      }
+
+      // Always allow the system-wide super admin
+      if (isSystemSuperAdmin) {
+        // Dashboard, members and settings read the group from here.
+        if (targetContext) {
+          req.userGroupContext = {
+            group: targetContext,
+            role: { role_name: "System super admin" },
+          };
+        }
+        return next();
+      }
+
+      if (contextType !== "group") {
         return next(
           new HttpError("Bad Request", httpStatus.BAD_REQUEST, {
             message: `Unsupported contextType: ${contextType}`,
