@@ -159,13 +159,22 @@ describe("admin and permission access checks", () => {
   describe("group admin checks", () => {
     const inGroup = () => request({ params: { grp_id: GROUP_ID } });
 
-    it("lets a system super admin in without looking the group up", async () => {
+    it("lets a system super admin in and gives them the group", async () => {
       rbac.isSystemSuperAdmin.resolves(true);
+      const req = inGroup();
+
+      expect(await status(admin.requireGroupAdmin(), req)).to.equal("allowed");
+      expect(req.userGroupContext.group._id).to.equal(GROUP_ID);
+      expect(rbac.isGroupMember.called).to.equal(false);
+    });
+
+    it("leaves unknown groups to the endpoint for a system super admin", async () => {
+      rbac.isSystemSuperAdmin.resolves(true);
+      findGroup.resolves(null);
 
       expect(await status(admin.requireGroupAdmin(), inGroup())).to.equal(
         "allowed",
       );
-      expect(findGroup.called).to.equal(false);
     });
 
     it("returns 404 for a group that does not exist", async () => {
