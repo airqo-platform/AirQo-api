@@ -35,17 +35,10 @@ const { tokenVerifyIpRateLimiter, tokenVerifyRateLimiter } = require("@middlewar
 
 const domainBlockingMiddleware = require("@middleware/domain-blocking.middleware");
 const honeypotHandler = require("@middleware/honeypot.middleware");
-const { requireSystemAdmin } = require("@middleware/adminAccess");
+const {
+  systemAdminOnly: requireAirQoSuperAdmin,
+} = require("@middleware/adminAccess");
 
-// The tenant is accepted in any letter case; the access check and the handler
-// must read the same one that sign-in used.
-const normalizeTenant = (req, res, next) => {
-  if (typeof req.query.tenant === "string") {
-    req.query.tenant = req.query.tenant.toLowerCase();
-  }
-  next();
-};
-const requireAirQoSuperAdmin = [normalizeTenant, requireSystemAdmin()];
 // Apply common middleware
 router.use(headers); // Keep headers global
 

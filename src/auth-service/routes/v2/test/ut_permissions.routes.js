@@ -41,6 +41,10 @@ const passportStub = {
 const router = proxyquire("@routes/v2/permissions.routes", {
   "@controllers/permission.controller": permissionControllerStub,
   "@middleware/passport": passportStub,
+  // Covered by ut_platform-settings-access.routes.js.
+  "@middleware/adminAccess": {
+    systemAdminOnly: (req, res, next) => next(),
+  },
 });
 
 describe("Permission Router API Tests", () => {
