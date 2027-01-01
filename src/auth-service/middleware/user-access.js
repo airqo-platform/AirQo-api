@@ -236,9 +236,10 @@ const requireOwnRecords = () => {
 
       const ids = [req.params, req.query, req.body]
         .map((source) => source && source.user_id)
-        .filter(Boolean);
+        .filter((id) => id !== undefined && id !== null);
       // A missing user_id in a change is left to the validators (400, as today).
-      if (ids.length === 0 && req.method !== "GET") return next();
+      // An empty one next to another user_id is not: it could replace it later.
+      if (!ids.some(Boolean) && req.method !== "GET") return next();
 
       const callerId = idOf(caller._id).toLowerCase();
       const own = ids.every((id) => String(id).toLowerCase() === callerId);

@@ -204,11 +204,16 @@ describe("access to records kept per user", function () {
           ? { ...body, user_id: `${owner}` }
           : body;
         await send(member, method, path, data).expect(403);
-        for (const user of [admin, owner]) {
-          const { status } = await send(user, method, path, data);
-          expect(status).to.not.equal(403);
-          expect(status).to.be.below(500);
-        }
+      });
+
+      ["admin", "owner"].forEach((name) => {
+        it(`${method.toUpperCase()} ${path} works for the ${name}`, async () => {
+          const user = name === "admin" ? admin : owner;
+          const data = path.endsWith("upsert")
+            ? { ...body, user_id: `${owner}` }
+            : body;
+          await send(user, method, path, data).expect(200);
+        });
       });
     });
 
@@ -223,7 +228,26 @@ describe("access to records kept per user", function () {
       await send(member, "post", path, body).expect(403);
     });
 
-    it("still asks for a missing user_id", async () => {
+    it("does not accept an empty user_id next to another one", async () => {
+      const path = "/checklist/upsert?user_id=";
+      const body = { user_id: `${member}`, items };
+      await send(member, "post", path, body).expect(403);
+      await send(member, "get", "/checklist?user_id=").expect(403);
+      expect(await models.Checklist.countDocuments({ user_id: owner })).to.equal(1);
+    });
+
+    it("changes only the checklist of the user in the body", async () => {
+      const path = "/checklist/upsert?user_id=";
+      const body = { user_id: `${member}`, items: [{ title: "second" }] };
+      await send(admin, "post", path, body).expect(200);
+      const other = await models.Checklist.findOne({ user_id: owner }).lean();
+      expect(other.items[0].status).to.equal("not started");
+      expect(await models.Checklist.countDocuments({ user_id: member })).to.equal(1);
+    });
+
+    it("still asks for a missing or empty user_id", async () => {
+      const body = { user_id: "", items };
+      await send(member, "post", "/checklist/upsert", body).expect(400);
       await send(member, "post", "/checklist/upsert", { items }).expect(400);
     });
 
@@ -242,12 +266,19 @@ describe("access to records kept per user", function () {
     ].forEach(([method, path, body]) => {
       it(`${method.toUpperCase()} ${path} is for the creator and system administrators`, async () => {
         await send(member, method, path, body).expect(403);
-        for (const user of [admin, owner]) {
-          const { status } = await send(user, method, path, body);
-          expect(status).to.not.equal(403);
-          expect(status).to.be.below(500);
-        }
       });
+
+      ["admin", "owner"].forEach((name) => {
+        it(`${method.toUpperCase()} ${path} works for the ${name}`, async () => {
+          const user = name === "admin" ? admin : owner;
+          const status = path.endsWith("updates") ? 201 : 200;
+          await send(user, method, path, body).expect(status);
+        });
+      });
+    });
+
+    it("leaves unknown ids to the route", async () => {
+      await send(member, "delete", `/campaign/${id()}/delete`).expect(404);
     });
 
     it("can be viewed by every signed-in user", async () => {
