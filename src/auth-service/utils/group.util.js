@@ -1003,8 +1003,13 @@ const groupUtil = {
           Array.isArray(body.default_permissions)
         ) {
           // Validate and sanitize the provided permissions
+          // (an organization role never holds system permissions).
           const validProvidedPermissions = body.default_permissions.filter(
-            (p) => typeof p === "string" && p.trim() !== "" && constants[p],
+            (p) =>
+              typeof p === "string" &&
+              p.trim() !== "" &&
+              constants[p] &&
+              !constants.SYSTEM_ONLY_PERMISSIONS.includes(constants[p]),
           );
 
           finalPermissions = [
@@ -3228,6 +3233,17 @@ const groupUtil = {
    */
   assignRoleToMember: async (user_id, grp_id, role_id, tenant) => {
     try {
+      const role = await RoleModel(tenant).exists({
+        _id: role_id,
+        group_id: grp_id,
+      });
+      if (!role) {
+        return {
+          success: false,
+          message: "Role not found or does not belong to this group",
+        };
+      }
+
       const result = await UserModel(tenant).findOneAndUpdate(
         {
           _id: user_id,
@@ -3256,8 +3272,8 @@ const groupUtil = {
       const result = await UserModel(tenant).findOneAndUpdate(
         {
           _id: user_id,
-          "group_roles.group": grp_id,
-          "group_roles.role": role_id,
+          // Both must match the same membership, or $ may point at another group.
+          group_roles: { $elemMatch: { group: grp_id, role: role_id } },
         },
         {
           $set: { "group_roles.$.role": null },
