@@ -137,6 +137,8 @@ const checklists = {
 
       // The filter will be based on user_id to ensure one checklist per user
       const filter = generateFilter.checklists(request, next);
+      // Never update without a user: an empty filter matches any checklist.
+      if (filter && !filter.user_id) filter.user_id = body.user_id;
       const update = body;
 
       // Options for the modify method: upsert will create if it doesn't exist.
