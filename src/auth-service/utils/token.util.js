@@ -4077,7 +4077,8 @@ const token = {
     }
   },
   getBlockedDomains: async (tenant = "airqo") => {
-    const BLOCKED_DOMAINS_CACHE_KEY = "blocked_domains_cache";
+    // Same key as clearBlockedDomainsCache, so a change is seen at once.
+    const BLOCKED_DOMAINS_CACHE_KEY = `blocked_domains_cache:${tenant}`;
     const BLOCKED_DOMAINS_CACHE_TTL = 5 * 60; // 5 minutes
     try {
       let cached = await redisGetAsync(BLOCKED_DOMAINS_CACHE_KEY);
