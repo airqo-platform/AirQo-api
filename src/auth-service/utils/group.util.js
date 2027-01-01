@@ -2334,7 +2334,8 @@ const groupUtil = {
               as: "role",
             },
           },
-          { $unwind: "$role" }, // Unwind role after lookup
+          // Members without a role are listed too
+          { $unwind: { path: "$role", preserveNullAndEmptyArrays: true } },
           {
             $lookup: {
               from: "permissions",
@@ -2359,8 +2360,8 @@ const groupUtil = {
                 $dateToString: { format: "%Y-%m-%d %H:%M:%S", date: "$_id" },
               },
               email: 1,
-              role_name: "$role.role_name", // Access directly after $unwind
-              role_id: "$role._id", // Access directly after $unwind
+              role_name: { $ifNull: ["$role.role_name", "No Role Assigned"] },
+              role_id: { $ifNull: ["$role._id", null] },
               role_permissions: "$role_permissions",
             },
           },
@@ -2807,19 +2808,24 @@ const groupUtil = {
           // They still lose the manager role; an admin can set another one.
           logger.error(`No default role for group ${grp_id}: ${error.message}`);
         }
-        await UserModel(tenant).updateOne(
+        // One write, so a failure leaves them exactly as they were.
+        return await UserModel(tenant).findByIdAndUpdate(
+          user_id,
           {
-            _id: user_id,
-            group_roles: {
-              $elemMatch: { group: grp_id, role: memberships[0].role },
+            $set: {
+              "group_roles.$[own].role": memberRole?._id || null,
+              // An admin type gives access by itself.
+              "group_roles.$[own].userType": "user",
             },
           },
           {
-            $set: {
-              "group_roles.$.role": memberRole?._id || null,
-              // An admin type gives access by itself.
-              "group_roles.$.userType": "user",
-            },
+            new: true,
+            arrayFilters: [
+              {
+                "own.group": ObjectId(String(grp_id)),
+                "own.role": { $in: managerRoleIds },
+              },
+            ],
           },
         );
       }

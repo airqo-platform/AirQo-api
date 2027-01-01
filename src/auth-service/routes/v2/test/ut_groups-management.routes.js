@@ -261,6 +261,13 @@ describe("managing a group", function () {
       expect(types).to.deep.equal(["user", "user"]);
     });
 
+    it("lists members who have no role", async () => {
+      await addUser(null, { group_roles: [{ group, role: null }] });
+      const { body } = await send("get", "/:group/all-users").expect(200);
+      const names = body.data.map(({ role_name }) => role_name);
+      expect(names).to.have.members(["KAMPALA_AIR_VIEWER", "No Role Assigned"]);
+    });
+
     it("lists pending people with the members", async () => {
       await addRequest();
       const { body } = await send("get", "/:group/all-users").expect(200);
@@ -541,8 +548,13 @@ describe("managing a group", function () {
       const previous = await addUser(managerRole);
       const next = await addUser(memberRole);
       await setCurrent(previous);
-      sinon.stub(models.User, "updateOne").rejects(new Error("database error"));
+      // Whichever write fails, so a second one would be caught as well.
+      const before = await models.User.findById(previous).lean();
+      const error = new Error("database error");
+      const update = sinon.stub(models.User, "findByIdAndUpdate").rejects(error);
       await setManager(next).expect(500);
+      update.restore();
+      expect(await models.User.findById(previous).lean()).to.deep.equal(before);
       expect(`${(await findGroup()).grp_manager}`).to.equal(`${previous}`);
       expect(await rolesOf(next)).to.deep.equal([`${memberRole}`]);
     });
