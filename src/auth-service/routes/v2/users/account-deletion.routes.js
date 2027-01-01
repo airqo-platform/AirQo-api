@@ -3,6 +3,9 @@ const userController = require("@controllers/user.controller");
 const userValidations = require("@validators/users.validators");
 const { validate } = require("@validators/common");
 const { enhancedJWTAuth } = require("@middleware/passport");
+const {
+  limitShortCodeAttempts,
+} = require("@middleware/short-code-attempts");
 
 module.exports = (router) => {
   router.get(
@@ -36,6 +39,10 @@ module.exports = (router) => {
 
   router.post(
     "/delete/mobile/confirm",
+    limitShortCodeAttempts(
+      "account_deletion_code",
+      (req) => req.body && req.body.token,
+    ),
     userValidations.confirmMobileAccountDeletion,
     validate,
     userController.confirmMobileAccountDeletion,
