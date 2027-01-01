@@ -26,6 +26,10 @@ describe("Location History API Routes", () => {
       "@middleware/passport": {
         enhancedJWTAuth: (req, res, next) => next(),
       },
+      // Covered by ut_own-records-access.routes.js.
+      "@middleware/adminAccess": {
+        systemAdminOnly: (req, res, next) => next(),
+      },
     });
 
     app = express();

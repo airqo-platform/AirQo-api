@@ -4,6 +4,7 @@ const router = express.Router();
 const createSearchHistoryController = require("@controllers/search-history.controller");
 const searchHistoryValidations = require("@validators/search-history.validators");
 const { enhancedJWTAuth } = require("@middleware/passport");
+const { systemAdminOnly } = require("@middleware/adminAccess");
 const { validate, headers, pagination } = require("@validators/common");
 
 router.use(headers); // Keep headers global
@@ -13,6 +14,7 @@ router.get(
   searchHistoryValidations.list,
   pagination(),
   enhancedJWTAuth,
+  systemAdminOnly,
   createSearchHistoryController.list
 );
 
@@ -42,6 +44,7 @@ router.put(
   "/:search_history_id",
   searchHistoryValidations.update,
   enhancedJWTAuth,
+  systemAdminOnly,
   createSearchHistoryController.update
 );
 
@@ -49,6 +52,7 @@ router.delete(
   "/:search_history_id",
   searchHistoryValidations.delete,
   enhancedJWTAuth,
+  systemAdminOnly,
   createSearchHistoryController.delete
 );
 
@@ -56,6 +60,7 @@ router.get(
   "/:search_history_id",
   searchHistoryValidations.getById,
   enhancedJWTAuth,
+  systemAdminOnly,
   createSearchHistoryController.list
 );
 

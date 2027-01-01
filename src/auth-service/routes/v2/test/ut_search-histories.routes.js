@@ -59,6 +59,10 @@ const passportStub = {
 const router = proxyquire("../search-history.routes", {
   "@controllers/search-history.controller": controllerStub,
   "@middleware/passport": passportStub,
+  // Covered by ut_own-records-access.routes.js.
+  "@middleware/adminAccess": {
+    systemAdminOnly: (req, res, next) => next(),
+  },
 });
 
 describe("v2 search-history route", () => {

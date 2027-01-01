@@ -4,7 +4,9 @@
 // role details under GET /users/roles/users/:user_id), and who may list the
 // users that hold a role (requireRoleMembersAccess, at the end of this file).
 // Session and permission endpoints that take a userId act on the caller's own
-// account only, unless they are a system admin (requireOwnAccount).
+// account only, unless they are a system admin (requireOwnAccount). Records kept
+// per user (requireOwnRecords) and campaigns (requireCampaignOwner) follow the
+// same rule.
 // Allowed: the user themselves, system admins, and members of a group the
 // target belongs to who hold MEMBER_VIEW there (what Nexus requires for its
 // org member pages). Every regular account sits in the default AirQo group
@@ -15,6 +17,7 @@ const { HttpError } = require("@utils/shared");
 const log4js = require("log4js");
 const constants = require("@config/constants");
 const RBACService = require("@services/rbac.service");
+const CampaignModel = require("@models/Campaign");
 const mongoose = require("mongoose");
 
 const logger = log4js.getLogger(`${constants.ENVIRONMENT} -- user-access`);
@@ -220,8 +223,73 @@ const requireOwnAccount = () => {
   };
 };
 
+/**
+ * For records kept under a user_id (path, query or body): callers may name
+ * themselves only, unless they are a system admin. A list without a user_id
+ * covers every user, so it is for system admins.
+ */
+const requireOwnRecords = () => {
+  return async (req, res, next) => {
+    try {
+      const caller = req.user;
+      if (!caller || !caller._id) return next(signInRequired());
+
+      const ids = [req.params, req.query, req.body]
+        .map((source) => source && source.user_id)
+        .filter(Boolean);
+      // A missing user_id in a change is left to the validators (400, as today).
+      if (ids.length === 0 && req.method !== "GET") return next();
+
+      const callerId = idOf(caller._id).toLowerCase();
+      const own = ids.every((id) => String(id).toLowerCase() === callerId);
+      if (ids.length > 0 && own) return next();
+
+      const rbacService = RBACService.getInstance(tenantOf(req));
+      if (await rbacService.isSystemSuperAdmin(caller._id)) return next();
+
+      return next(accessDenied("You can only do this for your own account"));
+    } catch (error) {
+      logger.error(`Own records access check error: ${error.message}`);
+      return next(checkFailed(error));
+    }
+  };
+};
+
+/**
+ * Who may change the campaign in req.params.id: its creator and system admins.
+ */
+const requireCampaignOwner = () => {
+  return async (req, res, next) => {
+    try {
+      const caller = req.user;
+      if (!caller || !caller._id) return next(signInRequired());
+
+      // Malformed and unknown ids are left to the route, as today.
+      const campaignId = idOf(req.params.id);
+      if (!mongoose.Types.ObjectId.isValid(campaignId)) return next();
+      const tenant = tenantOf(req);
+      const campaign = await CampaignModel(tenant)
+        .findById(campaignId)
+        .select("created_by")
+        .lean();
+      if (!campaign) return next();
+      if (idOf(campaign.created_by) === idOf(caller._id)) return next();
+
+      const rbacService = RBACService.getInstance(tenant);
+      if (await rbacService.isSystemSuperAdmin(caller._id)) return next();
+
+      return next(accessDenied("You can only change your own campaigns"));
+    } catch (error) {
+      logger.error(`Campaign access check error: ${error.message}`);
+      return next(checkFailed(error));
+    }
+  };
+};
+
 module.exports = {
   requireUserRecordAccess,
   requireRoleMembersAccess,
   requireOwnAccount,
+  requireOwnRecords,
+  requireCampaignOwner,
 };
