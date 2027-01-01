@@ -553,6 +553,36 @@ describe("token util", () => {
     });
   });
 
+  describe("blocked domains cache", () => {
+    it("is read again after it has been cleared", async () => {
+      const cache = new Map();
+      const names = ["redisGetAsync", "redisSetAsync", "redisDelAsync"];
+      const originals = names.map((name) => rewireToken.__get__(name));
+      const originalModel = rewireToken.__get__("BlockedDomainModel");
+      let stored = [{ domain: "one.example" }];
+      rewireToken.__set__({
+        redisGetAsync: async (key) => cache.get(key),
+        redisSetAsync: async (key, value) => cache.set(key, value),
+        redisDelAsync: async (key) => cache.delete(key),
+        BlockedDomainModel: () => ({
+          find: () => ({ select: () => ({ lean: async () => stored }) }),
+        }),
+      });
+
+      try {
+        const read = async () => [...(await rewireToken.getBlockedDomains())];
+        expect(await read()).to.deep.equal(["one.example"]);
+        stored = [];
+        expect(await read()).to.deep.equal(["one.example"]);
+        await rewireToken.clearBlockedDomainsCache();
+        expect(await read()).to.deep.equal([]);
+      } finally {
+        names.forEach((name, i) => rewireToken.__set__(name, originals[i]));
+        rewireToken.__set__("BlockedDomainModel", originalModel);
+      }
+    });
+  });
+
   describe("deleteAccessToken()", () => {
     it("should delete an access token and return success", async () => {
       req.params = { token: "tok123" };

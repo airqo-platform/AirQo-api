@@ -111,7 +111,12 @@ BlockedASNSchema.pre("findOneAndUpdate", function (next) {
 BlockedASNSchema.statics = {
   async register(args, next) {
     try {
-      const { provider, cidr_ranges, ...scalars } = args;
+      const { provider, cidr_ranges, ...rest } = args;
+      // An omitted field must keep its stored value, or its default on insert;
+      // passed on as undefined it would be saved as null.
+      const scalars = Object.fromEntries(
+        Object.entries(rest).filter(([, value]) => value !== undefined)
+      );
 
       // Split operators:
       //   $set     — scalar fields (asn, reason, active, blockedAt)
