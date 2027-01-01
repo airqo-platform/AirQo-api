@@ -515,6 +515,38 @@ describe("managing a group", function () {
       expect(await rolesOf(next)).to.include(`${managerRole}`);
     });
 
+    it("leaves the previous manager no admin access", async () => {
+      const superAdmin = await addRole("KAMPALA_AIR_SUPER_ADMIN");
+      const previous = await addUser(null, {
+        group_roles: [{ group, role: superAdmin, userType: "super_admin" }],
+      });
+      await setCurrent(previous);
+      await setManager(await addUser(memberRole)).expect(200);
+      const { group_roles } = await models.User.findById(previous).lean();
+      expect(group_roles.map(({ userType }) => userType)).to.deep.equal(["user"]);
+      caller = previous;
+      await send("get", "/:group/available-users").expect(403);
+    });
+
+    it("takes the role away even when there is no role to replace it", async () => {
+      const roles = require("@utils/role-permissions.util");
+      sinon.stub(roles, "getDefaultGroupRole").rejects(new Error("no role"));
+      const previous = await addUser(managerRole);
+      await setCurrent(previous);
+      await setManager(await addUser(memberRole)).expect(200);
+      expect(await rolesOf(previous)).to.deep.equal(["null"]);
+    });
+
+    it("changes nothing when the role cannot be taken away", async () => {
+      const previous = await addUser(managerRole);
+      const next = await addUser(memberRole);
+      await setCurrent(previous);
+      sinon.stub(models.User, "updateOne").rejects(new Error("database error"));
+      await setManager(next).expect(500);
+      expect(`${(await findGroup()).grp_manager}`).to.equal(`${previous}`);
+      expect(await rolesOf(next)).to.deep.equal([`${memberRole}`]);
+    });
+
     it("keeps the other role of the previous manager", async () => {
       const editor = await addRole("KAMPALA_AIR_EDITOR");
       const previous = await addUser(null, {

@@ -16074,6 +16074,27 @@
                     },
                     "success": {
                       "type": "boolean"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Totals for paging.",
+                      "properties": {
+                        "total": {
+                          "type": "integer"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "skip": {
+                          "type": "integer"
+                        },
+                        "page": {
+                          "type": "integer"
+                        },
+                        "pages": {
+                          "type": "integer"
+                        }
+                      }
                     }
                   }
                 }
@@ -46303,6 +46324,27 @@
                     },
                     "success": {
                       "type": "boolean"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "description": "Totals for paging.",
+                      "properties": {
+                        "total": {
+                          "type": "integer"
+                        },
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "skip": {
+                          "type": "integer"
+                        },
+                        "page": {
+                          "type": "integer"
+                        },
+                        "pages": {
+                          "type": "integer"
+                        }
+                      }
                     }
                   }
                 }

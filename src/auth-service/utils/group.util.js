@@ -2797,10 +2797,16 @@ const groupUtil = {
       const isManagerRole = ({ role }) =>
         managerRoleIds.some((id) => String(id) === String(role));
       if (memberships.length > 0 && memberships.every(isManagerRole)) {
-        const memberRole = await rolePermissionsUtil.getDefaultGroupRole(
-          tenant,
-          grp_id,
-        );
+        let memberRole = null;
+        try {
+          memberRole = await rolePermissionsUtil.getDefaultGroupRole(
+            tenant,
+            grp_id,
+          );
+        } catch (error) {
+          // They still lose the manager role; an admin can set another one.
+          logger.error(`No default role for group ${grp_id}: ${error.message}`);
+        }
         await UserModel(tenant).updateOne(
           {
             _id: user_id,
@@ -2808,7 +2814,13 @@ const groupUtil = {
               $elemMatch: { group: grp_id, role: memberships[0].role },
             },
           },
-          { $set: { "group_roles.$.role": memberRole?._id || null } },
+          {
+            $set: {
+              "group_roles.$.role": memberRole?._id || null,
+              // An admin type gives access by itself.
+              "group_roles.$.userType": "user",
+            },
+          },
         );
       }
 
@@ -2827,8 +2839,9 @@ const groupUtil = {
 
       return result;
     } catch (error) {
+      // The caller must not go on while they may still hold the role.
       logger.error(`Error removing manager role: ${error.message}`);
-      return null;
+      throw error;
     }
   },
 
@@ -2858,7 +2871,7 @@ const groupUtil = {
       return managerRoles.map((role) => role._id);
     } catch (error) {
       logger.error(`Error getting group manager role IDs: ${error.message}`);
-      return [];
+      throw error;
     }
   },
 
