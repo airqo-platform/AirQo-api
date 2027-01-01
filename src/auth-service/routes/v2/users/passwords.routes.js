@@ -3,10 +3,17 @@ const userController = require("@controllers/user.controller");
 const userValidations = require("@validators/users.validators");
 const { enhancedJWTAuth } = require("@middleware/passport");
 const rateLimiter = require("@middleware/rate-limiter");
+const {
+  limitShortCodeAttempts,
+} = require("@middleware/short-code-attempts");
 
 module.exports = (router) => {
   router.put(
     "/updatePasswordViaEmail",
+    limitShortCodeAttempts(
+      "password_reset_code",
+      (req) => req.body && req.body.resetPasswordToken,
+    ),
     userValidations.updatePasswordViaEmail,
     userController.updateForgottenPassword,
   );
@@ -40,6 +47,7 @@ module.exports = (router) => {
 
   router.post(
     "/reset-password/:token",
+    limitShortCodeAttempts("password_reset_code", (req) => req.params.token),
     userValidations.resetPassword,
     userController.resetPassword,
   );
