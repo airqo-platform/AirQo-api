@@ -51,6 +51,7 @@ const executeGroupAction = async (req, res, next, utilFunction) => {
         success: true,
         message: result.message,
         data: result.data,
+        ...(result.meta && { meta: result.meta }),
       });
     } else {
       const status = result.status
