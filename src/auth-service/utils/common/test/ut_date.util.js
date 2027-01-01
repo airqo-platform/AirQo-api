@@ -229,39 +229,28 @@ describe("addMonthsToProvideDateTime", () => {
 });
 
 describe("monthsInfront", () => {
-  // Freeze "now" so the test and the function read the same instant.
   let clock;
-  beforeEach(() => {
-    clock = sinon.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
-  });
-  afterEach(() => {
-    clock.restore();
-  });
+  afterEach(() => clock.restore());
 
-  it("should return a new date with the specified number of months in front of the current date", () => {
-    const number = 3;
-    const currentDate = new Date();
-    const expectedDate = new Date(currentDate);
-    expectedDate.setMonth(currentDate.getMonth() + number);
-    if (expectedDate.getMonth() !== (currentDate.getMonth() + number) % 12) {
-      expectedDate.setDate(0);
-    }
-    const result = monthsInfront(number);
-    expect(result).to.be.a("Date");
-    expect(result.toISOString()).to.equal(expectedDate.toISOString());
-  });
-
-  it("should handle negative numbers correctly and return a new date with the specified number of months in front of the current date", () => {
-    const number = -3;
-    const currentDate = new Date();
-    const expectedDate = new Date(currentDate);
-    expectedDate.setMonth(currentDate.getMonth() + number);
-    if (expectedDate.getMonth() !== (currentDate.getMonth() + number) % 12) {
-      expectedDate.setDate(0);
-    }
-    const result = monthsInfront(number);
-    expect(result).to.be.a("Date");
-    expect(result.toISOString()).to.equal(expectedDate.toISOString());
+  // Fixed dates, so the result does not depend on when the tests run.
+  [
+    ["2026-05-15", 3, "2026-08-15"],
+    ["2026-11-15", 3, "2027-02-15"],
+    ["2026-05-15", 0, "2026-05-15"],
+    ["2026-05-15", -3, "2026-02-15"],
+    ["2027-01-01", -3, "2026-10-01"],
+    ["2027-03-31", -3, "2026-12-31"],
+    ["2027-01-15", -13, "2025-12-15"],
+    ["2027-01-31", 1, "2027-02-28"],
+    ["2028-02-29", 12, "2029-02-28"],
+  ].forEach(([today, number, expected]) => {
+    it(`moves ${today} by ${number} months to ${expected}`, () => {
+      const at = (day) => new Date(`${day}T12:00:00`);
+      clock = sinon.useFakeTimers({ now: at(today), toFake: ["Date"] });
+      const result = monthsInfront(number);
+      expect(result).to.be.a("Date");
+      expect(result.getTime()).to.equal(at(expected).getTime());
+    });
   });
 });
 describe("addDays", () => {

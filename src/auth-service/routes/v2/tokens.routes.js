@@ -37,7 +37,15 @@ const domainBlockingMiddleware = require("@middleware/domain-blocking.middleware
 const honeypotHandler = require("@middleware/honeypot.middleware");
 const { requireSystemAdmin } = require("@middleware/adminAccess");
 
-const requireAirQoSuperAdmin = requireSystemAdmin();
+// The tenant is accepted in any letter case; the access check and the handler
+// must read the same one that sign-in used.
+const normalizeTenant = (req, res, next) => {
+  if (typeof req.query.tenant === "string") {
+    req.query.tenant = req.query.tenant.toLowerCase();
+  }
+  next();
+};
+const requireAirQoSuperAdmin = [normalizeTenant, requireSystemAdmin()];
 // Apply common middleware
 router.use(headers); // Keep headers global
 
@@ -50,6 +58,7 @@ router.get(
   "/expired",
   validateTenant,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   pagination(), // Apply pagination here
   createTokenController.listExpired,
 );
@@ -60,6 +69,7 @@ router.get(
   validateTenant,
   pagination(), // Apply pagination here
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.listExpiring,
 );
 
@@ -69,6 +79,7 @@ router.get(
   validateTenant,
   pagination(), // Apply pagination here
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.listUnknownIPs,
 );
 
@@ -139,6 +150,7 @@ router.post(
   validateTenant,
   validateSingleIp,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.blackListIp,
 );
 
@@ -148,6 +160,7 @@ router.post(
   validateAirqoTenantOnly,
   validateMultipleIps,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.blackListIps,
 );
 
@@ -156,6 +169,7 @@ router.delete(
   validateTenant,
   validateIpParam,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.removeBlacklistedIp,
 );
 
@@ -164,6 +178,7 @@ router.get(
   validateTenant,
   pagination(), // Apply pagination here
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.listBlacklistedIp,
 );
 
@@ -173,6 +188,7 @@ router.post(
   validateTenant,
   validateIpRange,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.blackListIpRange,
 );
 router.post(
@@ -180,6 +196,7 @@ router.post(
   validateTenant,
   validateMultipleIpRanges,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.bulkInsertBlacklistIpRanges,
 );
 router.delete(
@@ -187,6 +204,7 @@ router.delete(
   validateTenant,
   validateIpRangeIdParam,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.removeBlacklistedIpRange,
 );
 router.get(
@@ -194,6 +212,7 @@ router.get(
   validateTenant,
   pagination(), // Apply pagination here
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.listBlacklistedIpRange,
 );
 
@@ -203,6 +222,7 @@ router.post(
   validateTenant,
   validateSingleIp,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.whiteListIp,
 );
 
@@ -211,6 +231,7 @@ router.post(
   validateTenant,
   validateMultipleIps,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.bulkWhiteListIps,
 );
 
@@ -219,6 +240,7 @@ router.delete(
   validateTenant,
   validateIpParam,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.removeWhitelistedIp,
 );
 router.get(
@@ -226,6 +248,7 @@ router.get(
   validateTenant,
   pagination(),
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.listWhitelistedIp,
 );
 
@@ -235,6 +258,7 @@ router.get(
   pagination(),
   validateBotLikeIPStats,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.getBotLikeIPStats,
 );
 
@@ -243,6 +267,7 @@ router.get(
   validateTenant,
   pagination(),
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.getWhitelistedIPStats,
 );
 
@@ -252,6 +277,7 @@ router.post(
   validateTenant,
   validateIpPrefix,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.ipPrefix,
 );
 
@@ -260,6 +286,7 @@ router.post(
   validateTenant,
   validateMultipleIpPrefixes,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.bulkInsertIpPrefix,
 );
 
@@ -268,6 +295,7 @@ router.delete(
   validateTenant,
   validateIdParam,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.removeIpPrefix,
 );
 
@@ -276,6 +304,7 @@ router.get(
   validateTenant,
   pagination(), // Apply pagination here
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.listIpPrefix,
 );
 
@@ -285,6 +314,7 @@ router.post(
   validateTenant,
   validateIpPrefix,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.blackListIpPrefix,
 );
 router.post(
@@ -292,6 +322,7 @@ router.post(
   validateTenant,
   validateMultipleIpPrefixes,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.bulkInsertBlacklistIpPrefix,
 );
 router.delete(
@@ -299,6 +330,7 @@ router.delete(
   validateTenant,
   validateIdParam,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.removeBlacklistedIpPrefix,
 );
 router.get(
@@ -306,6 +338,7 @@ router.get(
   validateTenant,
   pagination(), // Apply pagination here
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.listBlacklistedIpPrefix,
 );
 
@@ -315,6 +348,7 @@ router.post(
   validateTenant,
   createBlockedDomain,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.createBlockedDomain,
 );
 router.get(
@@ -323,6 +357,7 @@ router.get(
   pagination(),
   listBlockedDomains,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.listBlockedDomains,
 );
 router.delete(
@@ -330,6 +365,7 @@ router.delete(
   validateTenant,
   removeBlockedDomain,
   enhancedJWTAuth,
+  requireAirQoSuperAdmin,
   createTokenController.removeBlockedDomain,
 );
 

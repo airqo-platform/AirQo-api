@@ -562,6 +562,7 @@ describe("token util", () => {
         tokens: sinon.stub().returns({ token: "tok123" }),
       });
       rewireToken.__set__("AccessTokenModel", () => ({
+        findOne: () => ({ select: () => ({ lean: async () => null }) }),
         remove: sinon.stub().resolves({
           success: true,
           status: httpStatus.OK,

@@ -1829,11 +1829,44 @@ const token = {
   deleteAccessToken: async (request, next) => {
     try {
       const { query } = request;
-      const { tenant } = query;
+      const tenant = query.tenant.toLowerCase();
       const filter = generateFilter.tokens(request, next);
-      const responseFromDeleteToken = await AccessTokenModel(
-        tenant.toLowerCase(),
-      ).remove({ filter }, next);
+
+      // Only the owner of the token's client or an admin may delete it. A token
+      // that does not exist falls through to the usual "not found" response.
+      const tokenRecord = await AccessTokenModel(tenant)
+        .findOne(filter)
+        .select("client_id")
+        .lean();
+      if (tokenRecord && !isAllowlistedAdmin(request.user)) {
+        const callerId = request.user && (request.user._id || request.user.id);
+        const client = await ClientModel(tenant)
+          .findById(tokenRecord.client_id)
+          .select("user_id")
+          .lean();
+        const isOwner =
+          !!callerId &&
+          !!client &&
+          !!client.user_id &&
+          String(client.user_id) === String(callerId);
+        const allowed =
+          isOwner ||
+          (!!callerId &&
+            (await RBACService.getInstance(tenant).isSystemSuperAdmin(callerId)));
+        if (!allowed) {
+          next(
+            new HttpError("Forbidden", httpStatus.FORBIDDEN, {
+              message: "You do not have permission to delete this token",
+            }),
+          );
+          return;
+        }
+      }
+
+      const responseFromDeleteToken = await AccessTokenModel(tenant).remove(
+        { filter },
+        next,
+      );
       logObject("responseFromDeleteToken", responseFromDeleteToken);
       return responseFromDeleteToken;
     } catch (error) {
