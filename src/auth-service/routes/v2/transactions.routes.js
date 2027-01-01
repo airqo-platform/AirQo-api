@@ -2,6 +2,7 @@ const express = require("express");
 const TransactionController = require("@controllers/transaction.controller");
 const transactionValidations = require("@validators/transactions.validators");
 const { enhancedJWTAuth } = require("@middleware/passport");
+const { systemAdminOnly } = require("@middleware/adminAccess");
 const { headers, pagination } = require("@validators/common");
 
 const router = express.Router();
@@ -27,6 +28,7 @@ router.get(
   "/list",
   transactionValidations.tenantOperation,
   enhancedJWTAuth,
+  systemAdminOnly,
   pagination(100, 1000), // Apply pagination here
   TransactionController.listTransactions
 );
@@ -36,6 +38,7 @@ router.patch(
   "/:id/update",
   transactionValidations.idOperation,
   enhancedJWTAuth,
+  systemAdminOnly,
   TransactionController.updateTransaction
 );
 
@@ -44,6 +47,7 @@ router.get(
   "/stats",
   transactionValidations.tenantOperation,
   enhancedJWTAuth,
+  systemAdminOnly,
   // No pagination for stats, usually aggregated
   TransactionController.getTransactionStats
 );
@@ -53,6 +57,7 @@ router.delete(
   "/:id/delete",
   transactionValidations.idOperation,
   enhancedJWTAuth,
+  systemAdminOnly,
   TransactionController.deleteTransaction
 );
 
@@ -142,6 +147,7 @@ router.get(
   "/reports/financial-report",
   transactionValidations.tenantOperation,
   enhancedJWTAuth,
+  systemAdminOnly,
   TransactionController.generateFinancialReport
 );
 

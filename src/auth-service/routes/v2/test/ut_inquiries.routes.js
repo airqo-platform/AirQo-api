@@ -26,6 +26,10 @@ describe("Inquiry API Routes", () => {
       "@middleware/passport": {
         enhancedJWTAuth: (req, res, next) => next(),
       },
+      // Covered by ut_admin-records-access.routes.js.
+      "@middleware/adminAccess": {
+        systemAdminOnly: (req, res, next) => next(),
+      },
     });
 
     app = express();

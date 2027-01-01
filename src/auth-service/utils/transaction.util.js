@@ -106,6 +106,15 @@ const resolveTierFromEvent = (eventData) => {
   return "Free";
 };
 
+// Changes apply to the transaction named in the path. Other query values can
+// only narrow the match.
+const transactionFilter = (request, next) => {
+  const filter = generateFilter.transactions(request, next);
+  const id = request.params && request.params.id;
+  // No filter means that the query was invalid and already answered.
+  return filter && id ? { ...filter, _id: id } : filter;
+};
+
 const transactions = {
   /**
    * List transactions with flexible filtering
@@ -242,8 +251,7 @@ const transactions = {
         body,
       } = request;
 
-      // Generate filter for transaction identification
-      const filter = generateFilter.transactions(request, next);
+      const filter = transactionFilter(request, next);
 
       if (isEmpty(filter)) {
         return {
@@ -335,8 +343,18 @@ const transactions = {
         body,
       } = request;
 
-      // Generate filter for transaction identification
-      const filter = generateFilter.transactions(request, next);
+      const filter = transactionFilter(request, next);
+
+      if (isEmpty(filter)) {
+        return {
+          success: false,
+          message: "Unable to identify which transaction to delete",
+          errors: {
+            message: "No unique identifier provided",
+          },
+          status: httpStatus.BAD_REQUEST,
+        };
+      }
 
       // Soft delete or mark as cancelled based on business logic
       const modifyResponse = await TransactionModel(tenant).modify(
