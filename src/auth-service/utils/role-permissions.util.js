@@ -452,6 +452,110 @@ const syncGroupManagerRolePermissions = async (tenant, role) => {
     return 0;
   }
 };
+
+/**
+ * The code of the default member role of a group. Custom roles can have a name
+ * with the same ending, so the ending alone does not identify it.
+ */
+const getDefaultMemberRoleCode = (groupTitle) => {
+  const organizationName = String(groupTitle || "DEFAULT_GROUP")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_|_$/g, "")
+    .substring(0, 50);
+  return `${organizationName || "DEFAULT"}_DEFAULT_MEMBER`;
+};
+
+/**
+ * When the default member role of a group gains permissions, its manager roles
+ * gain them too, so a manager never sees less than a member. Only ever adds.
+ */
+const syncManagerRolesWithMemberRole = async (tenant, role) => {
+  const permissions = role?.role_permissions || [];
+  if (!role?.group_id || permissions.length === 0) return;
+  try {
+    const group = await GroupModel(tenant)
+      .findById(role.group_id)
+      .select("grp_title")
+      .lean();
+    if (!group || role.role_code !== getDefaultMemberRoleCode(group.grp_title)) {
+      return;
+    }
+    await RoleModel(tenant).updateMany(
+      {
+        group_id: role.group_id,
+        $or: [
+          { role_name: { $regex: GROUP_MANAGER_ROLE_PATTERN } },
+          // Renamed older ones. Custom "*_MANAGER" roles are left alone.
+          { role_name: `${group.grp_title}_MANAGER`.toUpperCase() },
+        ],
+      },
+      { $addToSet: { role_permissions: { $each: permissions } } },
+    );
+  } catch (error) {
+    // The change to the member role itself has succeeded. Sending it again
+    // repeats this step.
+    logger.error(
+      `Failed to add the permissions of role ${role._id} to the manager roles of group ${role.group_id}: ${error.message}`,
+    );
+  }
+};
+
+/**
+ * Sets the role of a person in a group and leaves them one membership in it,
+ * so no earlier role stays in force. It is one write, and does not rely on
+ * membership ids, which older ones do not have. Memberships in other groups
+ * are not touched. Returns null when they are not in the group.
+ */
+const setRoleInGroup = async (tenant, { user_id, grp_id, role_id }) => {
+  const groupId = ObjectId(String(grp_id));
+  return UserModel(tenant).findOneAndUpdate(
+    { _id: user_id, "group_roles.group": groupId },
+    [
+      {
+        $set: {
+          group_roles: {
+            $reduce: {
+              input: "$group_roles",
+              initialValue: [],
+              in: {
+                $concatArrays: [
+                  "$$value",
+                  {
+                    $switch: {
+                      branches: [
+                        {
+                          case: { $ne: ["$$this.group", groupId] },
+                          // biome-ignore lint/suspicious/noThenProperty: MongoDB $switch uses a "then" key by design
+                          then: ["$$this"],
+                        },
+                        {
+                          case: { $in: [groupId, "$$value.group"] },
+                          // biome-ignore lint/suspicious/noThenProperty: MongoDB $switch uses a "then" key by design
+                          then: [],
+                        },
+                      ],
+                      default: [
+                        {
+                          $mergeObjects: [
+                            "$$this",
+                            { role: ObjectId(String(role_id)) },
+                          ],
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    ],
+    { new: true },
+  );
+};
 const findAssociatedIdForRole = async ({
   role_id,
   tenant = "airqo",
@@ -2240,6 +2344,12 @@ const rolePermissionUtil = {
       const responseFromUpdateRole = await RoleModel(
         tenant.toLowerCase(),
       ).modify({ filter, update }, next);
+      if (update.role_permissions && responseFromUpdateRole?.success) {
+        await syncManagerRolesWithMemberRole(
+          tenant,
+          responseFromUpdateRole.data,
+        );
+      }
       return responseFromUpdateRole;
     } catch (error) {
       logger.error(`🐛🐛 Internal Server Error ${error.message}`);
@@ -3326,6 +3436,8 @@ const rolePermissionUtil = {
           { new: true },
         );
       }
+      // Also when nothing was added, so sending it again repairs a failed one.
+      await syncManagerRolesWithMemberRole(tenant, updatedRole);
 
       if (isEmpty(updatedRole)) {
         return next(
@@ -3417,27 +3529,7 @@ const rolePermissionUtil = {
       // Safely handle group title with fallback
       const groupTitle = group.grp_title || "DEFAULT_GROUP";
 
-      // Sanitize organization name for role code with better validation
-      let organizationName;
-      try {
-        organizationName = groupTitle
-          .toString()
-          .toUpperCase()
-          .replace(/[^A-Z0-9]/g, "_")
-          .replace(/_+/g, "_")
-          .replace(/^_|_$/g, "")
-          .substring(0, 50);
-      } catch (sanitizeError) {
-        logObject(
-          "⚠️ [DEBUG] Error sanitizing group title:",
-          sanitizeError.message,
-        );
-        organizationName = "DEFAULT_GROUP";
-      }
-
-      // Ensure we have a valid organization name
-      const finalOrgName = organizationName || "DEFAULT";
-      const defaultRoleCode = `${finalOrgName}_DEFAULT_MEMBER`;
+      const defaultRoleCode = getDefaultMemberRoleCode(groupTitle);
 
       logObject("🔍 [DEBUG] Looking for role with code:", defaultRoleCode);
 
@@ -3522,7 +3614,12 @@ const rolePermissionUtil = {
             try {
               role = await RoleModel(tenant)
                 .findOne({
-                  role_code: { $regex: new RegExp(finalOrgName, "i") },
+                  role_code: {
+                    $regex: new RegExp(
+                      defaultRoleCode.replace(/_DEFAULT_MEMBER$/, ""),
+                      "i",
+                    ),
+                  },
                   group_id: groupObjectId,
                   role_name: { $regex: /DEFAULT_MEMBER/i },
                 })
@@ -3951,6 +4048,7 @@ const rolePermissionUtil = {
         { role_permissions: uniquePermissions },
         { new: true },
       );
+      await syncManagerRolesWithMemberRole(tenant, updatedRole);
 
       if (!isEmpty(updatedRole)) {
         return {
@@ -5900,4 +5998,6 @@ module.exports = {
   isGroupManagerRole,
   getGroupManagerPermissionIds,
   syncGroupManagerRolePermissions,
+  setRoleInGroup,
+  getDefaultMemberRoleCode,
 };
