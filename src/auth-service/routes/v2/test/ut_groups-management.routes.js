@@ -727,6 +727,13 @@ describe("managing a group", function () {
         expect(await rolesOf(next)).to.have.members([`${editor}`, `${managerRole}`]);
       });
 
+      it("keeps a custom role named like the default one", async () => {
+        const custom = await addRole("KAMPALA_AIR_RESEARCH_DEFAULT_MEMBER");
+        const next = await addUser(custom);
+        await setManager(next);
+        expect(await rolesOf(next)).to.have.members([`${custom}`, `${managerRole}`]);
+      });
+
       it("keeps the default role while the manager role does not cover it", async () => {
         await allow(memberRole, await addPermission());
         const roles = require("@utils/role-permissions.util");
@@ -741,7 +748,6 @@ describe("managing a group", function () {
     });
 
     describe("when their role is changed", () => {
-      const roles = require("@utils/role-permissions.util");
       let editor, person, elsewhere;
 
       beforeEach(async () => {
@@ -779,17 +785,38 @@ describe("managing a group", function () {
         expect(body.data.summary.successful).to.equal(1);
       });
 
-      it("never leaves the earlier role behind if the clean-up fails", async () => {
-        const update = sinon
-          .stub(models.User, "findByIdAndUpdate")
-          .rejects(new Error("database error"));
-        const change = { user_id: person, grp_id: group, role_id: editor };
-        const error = await roles.setRoleInGroup("airqo", change).catch((e) => e);
-        expect(error.message).to.equal("database error");
-        update.restore();
-        expect(await rolesOf(person)).to.deep.equal([`${editor}`, `${editor}`]);
-        await roles.setRoleInGroup("airqo", change);
-      });
+    });
+
+    describe("when their role is changed and older memberships have no id", () => {
+      const own = (fields) => ({ group, role: memberRole, userType: "user", ...fields });
+      [
+        ["both", {}, {}],
+        ["the first", {}, { _id: id() }],
+        ["the second", { _id: id() }, {}],
+        ["neither", { _id: id() }, { _id: id() }],
+      ].forEach(([which, first, second]) =>
+        it(`keeps one and leaves other groups alone (${which})`, async () => {
+          const editor = await addRole("KAMPALA_AIR_EDITOR");
+          const others = [1, 2].map(() => ({ group: id(), role: id() }));
+          const person = await addUser(null, {
+            group_roles: [
+              others[0],
+              own(first),
+              others[1],
+              own({ ...second, role: managerRole }),
+            ],
+          });
+          await send("put", `/:group/members/${person}/role`, {
+            role_id: `${editor}`,
+          }).expect(200);
+          const { group_roles } = await models.User.findById(person).lean();
+          expect(group_roles).to.deep.equal([
+            others[0],
+            own({ ...first, role: editor }),
+            others[1],
+          ]);
+        }),
+      );
     });
 
     describe("when the default member role gains permissions", () => {
@@ -803,6 +830,26 @@ describe("managing a group", function () {
         added = await addPermission();
         renamed = await addRole("KAMPALA AIR_MANAGER");
         custom = await addRole("KAMPALA_AIR_FIELD_MANAGER");
+      });
+
+      it("sending the change again repairs a manager role that missed it", async () => {
+        const change = () =>
+          roles.assignPermissionsToRole(
+            {
+              query: { tenant: "airqo" },
+              params: { role_id: memberRole },
+              body: { permissions: [`${added}`] },
+            },
+            fail,
+          );
+        const update = sinon
+          .stub(models.Role, "updateMany")
+          .throws(new Error("database error"));
+        expect((await change()).success).to.equal(true);
+        update.restore();
+        expect(await permissionsOf(managerRole)).to.deep.equal([]);
+        expect((await change()).success).to.equal(true);
+        expect(await permissionsOf(managerRole)).to.deep.equal([`${added}`]);
       });
 
       [
@@ -845,7 +892,10 @@ describe("managing a group", function () {
 
           // Other roles of the group do not affect the manager role.
           await allow(managerRole);
-          expect((await change(custom)).success).to.equal(true);
+          const similar = await addRole("KAMPALA_AIR_RESEARCH_DEFAULT_MEMBER");
+          for (const other of [custom, similar]) {
+            expect((await change(other)).success).to.equal(true);
+          }
           expect(await permissionsOf(managerRole)).to.deep.equal([]);
         }),
       );

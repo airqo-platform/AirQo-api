@@ -2878,33 +2878,36 @@ const groupUtil = {
     const memberships = (user?.group_roles || []).filter(
       ({ group }) => String(group) === String(grp_id),
     );
-    const [managerRole, defaultRoles] = await Promise.all([
+    const group = await GroupModel(tenant)
+      .findById(grp_id)
+      .select("grp_title")
+      .lean();
+    const [managerRole, defaultRole] = await Promise.all([
       RoleModel(tenant).findById(role_id).select("role_permissions").lean(),
       RoleModel(tenant)
-        .find({
-          _id: { $in: memberships.map(({ role }) => role).filter(Boolean) },
+        .findOne({
           group_id: grp_id,
-          $or: [
-            { role_code: { $regex: /_DEFAULT_MEMBER$/i } },
-            { role_name: { $regex: /_DEFAULT_MEMBER$/i } },
-          ],
+          role_code: rolePermissionsUtil.getDefaultMemberRoleCode(
+            group?.grp_title,
+          ),
         })
         .select("role_permissions")
         .lean(),
     ]);
+    const current = memberships.find(
+      ({ role }) => defaultRole && String(role) === String(defaultRole._id),
+    );
     const held = new Set((managerRole?.role_permissions || []).map(String));
-    const covered = defaultRoles.find(({ role_permissions }) =>
-      (role_permissions || []).every((id) => held.has(String(id))),
+    const isCovered = (defaultRole?.role_permissions || []).every((id) =>
+      held.has(String(id)),
     );
-    if (!covered) return null;
+    if (!current || !isCovered) return null;
 
-    const { userType } = memberships.find(
-      ({ role }) => String(role) === String(covered._id),
-    );
+    const { userType } = current;
     return UserModel(tenant).findOneAndUpdate(
       {
         _id: user_id,
-        group_roles: { $elemMatch: { group: grp_id, role: covered._id } },
+        group_roles: { $elemMatch: { group: grp_id, role: defaultRole._id } },
       },
       {
         $set: {
