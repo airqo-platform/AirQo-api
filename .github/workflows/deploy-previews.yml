@@ -25,8 +25,6 @@ jobs:
       run_device_registry: ${{ steps.check_files.outputs.run_device_registry }} # device registry
       run_beacon_api: ${{ steps.check_files.outputs.run_beacon_api }} # beacon_api
       run_predict: ${{ steps.check_files.outputs.run_predict }} # predict
-      run_meta_data: ${{ steps.check_files.outputs.run_meta_data }} # metadata
-      run_view: ${{ steps.check_files.outputs.run_view }} # view
       run_calibrate: ${{ steps.check_files.outputs.run_calibrate }} # calibrate
       run_spatial: ${{ steps.check_files.outputs.run_spatial }} # spatial
       run_superset: ${{ steps.check_files.outputs.run_superset }} # superset
@@ -52,8 +50,6 @@ jobs:
           echo "run_device_registry=false" >>$GITHUB_OUTPUT  
           echo "run_beacon_api=false" >>$GITHUB_OUTPUT
           echo "run_predict=false" >>$GITHUB_OUTPUT
-          echo "run_meta_data=false" >>$GITHUB_OUTPUT
-          echo "run_view=false" >>$GITHUB_OUTPUT
           echo "run_calibrate=false" >>$GITHUB_OUTPUT 
           echo "run_spatial=false" >>$GITHUB_OUTPUT
           echo "run_superset=false" >>$GITHUB_OUTPUT
@@ -77,14 +73,6 @@ jobs:
               echo "run_predict=true" >>$GITHUB_OUTPUT
             fi
 
-            if [[ $file == src/meta-data/* ]]; then
-              echo "run_meta_data=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == src/view/* ]]; then
-              echo "run_view=true" >>$GITHUB_OUTPUT
-            fi
-            
             if [[ $file == src/calibrate/* ]]; then
               echo "run_calibrate=true" >>$GITHUB_OUTPUT
             fi
@@ -415,162 +403,6 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               body: 'Predict service changes in this PR available for preview [here](${{ needs.predict-service.outputs.url }})'
-            })
-
-  ### meta-data ###
-  meta-data:
-    name: build-push-deploy-meta-data
-    needs: [check, branch-name]
-    if: needs.check.outputs.run_meta_data == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    outputs:
-      url: ${{ steps.preview-url.outputs.url }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v3.5.3
-
-      - name: Google Auth
-        id: auth
-        uses: google-github-actions/auth@v1.1.1
-        with:
-          credentials_json: ${{ secrets.GCP_SA_CREDENTIALS }}
-
-      - name: Setup Cloud SDK
-        uses: google-github-actions/setup-gcloud@v1.1.1
-
-      - name: Docker Auth
-        id: docker-auth
-        uses: docker/login-action@v2.2.0
-        with:
-          registry: ${{ env.REGISTRY_URL }}
-          username: _json_key
-          password: ${{ secrets.GCP_SA_CREDENTIALS }}
-
-      - name: Build and Push Container
-        run: |
-          cd src/meta-data/
-          docker build --target=api --tag ${{ env.REGISTRY_URL }}/${{ env.PROJECT_ID }}/pr-previews/meta-data-pr-previews:${{ github.sha }} .
-          docker push ${{ env.REGISTRY_URL }}/${{ env.PROJECT_ID }}/pr-previews/meta-data-pr-previews:${{ github.sha }}
-
-      - name: Deploy to Cloud Run
-        run: |-
-          gcloud run deploy ${{ needs.branch-name.outputs.lowercase }}-meta-data-preview \
-            --region=${{ secrets.REGION }} \
-            --max-instances=10 \
-            --timeout=60 \
-            --concurrency=10 \
-            --image=${{ env.REGISTRY_URL }}/${{ env.PROJECT_ID }}/pr-previews/meta-data-pr-previews:${{ github.sha }} \
-            --port=4001 \
-            --cpu=1000m \
-            --memory=256Mi \
-            --update-secrets=/etc/env/.env=sta-env-metadata:latest,/etc/config/google_application_credentials.json=sta-key-metadata-service-account:latest \
-            --command="/bin/sh","-c","cat /etc/env/.env >> /app-dir/.env; gunicorn --bind=0.0.0.0:4001 app:app" \
-            --allow-unauthenticated
-
-      - name: Get preview service url
-        id: preview-url
-        run: |
-          read service_url < <(gcloud run services describe ${{ needs.branch-name.outputs.lowercase }}-meta-data-preview \
-            --format='value(status.url)' \
-            --platform managed \
-            --region ${{ secrets.REGION }})
-          echo "url=${service_url}" >>$GITHUB_OUTPUT
-
-  meta-data-pr-comment:
-    name: meta-data-preview-link-comment
-    if: needs.check.outputs.run_meta_data == 'true'
-    needs: [meta-data]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/github-script@v6
-        with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: 'Meta-data changes in this PR available for preview [here](${{ needs.meta-data.outputs.url }})'
-            })
-
-  ### view ###
-  view:
-    name: build-push-deploy-view-api
-    needs: [check, branch-name]
-    if: needs.check.outputs.run_view == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    outputs:
-      url: ${{ steps.preview-url.outputs.url }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v3.5.3
-
-      - name: Google Auth
-        id: auth
-        uses: google-github-actions/auth@v1.1.1
-        with:
-          credentials_json: ${{ secrets.GCP_SA_CREDENTIALS }}
-
-      - name: Setup Cloud SDK
-        uses: google-github-actions/setup-gcloud@v1.1.1
-
-      - name: Docker Auth
-        id: docker-auth
-        uses: docker/login-action@v2.2.0
-        with:
-          registry: ${{ env.REGISTRY_URL }}
-          username: _json_key
-          password: ${{ secrets.GCP_SA_CREDENTIALS }}
-
-      - name: Build and Push Container
-        run: |
-          cd src/view/
-          docker build --target=api --tag ${{ env.REGISTRY_URL }}/${{ env.PROJECT_ID }}/pr-previews/view-pr-previews:${{ github.sha }} ./
-          docker push ${{ env.REGISTRY_URL }}/${{ env.PROJECT_ID }}/pr-previews/view-pr-previews:${{ github.sha }}
-
-      - name: Deploy to Cloud Run
-        run: |-
-          gcloud run deploy ${{ needs.branch-name.outputs.lowercase }}-view-preview \
-            --region=${{ secrets.REGION }} \
-            --max-instances=10 \
-            --timeout=60 \
-            --concurrency=10 \
-            --image=${{ env.REGISTRY_URL }}/${{ env.PROJECT_ID }}/pr-previews/view-pr-previews:${{ github.sha }} \
-            --port=8080 \
-            --cpu=1000m \
-            --memory=256Mi \
-            --update-secrets=/etc/env/.env=sta-env-view-api:latest \
-            --command="/bin/sh","-c","cat /etc/env/.env >> /app/.env; java -Djava.security.egd=file:/dev/./urandom -Dspring.profiles.active=api -jar /view.jar" \
-            --allow-unauthenticated
-
-      - name: Get preview service url
-        id: preview-url
-        run: |
-          read service_url < <(gcloud run services describe ${{ needs.branch-name.outputs.lowercase }}-view-preview \
-            --format='value(status.url)' \
-            --platform managed \
-            --region ${{ secrets.REGION }})
-          echo "url=${service_url}" >>$GITHUB_OUTPUT
-
-  view-pr-comment:
-    name: view-preview-link-comment
-    if: needs.check.outputs.run_view == 'true'
-    needs: [view]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/github-script@v6
-        with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: 'View API changes in this PR available for preview [here](${{ needs.view.outputs.url }})'
             })
 
   ### calibrate ###
