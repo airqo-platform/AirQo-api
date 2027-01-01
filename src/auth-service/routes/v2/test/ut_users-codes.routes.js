@@ -198,7 +198,12 @@ describe("short codes sent by email", function () {
             await from(attempt(digits(guess, length), email), address).expect(400);
           }
           await from(attempt(code, email), "203.0.113.20").expect(429);
+          const sameEmail = ` ${email.toUpperCase()} `;
+          await from(attempt(code, sameEmail), "203.0.113.21").expect(429);
           expect(await isUsed()).to.equal(false);
+          // Another account has its own attempts: a wrong code, not a limit.
+          const another = "another.person@example.com";
+          await from(attempt(code, another), "203.0.113.22").expect(400);
           // It is about one account, so there is no alert, and the shared
           // attempts are untouched.
           expect(await AlertLog.countDocuments({})).to.equal(0);
