@@ -4,6 +4,7 @@ const router = express.Router();
 const createScopeController = require("@controllers/scope.controller");
 const scopeValidations = require("@validators/scopes.validators");
 const { enhancedJWTAuth } = require("@middleware/passport");
+const { systemAdminOnly } = require("@middleware/adminAccess");
 const { validate, headers, pagination } = require("@validators/common");
 
 router.use(headers); // Keep headers global
@@ -13,6 +14,7 @@ router.post(
   "/bulk",
   scopeValidations.bulkCreate,
   enhancedJWTAuth,
+  systemAdminOnly,
   createScopeController.bulkCreate
 );
 
@@ -21,6 +23,7 @@ router.post(
   "/initialize",
   scopeValidations.list, // tenant validation
   enhancedJWTAuth,
+  systemAdminOnly,
   createScopeController.initializeDefaults
 );
 
@@ -36,6 +39,7 @@ router.post(
   "/",
   scopeValidations.create,
   enhancedJWTAuth,
+  systemAdminOnly,
   createScopeController.create
 );
 
@@ -43,6 +47,7 @@ router.put(
   "/:scope_id",
   scopeValidations.update,
   enhancedJWTAuth,
+  systemAdminOnly,
   createScopeController.update
 );
 
@@ -50,6 +55,7 @@ router.delete(
   "/:scope_id",
   scopeValidations.deleteScope,
   enhancedJWTAuth,
+  systemAdminOnly,
   createScopeController.delete
 );
 

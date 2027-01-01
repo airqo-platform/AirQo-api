@@ -259,6 +259,7 @@ GET    /permissions                       // list all permissions (paginated)
 POST   /permissions                       // create a custom permission: { permission, description, group_id?, network_id? }
 PUT    /permissions/:permission_id        // update fields other than the permission code (e.g. description, network_id)
 DELETE /permissions/:permission_id
+                                          // creating, updating and deleting permissions needs a system administrator (403 otherwise)
 
 GET    /roles                             // list roles with their permissions
 GET    /roles/:role_id/permissions        // permissions on a role

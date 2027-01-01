@@ -75,7 +75,7 @@ describe("token administration with a database", function () {
         },
       },
       "@middleware/adminAccess": {
-        requireSystemAdmin: () => (req, res, next) => next(),
+        systemAdminOnly: (req, res, next) => next(),
       },
     });
     api = supertest(
