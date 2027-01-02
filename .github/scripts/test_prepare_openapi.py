@@ -126,6 +126,24 @@ class PrepareTest(unittest.TestCase):
         self.assertEqual(item["post"]["security"], [{"ApiToken": []}])
         self.assertEqual(len(paths["/api/v2/beacon/{id}"]["get"]["security"]), 2)
 
+    def test_asks_for_a_login_token_where_the_service_reads_the_header(self):
+        spec = copy.deepcopy(SPEC)
+        header = {"name": "authorization", "in": "header", "required": True}
+        limit = {"name": "limit", "in": "query"}
+        paths = spec["paths"]
+        paths["/api/v2/beacon/{id}"]["get"]["parameters"] = [header, limit]
+        paths["/api/v2/beacon/devices/{id}"]["parameters"].append(header)
+        paths["/api/v2/beacon/"]["get"]["parameters"] = [{**header, "required": False}]
+        paths = prepare(spec, "beacon-api", copy.deepcopy(CONFIG))["paths"]
+        one, device = paths["/api/v2/beacon/{id}"], paths["/api/v2/beacon/devices/{id}"]
+        self.assertEqual(one["get"]["parameters"], [limit])
+        self.assertEqual(device["parameters"], [{"name": "id", "in": "path"}])
+        for operation in (one["get"], device["get"], device["post"]):
+            self.assertEqual(operation["security"], [{"JWT": []}])
+        optional = paths["/api/v2/beacon/"]["get"]
+        self.assertEqual(optional["parameters"], [])
+        self.assertEqual(optional["security"], [{"JWT": []}, {"ApiToken": []}])
+
     def test_accepts_the_root_as_base_path(self):
         self.assertEqual(len(run({"base_paths": ["/"]})["paths"]), len(SPEC["paths"]))
 

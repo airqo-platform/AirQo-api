@@ -11,7 +11,9 @@ Many services share one Apidog project, so this:
    part of the path after the base path, unless `folders` renames it;
  - puts the service's name in front of its schema names, because the import
    replaces schemas by name and services use the same ones ("Network");
- - states on each endpoint how to sign in, since Apidog ignores a spec-wide rule;
+ - states on each endpoint how to sign in, since Apidog ignores a spec-wide rule.
+   An endpoint that reads the Authorization header itself needs a login token, and
+   the header is no longer listed as a parameter, which Apidog would send as well;
  - adds a made-up sample to every JSON request body that has none.
 
 The config, src/<service>/openapi.config.json:
@@ -97,6 +99,21 @@ def feature_of(path, base, folders):
     if not first or first.startswith("{"):
         first = "general"
     return folders.get(first, first)
+
+
+def drop_authorization(holder):
+    """Removes the Authorization header from the parameters of a path or endpoint.
+
+    OpenAPI gives it no meaning there. Returns whether it was a required one."""
+    parameters = holder.get("parameters", [])
+    headers = [
+        p
+        for p in parameters
+        if p.get("in") == "header" and p.get("name", "").lower() == "authorization"
+    ]
+    if headers:
+        holder["parameters"] = [p for p in parameters if p not in headers]
+    return any(p.get("required") for p in headers)
 
 
 def prefix_schemas(spec, service):
@@ -348,12 +365,20 @@ def prepare(spec, service, config):
         raise PrepareError(f"token_only has unknown paths: {', '.join(unused)}")
 
     renamed = prefix_schemas(spec, service)
+    # A path can list parameters for all of its methods.
+    shared = {path: drop_authorization(item) for path, item in spec["paths"].items()}
     for path, _, operation in operations(spec):
+        needs_login = drop_authorization(operation) or shared[path]
         feature = feature_of(
             path, base_of(path, base_paths), config.get("folders", {})
         )
         operation["x-apidog-folder"] = f"{service}/{feature}"
-        schemes = ["ApiToken"] if base_of(path, token_only) is not None else SECURITY_SCHEMES
+        if base_of(path, token_only) is not None:
+            schemes = ["ApiToken"]
+        elif needs_login:
+            schemes = ["JWT"]
+        else:
+            schemes = SECURITY_SCHEMES
         operation["security"] = [{name: []} for name in schemes]
     add_samples(spec, config.get("examples", {}), renamed)
 
