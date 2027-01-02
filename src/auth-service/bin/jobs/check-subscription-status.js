@@ -1,6 +1,6 @@
 // @utils/subscriptionUtils.js
 const { paddleClient, isPaddleConfigured } = require("@config/paddle");
-const TransactionModel = require("@models/Transaction");
+const { endSubscription } = require("@utils/transaction.util");
 const UserModel = require("@models/User");
 const constants = require("@config/constants");
 const log4js = require("log4js");
@@ -29,16 +29,19 @@ const checkSubscriptionStatuses = async () => {
     let lastId = null;
 
     while (true) {
-      // Find users with active subscriptions
+      // Find users with a subscription that has not ended
       const users = await UserModel("airqo")
         .find({
-          subscriptionStatus: "active",
+          subscriptionStatus: {
+            $in: ["active", "trialing", "past_due", "paused"],
+          },
+          currentSubscriptionId: { $nin: [null, ""] },
           isActive: true,
           ...(lastId && { _id: { $gt: lastId } }),
         })
         .sort({ _id: 1 })
         .limit(batchSize)
-        .select("_id email firstName lastName currentSubscriptionId")
+        .select("_id email firstName lastName currentSubscriptionId subscriptionStatus")
         .lean();
 
       if (users.length === 0) break;
@@ -50,6 +53,15 @@ const checkSubscriptionStatuses = async () => {
             user.currentSubscriptionId,
           );
 
+          if (["canceled", "cancelled"].includes(subscriptionStatus.status)) {
+            await endSubscription(
+              user._id,
+              user.currentSubscriptionId,
+              "airqo",
+            );
+            continue;
+          }
+
           // Update local user record based on Paddle subscription status
           await UserModel("airqo").findByIdAndUpdate(user._id, {
             $set: {
@@ -59,7 +71,10 @@ const checkSubscriptionStatuses = async () => {
           });
 
           // Log significant status changes or actions needed
-          if (subscriptionStatus.status === "past_due") {
+          if (
+            subscriptionStatus.status === "past_due" &&
+            user.subscriptionStatus !== "past_due"
+          ) {
             // Send reminder email or notification
             await mailer.sendSubscriptionReminderEmail({
               email: user.email,

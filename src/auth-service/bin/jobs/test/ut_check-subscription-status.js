@@ -79,6 +79,28 @@ describe("check-subscription-status job", function () {
     expect(await count({ subscriptionStatus: "inactive" })).to.equal(1);
   });
 
+  it("follows overdue subscriptions to their end, with one reminder", async () => {
+    await insertUsers(1, {
+      subscriptionStatus: "past_due",
+      subscriptionTier: "Premium",
+    });
+    paddle.subscriptions.get.resolves({ status: "past_due" });
+    await run();
+    expect(mailer.sendSubscriptionReminderEmail.called).to.equal(false);
+    expect(await count({ subscriptionTier: "Premium" })).to.equal(1);
+    paddle.subscriptions.get.resolves({ status: "canceled" });
+    await run();
+    expect(
+      await count({
+        subscriptionTier: "Free",
+        subscriptionStatus: "cancelled",
+        currentSubscriptionId: null,
+      }),
+    ).to.equal(1);
+    await run();
+    expect(paddle.subscriptions.get.callCount).to.equal(2);
+  });
+
   it("carries on after one check fails", async () => {
     const [first] = await insertUsers(3);
     paddle.subscriptions.get

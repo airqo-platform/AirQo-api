@@ -5,6 +5,7 @@ const ClientModel = require("@models/Client");
 const AccessTokenModel = require("@models/AccessToken");
 const { stringify, generateFilter } = require("@utils/common");
 const httpStatus = require("http-status");
+const moment = require("moment-timezone");
 const constants = require("@config/constants");
 const { TIER_SCOPE_MAP, TIER_RATE_LIMITS } = require("@config/tier-limits");
 const log4js = require("log4js");
@@ -80,7 +81,8 @@ const REPLACEABLE_EVENTS = {
 
 /**
  * Determine subscription tier from a completed Paddle transaction.
- * Priority: Paddle price ID > customData.tier (set at checkout) > amount fallback.
+ * Priority: known Paddle price ID > amount paid. The tier named at checkout
+ * counts only for an event without a price.
  */
 const resolveTierFromEvent = (eventData) => {
   // 1. The price that was paid, when it is one of the known Paddle price IDs
@@ -98,11 +100,14 @@ const resolveTierFromEvent = (eventData) => {
       return "Premium";
   }
 
-  // 2. The tier named at checkout, for prices that aren't configured here
+  // 2. The tier named at checkout, when the event has no price
   const customTier = eventData?.customData?.tier;
-  if (customTier && TIER_SCOPE_MAP[customTier]) return customTier;
+  if (!priceId && customTier && TIER_SCOPE_MAP[customTier]) return customTier;
 
-  // 3. Amount-based fallback — prefer eventData.total (already in major units
+  // 3. The limits below are in USD
+  if (eventData?.currency && eventData.currency !== "USD") return "Free";
+
+  // Amount-based fallback — prefer eventData.total (already in major units
   //    after webhook normalization). Fall back to details.totals.total (raw
   //    smallest-unit string from the SDK) with an explicit ÷100 conversion.
   const normalizedTotal = parseFloat(eventData?.total);
@@ -126,7 +131,54 @@ const transactionFilter = (request, next) => {
   return filter && id ? { ...filter, _id: id } : filter;
 };
 
+const ACTIVE_STATUSES = ["active", "trialing"];
+const hasEnded = ({ status }) => ["canceled", "cancelled"].includes(status);
+const endsAfterThisPeriod = ({ scheduledChange }) =>
+  Boolean(scheduledChange && scheduledChange.action === "cancel");
+
+// What the user record stores about a subscription at Paddle.
+const subscriptionFields = (subscription) => {
+  const date =
+    subscription.scheduledChange?.effectiveAt ||
+    subscription.nextBilledAt ||
+    subscription.currentBillingPeriod?.endsAt;
+  return {
+    subscriptionStatus: subscription.status,
+    automaticRenewal:
+      ACTIVE_STATUSES.includes(subscription.status) &&
+      !endsAfterThisPeriod(subscription),
+    ...(date && { nextBillingDate: new Date(date) }),
+  };
+};
+
+// The sign-in token can be older than the payment that set the subscription,
+// so read it from the database.
+const findSubscriptionId = async (userId, tenant) => {
+  const user = await UserModel(tenant)
+    .findById(userId)
+    .select("currentSubscriptionId")
+    .lean();
+  return (user && user.currentSubscriptionId) || null;
+};
+
+// No more charges after the period that is already paid. Paddle ends a
+// subscription without a paid period at once.
+const stopRenewal = async (subscriptionId) => {
+  const subscription = await paddleClient.subscriptions.get(subscriptionId);
+  if (hasEnded(subscription) || endsAfterThisPeriod(subscription)) {
+    return subscription;
+  }
+  const result = await paddleClient.subscriptions.cancel(subscriptionId, {
+    effectiveFrom: ACTIVE_STATUSES.includes(subscription.status)
+      ? "next_billing_period"
+      : "immediately",
+  });
+  return { ...subscription, ...result };
+};
+
 const transactions = {
+  findSubscriptionId,
+
   /**
    * List transactions with flexible filtering
    * @param {Object} request - Express request object
@@ -792,13 +844,32 @@ const transactions = {
     const resolvedTenant = tenant || constants.DEFAULT_TENANT || "airqo";
     try {
       const customerId = subscriptionData.customerId || subscriptionData.customer_id;
-      if (!customerId || subscriptionData.status !== "active") return;
+      if (!customerId) return;
 
       const user = await UserModel(resolvedTenant)
         .findOne({ paddle_customer_id: customerId })
-        .select("_id subscriptionTier")
+        .select("_id subscriptionTier currentSubscriptionId")
         .lean();
       if (!user) return;
+
+      if (hasEnded(subscriptionData)) {
+        await transactions.endSubscription(
+          user._id,
+          subscriptionData.id,
+          resolvedTenant,
+        );
+        return;
+      }
+      // Also covers changes made at Paddle, such as a cancellation there.
+      if (
+        subscriptionData.id &&
+        subscriptionData.id === user.currentSubscriptionId
+      ) {
+        await UserModel(resolvedTenant).findByIdAndUpdate(user._id, {
+          $set: subscriptionFields(subscriptionData),
+        });
+      }
+      if (subscriptionData.status !== "active") return;
 
       const newPriceId = subscriptionData.items?.[0]?.price?.id;
       if (!newPriceId) return;
@@ -810,6 +881,9 @@ const transactions = {
       };
       const newTier = PRICE_TIER_MAP[newPriceId];
       if (!newTier || newTier === user.subscriptionTier) return;
+      // A downgrade starts with the payment for the next period. The user has
+      // paid for the current one.
+      if (newTier === "Standard" && user.subscriptionTier === "Premium") return;
 
       const rateLimits = TIER_RATE_LIMITS[newTier] || TIER_RATE_LIMITS.Free;
       const grantedScopes = TIER_SCOPE_MAP[newTier] || TIER_SCOPE_MAP.Free;
@@ -920,6 +994,7 @@ const transactions = {
             tenant,
           );
           break;
+        case "subscription.canceled":
         case "subscription.updated":
           await transactions.handleSubscriptionUpdated(event.data, tenant);
           return { success: true, message: "Event received", status: httpStatus.OK };
@@ -1093,23 +1168,14 @@ const transactions = {
   },
 
   /**
-   * Cancel a user's subscription
-   * @param {String} subscriptionId - Paddle subscription ID
-   * @param {Object} user - User object
+   * Move a user to the Free tier after their subscription has ended.
+   * Does nothing when the user has a newer subscription.
+   * @returns {Promise<Boolean>} Whether the user was moved
    */
-  cancelSubscription: async (subscriptionId, user) => {
-    if (!isPaddleConfigured) return PADDLE_NOT_CONFIGURED;
-    try {
-      // Cancel subscription in Paddle
-      const cancellationResult =
-        await paddleClient.subscriptions.cancel(subscriptionId);
-
-      const defaultTenant = "airqo";
-
-      // Reset user to Free tier, wipe rate limits, and clear all subscription
-      // linkage fields so downstream checks (e.g. getSubscription, status polls)
-      // no longer treat this user as an active subscriber.
-      await UserModel(defaultTenant).findByIdAndUpdate(user._id, {
+  endSubscription: async (userId, subscriptionId, tenant) => {
+    const user = await UserModel(tenant).findOneAndUpdate(
+      { _id: userId, currentSubscriptionId: subscriptionId },
+      {
         $set: {
           subscriptionStatus: "cancelled",
           subscriptionCancelledAt: new Date(),
@@ -1119,35 +1185,70 @@ const transactions = {
           nextBillingDate: null,
           automaticRenewal: false,
         },
-      });
+      },
+    );
+    if (!user) return false;
 
-      // Downgrade all of this user's active tokens to Free tier scopes
-      try {
-        const userClients = await ClientModel(defaultTenant)
-          .find({ user_id: user._id }, { _id: 1 })
-          .lean();
-        if (userClients.length > 0) {
-          const clientIds = userClients.map((c) => c._id);
-          await AccessTokenModel(defaultTenant).updateMany(
-            { client_id: { $in: clientIds } },
-            { $set: { tier: "Free", scopes: TIER_SCOPE_MAP.Free } },
-          );
-        }
-      } catch (downgradeErr) {
-        // Non-fatal — cancellation is already recorded; log and continue
-        logger.error(
-          `Non-critical: token downgrade after cancellation failed for user ${user._id}: ${downgradeErr.message}`,
+    try {
+      const userClients = await ClientModel(tenant)
+        .find({ user_id: userId }, { _id: 1 })
+        .lean();
+      if (userClients.length > 0) {
+        await AccessTokenModel(tenant).updateMany(
+          { client_id: { $in: userClients.map((c) => c._id) } },
+          { $set: { tier: "Free", scopes: TIER_SCOPE_MAP.Free } },
         );
       }
-
-      logger.info(
-        `Subscription cancelled and tier reset to Free: user=${user._id}`,
+    } catch (error) {
+      // Non-fatal: the end of the subscription is already recorded
+      logger.error(
+        `Non-critical: token downgrade after the subscription ended failed for user ${userId}: ${error.message}`,
       );
+    }
+    logger.info(`Subscription ended and tier reset to Free: user=${userId}`);
+    return true;
+  },
+
+  /**
+   * Cancel a user's subscription
+   * @param {String} subscriptionId - Paddle subscription ID
+   * @param {Object} user - User object
+   */
+  cancelSubscription: async (subscriptionId, user) => {
+    if (!isPaddleConfigured) return PADDLE_NOT_CONFIGURED;
+    try {
+      const subscription = await stopRenewal(subscriptionId);
+
+      if (hasEnded(subscription)) {
+        await transactions.endSubscription(user._id, subscriptionId, "airqo");
+        return {
+          success: true,
+          message: "Subscription cancelled successfully",
+          data: subscription,
+          status: httpStatus.OK,
+        };
+      }
+
+      // The user keeps the plan for the period that is already paid. It ends
+      // when Paddle reports the end of the subscription.
+      const fields = {
+        ...subscriptionFields(subscription),
+        automaticRenewal: false,
+      };
+      await UserModel("airqo").findByIdAndUpdate(user._id, {
+        $set: { ...fields, subscriptionCancelledAt: new Date() },
+      });
 
       return {
         success: true,
-        message: "Subscription cancelled successfully",
-        data: cancellationResult,
+        message: fields.nextBillingDate
+          ? `Subscription cancelled. Your plan stays available until ${moment(
+              fields.nextBillingDate,
+            )
+              .utc()
+              .format("D MMMM YYYY")}`
+          : "Subscription cancelled. Your plan stays available until the end of the period you have paid for",
+        data: subscription,
         status: httpStatus.OK,
       };
     } catch (error) {
@@ -1183,14 +1284,10 @@ const transactions = {
     if (!isPaddleConfigured) return PADDLE_NOT_CONFIGURED;
     try {
       const { tenant } = request.query;
-      // The sign-in token can be older than the payment that set the
-      // subscription, so read the user again.
-      const user = await UserModel(tenant)
-        .findById(request.user._id)
-        .select("currentSubscriptionId")
-        .lean();
+      const userId = request.user._id;
+      const subscriptionId = await findSubscriptionId(userId, tenant);
 
-      if (!user || !user.currentSubscriptionId) {
+      if (!subscriptionId) {
         return {
           success: false,
           message: "No active subscription found to renew",
@@ -1201,21 +1298,22 @@ const transactions = {
 
       // Paddle charges for the renewal and reports the payment through the
       // webhook. Only the real status is stored here, never a payment.
-      const subscription = await paddleClient.subscriptions.get(
-        user.currentSubscriptionId,
-      );
+      const subscription = await paddleClient.subscriptions.get(subscriptionId);
       const { status } = subscription;
-      const isActive = ["active", "trialing"].includes(status);
+      const isActive = ACTIVE_STATUSES.includes(status);
       const endsAt = subscription.currentBillingPeriod?.endsAt;
       const newExpiryDate = endsAt ? new Date(endsAt) : null;
 
-      await UserModel(tenant).findByIdAndUpdate(user._id, {
-        $set: {
-          subscriptionStatus: status,
-          lastSubscriptionCheck: new Date(),
-          ...(isActive && newExpiryDate && { nextBillingDate: newExpiryDate }),
-        },
-      });
+      if (hasEnded(subscription)) {
+        await transactions.endSubscription(userId, subscriptionId, tenant);
+      } else {
+        await UserModel(tenant).findByIdAndUpdate(userId, {
+          $set: {
+            ...subscriptionFields(subscription),
+            lastSubscriptionCheck: new Date(),
+          },
+        });
+      }
 
       const messages = {
         past_due:
@@ -1227,7 +1325,9 @@ const transactions = {
       return {
         success: true,
         message: isActive
-          ? "The subscription is active and renews automatically"
+          ? endsAfterThisPeriod(subscription)
+            ? "The subscription is active but will not renew. Turn automatic renewal back on to keep it"
+            : "The subscription is active and renews automatically"
           : messages[status] || "The subscription has not been renewed",
         data: {
           newExpiryDate,
@@ -1440,16 +1540,36 @@ const transactions = {
    * @returns {Promise<Object>} Result of automatic renewal setup
    */
   optInForAutomaticRenewal: async (request, renewalOptions = {}) => {
+    const user = request.user;
     try {
-      const user = request.user;
+      const subscriptionId = await findSubscriptionId(user._id, "airqo");
 
-      // Validate current subscription status
-      if (!user.currentSubscriptionId) {
+      if (!subscriptionId) {
         return {
           success: false,
           message: "No active subscription found",
           status: httpStatus.BAD_REQUEST,
         };
+      }
+      if (!isPaddleConfigured) return PADDLE_NOT_CONFIGURED;
+
+      // Paddle renews a subscription unless it is set to end, so turning
+      // renewal on only has to withdraw that.
+      let subscription = await paddleClient.subscriptions.get(subscriptionId);
+      if (hasEnded(subscription)) {
+        await transactions.endSubscription(user._id, subscriptionId, "airqo");
+        return {
+          success: false,
+          message:
+            "The subscription has ended. Start a new checkout to subscribe",
+          status: httpStatus.BAD_REQUEST,
+        };
+      }
+      if (endsAfterThisPeriod(subscription)) {
+        await paddleClient.subscriptions.update(subscriptionId, {
+          scheduledChange: null,
+        });
+        subscription = { ...subscription, scheduledChange: null };
       }
 
       // Default renewal options if not provided
@@ -1464,20 +1584,13 @@ const transactions = {
         ...renewalOptions,
       };
 
-      // Calculate next billing date (30 days from now for monthly subscription)
-      const calculateNextBillingDate = () => {
-        const nextBillingDate = new Date();
-        nextBillingDate.setDate(nextBillingDate.getDate() + 30);
-        return nextBillingDate;
-      };
-
       // Update user record with automatic renewal details
       const updatedUser = await UserModel("airqo").findByIdAndUpdate(
         user._id,
         {
           $set: {
+            ...subscriptionFields(subscription),
             automaticRenewal: true,
-            nextBillingDate: calculateNextBillingDate(),
             currentPlanDetails: {
               priceId: finalRenewalOptions.priceId,
               currency: finalRenewalOptions.currency,
@@ -1487,31 +1600,6 @@ const transactions = {
         },
         { new: true }, // Return the updated document
       );
-
-      // Optional: Verify and update subscription in Paddle
-      try {
-        await paddleClient.subscriptions.update(user.currentSubscriptionId, {
-          priceId: finalRenewalOptions.priceId,
-          renewalCycle: finalRenewalOptions.billingCycle,
-        });
-      } catch (paddleUpdateError) {
-        logger.warn(
-          `Could not update Paddle subscription: ${stringify(
-            paddleUpdateError,
-          )}`,
-        );
-      }
-
-      // Send confirmation email or notification
-      try {
-        // Email notification not yet implemented.
-      } catch (emailError) {
-        logger.error(
-          `Failed to send automatic renewal confirmation email: ${stringify(
-            emailError,
-          )}`,
-        );
-      }
 
       return {
         success: true,
@@ -1524,6 +1612,12 @@ const transactions = {
         status: httpStatus.OK,
       };
     } catch (error) {
+      const forbidden = await paddleForbiddenResponse(
+        error,
+        { name: "subscriptions.update", detail: `enabling automatic renewal for user ${user._id}` },
+        "airqo",
+      );
+      if (forbidden) return forbidden;
       logger.error("Automatic renewal setup failed", error);
       return {
         success: false,
@@ -1569,12 +1663,19 @@ const transactions = {
         freshUser.currentSubscriptionId,
       );
 
-      await UserModel(tenant).findByIdAndUpdate(request.user._id, {
-        $set: {
-          subscriptionStatus: subscriptionStatus.status,
-          lastSubscriptionCheck: new Date(),
-        },
-      });
+      const ended = hasEnded(subscriptionStatus);
+      const fields = subscriptionFields(subscriptionStatus);
+      if (ended) {
+        await transactions.endSubscription(
+          request.user._id,
+          freshUser.currentSubscriptionId,
+          tenant,
+        );
+      } else {
+        await UserModel(tenant).findByIdAndUpdate(request.user._id, {
+          $set: { ...fields, lastSubscriptionCheck: new Date() },
+        });
+      }
 
       return {
         success: true,
@@ -1582,8 +1683,10 @@ const transactions = {
         status: httpStatus.OK,
         data: {
           subscriptionStatus: subscriptionStatus.status,
-          subscribed: true,
+          subscribed: !ended,
           lastChecked: new Date(),
+          automaticRenewal: fields.automaticRenewal,
+          nextBillingDate: (!ended && fields.nextBillingDate) || null,
           subscriptionId: freshUser.currentSubscriptionId,
         },
       };
@@ -1647,7 +1750,20 @@ const transactions = {
         };
       }
 
+      // Choosing the current plan again withdraws a downgrade that has not
+      // started yet.
+      let withdrawsDowngrade = false;
       if (freshUser.subscriptionTier === requestedTier) {
+        const subscription = await paddleClient.subscriptions.get(
+          freshUser.currentSubscriptionId,
+        );
+        const nextPriceId = subscription?.items?.[0]?.price?.id;
+        withdrawsDowngrade =
+          Object.values(TIER_PRICE_MAP).includes(nextPriceId) &&
+          nextPriceId !== targetPriceId;
+      }
+
+      if (freshUser.subscriptionTier === requestedTier && !withdrawsDowngrade) {
         return {
           success: false,
           message: `You are already on the ${requestedTier} plan`,
@@ -1697,7 +1813,9 @@ const transactions = {
       }
 
       const tierLabels = { Standard: "Standard", Premium: "Premium" };
-      const message = isUpgrade
+      const message = withdrawsDowngrade
+        ? `You will stay on the ${tierLabels[requestedTier]} plan.`
+        : isUpgrade
         ? `Successfully upgraded to ${tierLabels[requestedTier]} plan. Your new API limits are active immediately.`
         : `Downgrade to ${tierLabels[requestedTier]} plan scheduled. You will retain your current plan until the end of your billing period.`;
 
@@ -1708,7 +1826,10 @@ const transactions = {
         data: {
           previousTier: freshUser.subscriptionTier,
           newTier: requestedTier,
-          effectiveFrom: isUpgrade ? "immediately" : "next_billing_period",
+          effectiveFrom:
+            isUpgrade || withdrawsDowngrade
+              ? "immediately"
+              : "next_billing_period",
           apiLimits: isUpgrade ? rateLimits : undefined,
         },
       };
@@ -1722,6 +1843,15 @@ const transactions = {
         tenant,
       );
       if (forbidden) return forbidden;
+      if (error.code === "subscription_locked_pending_changes") {
+        return {
+          success: false,
+          message:
+            "This subscription ends after the current period. Turn automatic renewal back on before changing the plan.",
+          errors: { message: error.message },
+          status: httpStatus.BAD_REQUEST,
+        };
+      }
       logger.error(`changeSubscriptionTier error --- ${stringify(error)}`);
       return {
         success: false,
@@ -1733,30 +1863,44 @@ const transactions = {
   },
 
   disableAutoRenewal: async (request) => {
+    const user = request.user;
     try {
-      const user = request.user;
+      const subscriptionId = await findSubscriptionId(user._id, "airqo");
 
-      if (!user.currentSubscriptionId) {
+      if (!subscriptionId) {
         return {
           success: false,
           message: "No active subscription found",
           status: httpStatus.BAD_REQUEST,
         };
       }
+      if (!isPaddleConfigured) return PADDLE_NOT_CONFIGURED;
 
-      const updatedUser = await UserModel("airqo").findByIdAndUpdate(
-        user._id,
-        { $set: { automaticRenewal: false } },
-        { new: true },
-      );
+      const subscription = await stopRenewal(subscriptionId);
+      if (hasEnded(subscription)) {
+        await transactions.endSubscription(user._id, subscriptionId, "airqo");
+      } else {
+        await UserModel("airqo").findByIdAndUpdate(user._id, {
+          $set: {
+            ...subscriptionFields(subscription),
+            automaticRenewal: false,
+          },
+        });
+      }
 
       return {
         success: true,
         message: "Automatic renewal disabled successfully",
-        data: { automaticRenewal: updatedUser.automaticRenewal },
+        data: { automaticRenewal: false },
         status: httpStatus.OK,
       };
     } catch (error) {
+      const forbidden = await paddleForbiddenResponse(
+        error,
+        { name: "subscriptions.cancel", detail: `disabling automatic renewal for user ${user._id}` },
+        "airqo",
+      );
+      if (forbidden) return forbidden;
       logger.error("Disable automatic renewal failed", error);
       return {
         success: false,

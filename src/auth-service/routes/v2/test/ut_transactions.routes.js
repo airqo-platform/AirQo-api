@@ -242,19 +242,33 @@ describe("transactions", function () {
       ]);
     });
 
-    it("goes by the price that was paid before the plan named at checkout", async () => {
-      await send(
-        event("transaction.completed", { customData: { tier: "Premium" } }),
-      ).expect(200);
-      expect((await userDoc()).subscriptionTier).to.equal("Standard");
-      await send(
-        event("transaction.completed", {
-          id: "txn_2",
-          items: [],
-          customData: { tier: "Premium" },
+    it("gives the plan that was paid for, whatever plan the checkout names", async () => {
+      const tierAfter = async (id, data) => {
+        await send(
+          event("transaction.completed", {
+            id,
+            customData: { tier: "Premium" },
+            ...data,
+          }),
+        ).expect(200);
+        return (await userDoc()).subscriptionTier;
+      };
+      const other = [{ price: { id: "pri_other" }, quantity: 1 }];
+      const total = (amount) => ({ details: { totals: { total: amount } } });
+      expect(await tierAfter("txn_1", {})).to.equal("Standard");
+      expect(
+        await tierAfter("txn_2", { items: other, ...total("100") }),
+      ).to.equal("Free");
+      expect(
+        await tierAfter("txn_3", { items: other, ...total("15000") }),
+      ).to.equal("Premium");
+      expect(
+        await tierAfter("txn_4", {
+          items: other,
+          currencyCode: "JPY",
+          ...total("15000"),
         }),
-      ).expect(200);
-      expect((await userDoc()).subscriptionTier).to.equal("Premium");
+      ).to.equal("Free");
     });
 
     it("follows a plan change made at the provider", async () => {
@@ -523,36 +537,165 @@ describe("transactions", function () {
       expect((await userDoc()).subscriptionTier).to.equal("Premium");
     });
 
-    it("can be cancelled, unless a change is waiting", async () => {
+    const endsAt = "2030-01-31T00:00:00.000Z";
+    const ending = {
+      status: "active",
+      scheduledChange: { action: "cancel", effectiveAt: endsAt },
+    };
+
+    it("keeps the plan for the paid period when it is cancelled", async () => {
       await subscribe();
-      paddle.subscriptions.cancel.onCall(0).rejects(
+      await models.AccessToken.updateOne(
+        { client_id: caller.client },
+        { $set: { tier: "Standard", scopes: TIER_SCOPE_MAP.Standard } },
+      );
+      // The sign-in token can be older than the subscription.
+      delete caller.currentSubscriptionId;
+      paddle.subscriptions.cancel.resolves(ending);
+      const { body } = await api.post("/cancel-subscription").expect(200);
+      expect(body.message).to.include("until 31 January 2030");
+      expect(paddle.subscriptions.cancel.lastCall.args).to.deep.equal([
+        "sub_1",
+        { effectiveFrom: "next_billing_period" },
+      ]);
+      const user = await userDoc();
+      expect(user).to.include({
+        subscriptionTier: "Standard",
+        subscriptionStatus: "active",
+        currentSubscriptionId: "sub_1",
+        automaticRenewal: false,
+      });
+      expect(user.nextBillingDate.toISOString()).to.equal(endsAt);
+      expect((await tokenDoc()).tier).to.equal("Standard");
+
+      // Asking again changes nothing.
+      paddle.subscriptions.get.resolves(ending);
+      await api.post("/cancel-subscription").expect(200);
+      expect(paddle.subscriptions.cancel.callCount).to.equal(1);
+      const renew = await api.post("/renew-subscription").expect(200);
+      expect(renew.body.message).to.include("will not renew");
+
+      // The provider reports the end.
+      const end = (id) =>
+        send({
+          eventType: "subscription.canceled",
+          data: {
+            id,
+            status: "canceled",
+            customerId: caller.paddle_customer_id,
+          },
+        }).expect(200);
+      await end("sub_older");
+      expect((await userDoc()).subscriptionTier).to.equal("Standard");
+      await end("sub_1");
+      expect(await userDoc()).to.include({
+        subscriptionTier: "Free",
+        subscriptionStatus: "cancelled",
+        currentSubscriptionId: null,
+      });
+      const token = await tokenDoc();
+      expect(token.tier).to.equal("Free");
+      expect(token.scopes).to.deep.equal(TIER_SCOPE_MAP.Free);
+    });
+
+    it("ends at once when nothing is paid, and stays when cancelling fails", async () => {
+      await subscribe({ subscriptionStatus: "past_due" });
+      paddle.subscriptions.get.resolves({ status: "past_due" });
+      paddle.subscriptions.cancel.onCall(0).rejects(new Error("down"));
+      await api.post("/cancel-subscription").expect(500);
+      expect((await userDoc()).subscriptionTier).to.equal("Standard");
+      await api.post("/cancel-subscription").expect(200);
+      expect(paddle.subscriptions.cancel.lastCall.args[1]).to.deep.equal({
+        effectiveFrom: "immediately",
+      });
+      expect((await userDoc()).subscriptionTier).to.equal("Free");
+    });
+
+    it("has its automatic renewal turned off and on at the provider", async () => {
+      await subscribe();
+      paddle.subscriptions.cancel.resolves(ending);
+      const off = await api.post("/disable-auto-renew").expect(200);
+      expect(off.body.data).to.deep.equal({ automaticRenewal: false });
+      expect(paddle.subscriptions.cancel.lastCall.args[1]).to.deep.equal({
+        effectiveFrom: "next_billing_period",
+      });
+      expect(await userDoc()).to.include({
+        automaticRenewal: false,
+        subscriptionTier: "Standard",
+      });
+
+      paddle.subscriptions.get.resolves(ending);
+      const on = await api.post("/enable-auto-renew").expect(200);
+      expect(on.body.data).to.deep.equal({
+        automaticRenewal: true,
+        billingCycle: "monthly",
+        nextBillingDate: endsAt,
+      });
+      expect(paddle.subscriptions.update.lastCall.args).to.deep.equal([
+        "sub_1",
+        { scheduledChange: null },
+      ]);
+
+      // Nothing to withdraw when the subscription renews already.
+      paddle.subscriptions.get.resolves({ status: "active" });
+      await api.post("/enable-auto-renew").expect(200);
+      expect(paddle.subscriptions.update.callCount).to.equal(1);
+    });
+
+    it("doesn't claim a change of renewal that the provider refused", async () => {
+      await subscribe({ automaticRenewal: true });
+      paddle.subscriptions.cancel.rejects(new Error("down"));
+      await api.post("/disable-auto-renew").expect(500);
+      expect((await userDoc()).automaticRenewal).to.equal(true);
+      paddle.subscriptions.get.resolves({ status: "canceled" });
+      await api.post("/enable-auto-renew").expect(400);
+      expect((await userDoc()).subscriptionTier).to.equal("Free");
+    });
+
+    it("starts a downgrade with the next payment, or not when withdrawn", async () => {
+      await subscribe({ subscriptionTier: "Premium" });
+      const items = [{ price: { id: "pri_standard" } }];
+      await send({
+        eventType: "subscription.updated",
+        data: {
+          id: "sub_1",
+          status: "active",
+          customerId: caller.paddle_customer_id,
+          nextBilledAt: endsAt,
+          items,
+        },
+      }).expect(200);
+      const user = await userDoc();
+      expect(user).to.include({
+        subscriptionTier: "Premium",
+        automaticRenewal: true,
+      });
+      expect(user.nextBillingDate.toISOString()).to.equal(endsAt);
+
+      paddle.subscriptions.get.resolves({ status: "active", items });
+      const { body } = await api
+        .patch("/change-tier")
+        .send({ tier: "Premium" })
+        .expect(200);
+      expect(body.message).to.include("stay on the Premium plan");
+      expect(paddle.subscriptions.update.lastCall.args[1]).to.deep.equal({
+        items: [{ priceId: "pri_premium", quantity: 1 }],
+        prorationBillingMode: "do_not_bill",
+      });
+
+      await send(event("transaction.completed")).expect(200);
+      expect((await userDoc()).subscriptionTier).to.equal("Standard");
+
+      paddle.subscriptions.update.rejects(
         Object.assign(new Error("locked"), {
           code: "subscription_locked_pending_changes",
         }),
       );
-      await api.post("/cancel-subscription").expect(400);
-      expect((await userDoc()).subscriptionStatus).to.equal("active");
-      await api.post("/cancel-subscription").expect(200);
-      expect(await userDoc()).to.include({
-        subscriptionStatus: "cancelled",
-        subscriptionTier: "Free",
-        currentSubscriptionId: null,
-      });
-    });
-
-    it("has its automatic renewal turned on and off", async () => {
-      await subscribe();
-      const on = await api.post("/enable-auto-renew").expect(200);
-      expect(on.body.data).to.include({
-        automaticRenewal: true,
-        billingCycle: "monthly",
-      });
-      expect((await userDoc()).currentPlanDetails).to.include({
-        priceId: "pri_default",
-        currency: "USD",
-      });
-      await api.post("/disable-auto-renew").expect(200);
-      expect((await userDoc()).automaticRenewal).to.equal(false);
+      const locked = await api
+        .patch("/change-tier")
+        .send({ tier: "Premium" })
+        .expect(400);
+      expect(locked.body.message).to.include("automatic renewal back on");
     });
 
     it("renews at the provider, and no payment is recorded here", async () => {
@@ -575,7 +718,6 @@ describe("transactions", function () {
       });
       expect((await userDoc()).subscriptionStatus).to.equal("past_due");
 
-      const endsAt = "2030-01-31T00:00:00.000Z";
       const active = await renew({
         status: "active",
         currentBillingPeriod: { endsAt },
@@ -589,12 +731,12 @@ describe("transactions", function () {
       expect(user.subscriptionStatus).to.equal("active");
       expect(user.nextBillingDate.toISOString()).to.equal(endsAt);
 
+      paddle.subscriptions.get.rejects(new Error("down"));
+      await api.post("/renew-subscription").expect(500);
       const ended = await renew({ status: "canceled" });
       expect(ended.message).to.include("new checkout");
       expect(ended.data.paymentRequired).to.equal(false);
       expect(await models.Transaction.countDocuments({})).to.equal(0);
-      paddle.subscriptions.get.rejects(new Error("down"));
-      await api.post("/renew-subscription").expect(500);
     });
 
     it("starts only once the provider confirms the payment", async () => {
@@ -647,14 +789,29 @@ describe("transactions", function () {
 
     it("has its status read from the provider", async () => {
       await subscribe();
-      paddle.subscriptions.get.resolves({ status: "past_due" });
-      const { body } = await api.get("/subscription-status").expect(200);
-      expect(body.data).to.include({
+      const status = async (subscription) => {
+        paddle.subscriptions.get.resolves(subscription);
+        return (await api.get("/subscription-status").expect(200)).body.data;
+      };
+      expect(await status({ status: "past_due" })).to.include({
         subscriptionStatus: "past_due",
         subscribed: true,
         subscriptionId: "sub_1",
       });
       expect((await userDoc()).subscriptionStatus).to.equal("past_due");
+      expect(
+        await status({ status: "active", nextBilledAt: endsAt }),
+      ).to.include({ automaticRenewal: true, nextBillingDate: endsAt });
+      expect(await status(ending)).to.include({
+        automaticRenewal: false,
+        nextBillingDate: endsAt,
+      });
+      expect(await status({ status: "canceled" })).to.include({
+        subscribed: false,
+        subscriptionStatus: "canceled",
+        nextBillingDate: null,
+      });
+      expect((await userDoc()).subscriptionTier).to.equal("Free");
     });
   });
 

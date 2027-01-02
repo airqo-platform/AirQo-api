@@ -2524,7 +2524,10 @@
             "enum": [
               "inactive",
               "active",
+              "trialing",
               "past_due",
+              "paused",
+              "canceled",
               "cancelled"
             ]
           },

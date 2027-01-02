@@ -535,7 +535,10 @@ const transactions = {
         return;
       }
 
-      const subscriptionId = req.user?.currentSubscriptionId;
+      const subscriptionId = await transactionsUtil.findSubscriptionId(
+        req.user._id,
+        "airqo"
+      );
       if (!subscriptionId) {
         return res.status(httpStatus.BAD_REQUEST).json({
           success: false,
