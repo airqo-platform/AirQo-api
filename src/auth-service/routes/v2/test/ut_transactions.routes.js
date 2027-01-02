@@ -164,25 +164,21 @@ describe("transactions", function () {
       customers: { create: sinon.stub().resolves({ id: "ctm_new" }) },
       prices: { create: sinon.stub().resolves({ id: "pri_dynamic" }) },
       transactions: {
-        create: sinon
-          .stub()
-          .resolves({
-            id: "txn_new",
-            checkout: { url: "https://pay.example.com/1" },
-            details: { totals: { total: "5000" } },
-          }),
+        create: sinon.stub().resolves({
+          id: "txn_new",
+          checkout: { url: "https://pay.example.com/1" },
+          details: { totals: { total: "5000" } },
+        }),
       },
       subscriptions: {
-        get: sinon
-          .stub()
-          .resolves({
-            status: "active",
-            customerId: "ctm_1",
-            items: [
-              { price: { unitPrice: { amount: "5000", currencyCode: "USD" } } },
-            ],
-            currentBillingPeriod: { endsAt: "2030-01-31T00:00:00Z" },
-          }),
+        get: sinon.stub().resolves({
+          status: "active",
+          customerId: "ctm_1",
+          items: [
+            { price: { unitPrice: { amount: "5000", currencyCode: "USD" } } },
+          ],
+          currentBillingPeriod: { endsAt: "2030-01-31T00:00:00Z" },
+        }),
         update: sinon.stub().resolves({}),
         cancel: sinon.stub().resolves({ id: "sub_1", status: "canceled" }),
       },
@@ -529,13 +525,11 @@ describe("transactions", function () {
 
     it("can be cancelled, unless a change is waiting", async () => {
       await subscribe();
-      paddle.subscriptions.cancel
-        .onCall(0)
-        .rejects(
-          Object.assign(new Error("locked"), {
-            code: "subscription_locked_pending_changes",
-          }),
-        );
+      paddle.subscriptions.cancel.onCall(0).rejects(
+        Object.assign(new Error("locked"), {
+          code: "subscription_locked_pending_changes",
+        }),
+      );
       await api.post("/cancel-subscription").expect(400);
       expect((await userDoc()).subscriptionStatus).to.equal("active");
       await api.post("/cancel-subscription").expect(200);
@@ -559,6 +553,96 @@ describe("transactions", function () {
       });
       await api.post("/disable-auto-renew").expect(200);
       expect((await userDoc()).automaticRenewal).to.equal(false);
+    });
+
+    it("renews at the provider, and no payment is recorded here", async () => {
+      await subscribe({ subscriptionStatus: "past_due" });
+      const renew = async (subscription) => {
+        paddle.subscriptions.get.resolves(subscription);
+        return (await api.post("/renew-subscription").expect(200)).body;
+      };
+      const due = await renew({
+        status: "past_due",
+        managementUrls: { updatePaymentMethod: "https://pay.example.com/card" },
+      });
+      expect(due.message).to.include("payment is due");
+      expect(due.data).to.deep.equal({
+        newExpiryDate: null,
+        transactionId: null,
+        subscriptionStatus: "past_due",
+        paymentRequired: true,
+        updatePaymentUrl: "https://pay.example.com/card",
+      });
+      expect((await userDoc()).subscriptionStatus).to.equal("past_due");
+
+      const endsAt = "2030-01-31T00:00:00.000Z";
+      const active = await renew({
+        status: "active",
+        currentBillingPeriod: { endsAt },
+      });
+      expect(active.data).to.include({
+        newExpiryDate: endsAt,
+        paymentRequired: false,
+        updatePaymentUrl: null,
+      });
+      const user = await userDoc();
+      expect(user.subscriptionStatus).to.equal("active");
+      expect(user.nextBillingDate.toISOString()).to.equal(endsAt);
+
+      const ended = await renew({ status: "canceled" });
+      expect(ended.message).to.include("new checkout");
+      expect(ended.data.paymentRequired).to.equal(false);
+      expect(await models.Transaction.countDocuments({})).to.equal(0);
+      paddle.subscriptions.get.rejects(new Error("down"));
+      await api.post("/renew-subscription").expect(500);
+    });
+
+    it("starts only once the provider confirms the payment", async () => {
+      await models.User.updateOne(
+        { _id: caller._id },
+        { $unset: { paddle_customer_id: "" } },
+      );
+      const create = () =>
+        api
+          .post("/create-subscription")
+          .send({ items: [{ priceId: "pri_standard", quantity: 1 }] })
+          .expect(201);
+      const { body } = await create();
+      expect(body.data).to.include({
+        transactionId: "txn_new",
+        status: "pending",
+        checkoutUrl: "https://pay.example.com/1",
+      });
+      expect(await record("txn_new")).to.include({
+        status: "pending",
+        amount: 50,
+      });
+      let user = await userDoc();
+      expect(user.subscriptionTier).to.equal("Free");
+      expect(user.subscriptionStatus).to.not.equal("active");
+      expect(user).to.not.have.property("currentSubscriptionId");
+
+      const paid = { id: "txn_new", customerId: "ctm_new" };
+      await send(event("transaction.payment_failed", paid)).expect(200);
+      expect((await record("txn_new")).status).to.equal("failed");
+      await send(event("transaction.completed", paid)).expect(200);
+      expect((await record("txn_new")).status).to.equal("completed");
+      user = await userDoc();
+      expect(user).to.include({
+        subscriptionTier: "Standard",
+        subscriptionStatus: "active",
+        currentSubscriptionId: "sub_1",
+      });
+      expect(await models.Transaction.countDocuments({})).to.equal(1);
+
+      // The next one uses the same customer.
+      paddle.transactions.create.resolves({ id: "txn_next" });
+      const next = await create();
+      expect(next.body.data.checkoutUrl).to.equal(null);
+      expect(paddle.customers.create.callCount).to.equal(1);
+      expect(paddle.transactions.create.lastCall.args[0].customerId).to.equal(
+        "ctm_new",
+      );
     });
 
     it("has its status read from the provider", async () => {

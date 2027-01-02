@@ -709,7 +709,7 @@ const transactions = {
         const status = result.status ? result.status : httpStatus.OK;
         return res.status(status).json({
           success: true,
-          message: "Subscription renewed successfully",
+          message: result.message,
           data: result.data,
         });
       } else if (result.success === false) {

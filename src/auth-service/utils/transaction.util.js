@@ -68,6 +68,16 @@ const paddleForbiddenResponse = async (error, operation, tenant) => {
   };
 };
 
+// Events that a later event about the same transaction replaces. Any other
+// event about a recorded transaction is a repeat.
+const REPLACEABLE_EVENTS = {
+  "transaction.completed": [
+    "transaction.created",
+    "transaction.payment_failed",
+  ],
+  "transaction.payment_failed": ["transaction.created"],
+};
+
 /**
  * Determine subscription tier from a completed Paddle transaction.
  * Priority: Paddle price ID > customData.tier (set at checkout) > amount fallback.
@@ -189,20 +199,21 @@ const transactions = {
       };
 
       // A payment can succeed after a failed attempt at the same transaction.
-      // The record of the failed attempt then becomes the completed payment.
-      if (paddleEventData.type === "transaction.completed") {
-        const completed = await TransactionModel(tenant).findOneAndUpdate(
+      // The record of the earlier event then becomes the completed payment.
+      const replaceable = REPLACEABLE_EVENTS[paddleEventData.type];
+      if (replaceable) {
+        const updated = await TransactionModel(tenant).findOneAndUpdate(
           {
             paddle_transaction_id: paddleEventData.id,
-            paddle_event_type: "transaction.payment_failed",
+            paddle_event_type: { $in: replaceable },
           },
           { $set: creationBody },
           { new: true },
         );
-        if (completed) {
+        if (updated) {
           return {
             success: true,
-            data: completed,
+            data: updated,
             message: "Transaction recorded successfully",
             status: httpStatus.OK,
           };
@@ -880,9 +891,7 @@ const transactions = {
       ) {
         const alreadyRecorded = await TransactionModel(tenant).exists({
           paddle_transaction_id: normalizedTransaction.id,
-          ...(event.eventType === "transaction.completed" && {
-            paddle_event_type: { $ne: "transaction.payment_failed" },
-          }),
+          paddle_event_type: { $nin: REPLACEABLE_EVENTS[event.eventType] },
         });
         if (alreadyRecorded) {
           logger.info(
@@ -1002,12 +1011,23 @@ const transactions = {
       // Ensure customer exists in Paddle
       let customerId = subscriptionData.customerId;
       if (!customerId) {
+        const savedUser = await UserModel("airqo")
+          .findById(user._id)
+          .select("paddle_customer_id")
+          .lean();
+        customerId = savedUser && savedUser.paddle_customer_id;
+      }
+      if (!customerId) {
         try {
           const customer = await paddleClient.customers.create({
             email: user.email,
             name: user.firstName || user.lastName,
           });
           customerId = customer.id;
+          // The payment event finds the user by this id.
+          await UserModel("airqo").findByIdAndUpdate(user._id, {
+            $set: { paddle_customer_id: customerId },
+          });
         } catch (error) {
           logger.error(
             `Unable to generate Paddle customer -- ${stringify(error)}`,
@@ -1033,15 +1053,16 @@ const transactions = {
       const subscriptionTransaction =
         await paddleClient.transactions.create(transactionData);
 
-      // Record transaction in local database
+      // Nothing is paid yet. The payment event from Paddle completes this
+      // record and gives the user the plan.
       const transactionRecord = await TransactionModel("airqo").register({
         paddle_transaction_id: subscriptionTransaction.id,
-        paddle_event_type: "transaction.completed",
+        paddle_event_type: "transaction.created",
         user_id: user._id,
         paddle_customer_id: customerId,
         amount: (parseFloat(subscriptionTransaction.details?.totals?.total) || 0) / 100,
         currency: transactionData.currency,
-        status: "completed",
+        status: "pending",
         payment_method: subscriptionTransaction.paymentMethod,
         items: transactionData.items,
         metadata: {
@@ -1050,19 +1071,13 @@ const transactions = {
         },
       });
 
-      // Optionally update user subscription status
-      await UserModel("airqo").findByIdAndUpdate(user._id, {
-        $set: {
-          subscriptionStatus: "active",
-          currentSubscriptionId: subscriptionTransaction.id,
-        },
-      });
-
       return {
         success: true,
         data: {
           transactionId: subscriptionTransaction.id,
           localTransactionId: transactionRecord.data._id,
+          status: "pending",
+          checkoutUrl: subscriptionTransaction.checkout?.url || null,
         },
         status: httpStatus.CREATED,
       };
@@ -1167,10 +1182,15 @@ const transactions = {
   manualSubscriptionRenewal: async (request, next) => {
     if (!isPaddleConfigured) return PADDLE_NOT_CONFIGURED;
     try {
-      const user = request.user;
       const { tenant } = request.query;
+      // The sign-in token can be older than the payment that set the
+      // subscription, so read the user again.
+      const user = await UserModel(tenant)
+        .findById(request.user._id)
+        .select("currentSubscriptionId")
+        .lean();
 
-      if (!user.currentSubscriptionId) {
+      if (!user || !user.currentSubscriptionId) {
         return {
           success: false,
           message: "No active subscription found to renew",
@@ -1179,64 +1199,45 @@ const transactions = {
         };
       }
 
-      // Fetch current subscription details from Paddle to populate the local renewal record
-      const renewalTransaction = await paddleClient.subscriptions.get(
+      // Paddle charges for the renewal and reports the payment through the
+      // webhook. Only the real status is stored here, never a payment.
+      const subscription = await paddleClient.subscriptions.get(
         user.currentSubscriptionId,
       );
+      const { status } = subscription;
+      const isActive = ["active", "trialing"].includes(status);
+      const endsAt = subscription.currentBillingPeriod?.endsAt;
+      const newExpiryDate = endsAt ? new Date(endsAt) : null;
 
-      // Prefer Paddle's authoritative period end date; fall back to a
-      // calendar offset from now if the subscription doesn't have one yet.
-      const paddleEndsAt = renewalTransaction?.currentBillingPeriod?.endsAt;
-      const newExpiryDate = paddleEndsAt
-        ? new Date(paddleEndsAt)
-        : (() => {
-            const d = new Date();
-            const billingCycle =
-              user.currentPlanDetails?.billingCycle || "monthly";
-            d.setDate(d.getDate() + (billingCycle === "annual" ? 365 : 30));
-            return d;
-          })();
-
-      const transactionRecord = await TransactionModel(tenant).register({
-        paddle_transaction_id: `manual_renewal_${Date.now()}_${user._id}`,
-        paddle_event_type: "transaction.completed",
-        user_id: user._id,
-        paddle_customer_id: renewalTransaction.customerId || "unknown",
-        amount: (parseFloat(renewalTransaction.items?.[0]?.price?.unitPrice?.amount) || 0) / 100,
-        currency:
-          renewalTransaction.items?.[0]?.price?.unitPrice?.currencyCode ||
-          "USD",
-        status: "completed",
-        description: "Manual subscription renewal",
-        transaction_type: "subscription_renewal",
-      });
-
-      if (!transactionRecord.success || !transactionRecord.data) {
-        return {
-          success: false,
-          message: "Failed to record renewal transaction",
-          errors: transactionRecord.errors || {
-            message: "Transaction registration returned no data",
-          },
-          status: transactionRecord.status || httpStatus.INTERNAL_SERVER_ERROR,
-        };
-      }
-
-      await UserModel("airqo").findByIdAndUpdate(user._id, {
+      await UserModel(tenant).findByIdAndUpdate(user._id, {
         $set: {
-          subscriptionStatus: "active",
-          lastRenewalDate: new Date(),
-          nextBillingDate: newExpiryDate,
+          subscriptionStatus: status,
           lastSubscriptionCheck: new Date(),
+          ...(isActive && newExpiryDate && { nextBillingDate: newExpiryDate }),
         },
       });
 
+      const messages = {
+        past_due:
+          "A payment is due. Update the payment details to renew the subscription",
+        paused: "The subscription is paused and will not renew",
+        canceled: "The subscription has ended. Start a new checkout to subscribe",
+      };
+
       return {
         success: true,
-        message: "Subscription renewed successfully",
+        message: isActive
+          ? "The subscription is active and renews automatically"
+          : messages[status] || "The subscription has not been renewed",
         data: {
           newExpiryDate,
-          transactionId: transactionRecord.data.paddle_transaction_id,
+          transactionId: null,
+          subscriptionStatus: status,
+          paymentRequired: status === "past_due",
+          updatePaymentUrl:
+            (status === "past_due" &&
+              subscription.managementUrls?.updatePaymentMethod) ||
+            null,
         },
         status: httpStatus.OK,
       };
