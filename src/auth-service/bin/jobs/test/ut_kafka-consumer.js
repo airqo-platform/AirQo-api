@@ -115,6 +115,32 @@ describe("Kafka Consumer", () => {
     expect(consumerStub.run.calledOnce).to.be.true;
   });
 
+  it("blocks an address in a blacklisted range, reading the ranges only once", async () => {
+    const pages = [[{ range: "41.75.0.0/16" }, { range: "nonsense" }], [{ range: "3.4.5.6" }], []];
+    const query = { limit: sinon.stub().callsFake(async () => pages.shift()) };
+    for (const step of ["sort", "select", "lean", "skip"]) query[step] = sinon.stub().returns(query);
+    const find = sinon.stub().returns(query);
+    const updateOne = sinon.stub().resolves();
+    kafkaConsumer = proxyquire("../kafka-consumer", {
+      kafkajs: { Kafka: function () { return kafkaStub; } },
+      log4js: { getLogger: () => loggerStub },
+      "@models/BlacklistedIPRange": () => ({ find }),
+      "@models/BlacklistedIP": () => ({ updateOne }),
+    });
+    consumerStub.run.callsFake(async ({ eachMessage }) => {
+      for (const ip of ["41.75.1.1", "41.76.1.1", "3.4.5.6", "3.4.5.6x"]) {
+        await eachMessage({ topic: "ip-address", message: { value: JSON.stringify({ ip }) } });
+      }
+    });
+
+    await kafkaConsumer();
+
+    expect(updateOne.args.map(([filter]) => filter.ip)).to.deep.equal(["41.75.1.1", "3.4.5.6"]);
+    expect(find.callCount).to.equal(3);
+    expect(loggerInfoStub.calledWithMatch("updated with 3 ranges")).to.equal(true);
+    expect(loggerErrorStub.called).to.equal(false);
+  });
+
   it("should handle Kafka connection errors", async () => {
     const connectionError = new Error("Kafka connection error");
     consumerStub.connect.rejects(connectionError);

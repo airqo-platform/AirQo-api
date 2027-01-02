@@ -11,7 +11,7 @@ const net = require("net");
 const BlacklistedIPRangeModel = require("@models/BlacklistedIPRange");
 const BlacklistedIPModel = require("@models/BlacklistedIP");
 const UserModel = require("@models/User");
-const rangeCheck = require("ip-range-check");
+const { IpRangeSet } = require("@utils/common/ip-range-set.util");
 const asyncRetry = require("async-retry");
 const mongoose = require("mongoose");
 const isEmpty = require("is-empty");
@@ -25,7 +25,7 @@ const {
   extractErrorsFromRequest,
 } = require("@utils/shared");
 
-let cachedBlacklistedRanges = [];
+let cachedBlacklistedRanges = new IpRangeSet();
 let cacheLastUpdated = null;
 const CACHE_TTL = 15 * 60 * 1000; // 15 minutes
 let rangesFetchInFlight = null;
@@ -143,7 +143,8 @@ const getBlacklistedRanges = async () => {
   }
   // Singleflight refresh
   rangesFetchInFlight = (async () => {
-    let allRanges = [];
+    const allRanges = new IpRangeSet();
+    let total = 0;
     let pageNumber = 1;
     const limit = 1000;
     try {
@@ -158,20 +159,21 @@ const getBlacklistedRanges = async () => {
         if (ranges.length === 0) {
           break;
         }
-        for (const r of ranges) allRanges.push(r.range);
+        for (const r of ranges) allRanges.add(r.range);
+        total += ranges.length;
         pageNumber++;
       }
       cachedBlacklistedRanges = allRanges;
       cacheLastUpdated = Date.now();
       logger.info(
-        `Blacklisted IP ranges cache updated with ${allRanges.length} ranges.`
+        `Blacklisted IP ranges cache updated with ${total} ranges.`
       );
       return cachedBlacklistedRanges;
     } catch (error) {
       logger.error(
         `Failed to fetch blacklisted IP ranges from DB: ${error.message}`
       );
-      return cachedBlacklistedRanges || [];
+      return cachedBlacklistedRanges;
     } finally {
       rangesFetchInFlight = null;
     }
@@ -191,10 +193,7 @@ const operationForBlacklistedIPs = async (messageData) => {
     // Get ranges from cache or DB
     const blacklistedRanges = await getBlacklistedRanges();
 
-    const ipIsBlacklisted =
-      blacklistedRanges.length > 0 && rangeCheck(ip, blacklistedRanges);
-
-    if (ipIsBlacklisted) {
+    if (blacklistedRanges.has(ip)) {
       logger.info("💪💪 IP is in a blacklisted range. Blacklisting...");
       const filter = { ip };
       const update = { $setOnInsert: { ip } };
