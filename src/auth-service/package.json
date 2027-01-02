@@ -4,8 +4,8 @@
   "private": true,
   "main": "./bin",
   "scripts": {
-    "start": "NODE_ENV=production node ./bin",
-    "stage": "NODE_ENV=staging node ./bin",
+    "start": "NODE_ENV=production node --max-old-space-size=650 ./bin",
+    "stage": "NODE_ENV=staging node --max-old-space-size=650 ./bin",
     "dev": "cross-env NODE_ENV=development nodemon --trace-warnings ./bin",
     "dev-mac": "NODE_ENV=development nodemon --trace-warnings ./bin",
     "stage-mac": "NODE_ENV=staging nodemon ./bin",
