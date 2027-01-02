@@ -128,6 +128,7 @@ describe("feedback and user reports", function () {
     for (const [name, _id] of created.splice(0)) {
       await models[name].collection.deleteOne({ _id });
     }
+    await models.Subscription.collection.deleteMany({});
   });
 
   it("keeps the staff pages for system admins", async () => {
@@ -426,6 +427,75 @@ describe("feedback and user reports", function () {
           expect(b.subscribed).to.equal(false);
         }),
     );
+
+    [
+      "fix-email-casing",
+      "fix-email-casing-all-collections",
+    ].forEach((cleanupType) =>
+      it(`changes one of two accounts with the same email (${cleanupType})`, async () => {
+        // In different capitals, so that only one can become lower case.
+        const twice = [`Ab${email}`, `AB${email}`];
+        for (const address of twice) {
+          await insertUser({ email: address });
+          await insert("Subscription", {
+            email: address,
+            notifications: { email: false },
+          });
+        }
+        await insertUser({ email: `C${email}` });
+        const count = (name, address) =>
+          models[name].collection.countDocuments({ email: address });
+
+        const { body } = await api
+          .post("/admin/cleanup")
+          .send({ cleanupType, dryRun: false })
+          .expect(200);
+        const { usersFixed } = body.data || body.details[0];
+        expect(usersFixed).to.equal(2);
+        expect(await count("User", `c${email}`)).to.equal(1);
+        expect(await count("User", `ab${email}`)).to.equal(1);
+        // The account that kept its email kept its choices too.
+        for (const address of twice) {
+          expect(await count("Subscription", address)).to.equal(
+            await count("User", address),
+          );
+        }
+      }),
+    );
+
+    it("reports an account it could not change, and goes on", async () => {
+      const failing = await insertUser({ email: `A${email}` });
+      await insertUser({ email: `B${email}` });
+      await insert("Subscription", {
+        email: `A${email}`,
+        notifications: { email: false },
+      });
+      const { collection } = models.User;
+      const update = collection.updateOne.bind(collection);
+      sinon
+        .stub(collection, "updateOne")
+        .callsFake((filter, ...rest) =>
+          `${filter._id}` === `${failing._id}`
+            ? Promise.reject(new Error("not saved"))
+            : update(filter, ...rest),
+        );
+      const { body } = await api
+        .post("/admin/cleanup")
+        .send({
+          cleanupType: "fix-email-casing-all-collections",
+          dryRun: false,
+        })
+        .expect(500);
+      expect(body.success).to.equal(false);
+      expect(body.totalFixed).to.equal(1);
+      expect(body.details[0].errors).to.deep.equal([
+        { id: `${failing._id}`, error: "not saved" },
+      ]);
+      const kept = await models.Subscription.collection.findOne({
+        email: `A${email}`,
+      });
+      expect(kept.notifications.email).to.equal(false);
+    });
 
     it("adds people with an approved request to their group", async () => {
       const key = `${id()}`;

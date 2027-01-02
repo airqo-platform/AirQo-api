@@ -352,30 +352,32 @@ const computeMonthRangeStart = (referenceDate, monthsBack) => {
 
 // Notification choices are kept by email, so they move with it. If there are
 // already choices under the lower-case email, anything turned off stays off.
-const lowerCaseSubscription = async (tenant, email) => {
+// The old ones are deleted last, so that they stay if the account can't change.
+const lowerCaseUserEmail = async (tenant, { _id, email }) => {
   const subscriptions = SubscriptionModel(tenant).collection;
   const lowerCaseEmail = email.toLowerCase();
   const old = await subscriptions.findOne({ email });
-  if (!old) return;
-
-  const current = await subscriptions.findOne({ email: lowerCaseEmail });
-  if (!current) {
-    await subscriptions.updateOne(
-      { _id: old._id },
-      { $set: { email: lowerCaseEmail } },
-    );
-    return;
+  if (old) {
+    const current = await subscriptions.findOne({ email: lowerCaseEmail });
+    const turnedOff = {};
+    if (old.subscribed === false) turnedOff.subscribed = false;
+    Object.entries(old.notifications || {}).forEach(([type, allowed]) => {
+      if (allowed === false) turnedOff[`notifications.${type}`] = false;
+    });
+    if (!current) {
+      const { _id: _oldId, ...choices } = old;
+      await subscriptions.insertOne({ ...choices, email: lowerCaseEmail });
+    } else if (!isEmpty(turnedOff)) {
+      await subscriptions.updateOne({ _id: current._id }, { $set: turnedOff });
+    }
   }
 
-  const turnedOff = {};
-  if (old.subscribed === false) turnedOff.subscribed = false;
-  Object.entries(old.notifications || {}).forEach(([type, allowed]) => {
-    if (allowed === false) turnedOff[`notifications.${type}`] = false;
-  });
-  if (!isEmpty(turnedOff)) {
-    await subscriptions.updateOne({ _id: current._id }, { $set: turnedOff });
-  }
-  await subscriptions.deleteOne({ _id: old._id });
+  // Directly, because the user model ignores changes to an email.
+  await UserModel(tenant).collection.updateOne(
+    { _id },
+    { $set: { email: lowerCaseEmail } },
+  );
+  if (old) await subscriptions.deleteOne({ _id: old._id });
 };
 
 // A new account as it may be sent back: never with its password hash.
@@ -7854,13 +7856,7 @@ const createUserModule = {
 
         try {
           if (!dryRun) {
-            // First, so that a failure leaves the account for the next run.
-            await lowerCaseSubscription(tenant, user.email);
-            // Directly, because the user model ignores changes to an email.
-            await UserModel(tenant).collection.updateOne(
-              { _id: user._id },
-              { $set: { email: user.email.toLowerCase() } },
-            );
+            await lowerCaseUserEmail(tenant, user);
           }
 
           summary.usersFixed++;
@@ -7903,7 +7899,7 @@ const createUserModule = {
           collection.field,
           dryRun,
           collection.model === "User"
-            ? (email) => lowerCaseSubscription(tenant, email)
+            ? (user) => lowerCaseUserEmail(tenant, user)
             : undefined,
         );
 
@@ -7922,10 +7918,15 @@ const createUserModule = {
       }
     }
 
+    const failed = summary.details.some(
+      ({ error, errors }) => error || !isEmpty(errors),
+    );
     return {
-      success: true,
-      message: "Email casing cleanup completed.",
-      status: httpStatus.OK,
+      success: !failed,
+      message: failed
+        ? "Email casing cleanup completed, but some changes failed. See the details."
+        : "Email casing cleanup completed.",
+      status: failed ? httpStatus.INTERNAL_SERVER_ERROR : httpStatus.OK,
       ...summary,
     };
   },
@@ -7934,17 +7935,21 @@ const createUserModule = {
     Model,
     fieldName,
     dryRun,
-    beforeChange = async () => {},
+    changeEmail = (doc) =>
+      Model.collection.updateOne(
+        { _id: doc._id },
+        { $set: { [fieldName]: doc[fieldName].toLowerCase() } },
+      ),
   ) => {
     const filter = {};
     filter[fieldName] = { $regex: /[A-Z]/ };
 
     const docs = await Model.find(filter).lean();
     let fixed = 0;
+    const errors = [];
 
     for (const doc of docs) {
-      const originalEmail = doc[fieldName];
-      const lowercaseEmail = originalEmail.toLowerCase();
+      const lowercaseEmail = doc[fieldName].toLowerCase();
 
       // Check for conflicts
       const conflictFilter = {};
@@ -7954,13 +7959,12 @@ const createUserModule = {
       const existingDoc = await Model.findOne(conflictFilter).lean();
 
       if (!existingDoc && !dryRun) {
-        await beforeChange(originalEmail);
-        // Directly, because the user model ignores changes to an email.
-        await Model.collection.updateOne(
-          { _id: doc._id },
-          { $set: { [fieldName]: lowercaseEmail } },
-        );
-        fixed++;
+        try {
+          await changeEmail(doc);
+          fixed++;
+        } catch (error) {
+          errors.push({ id: doc._id, error: error.message });
+        }
       }
     }
 
@@ -7968,6 +7972,7 @@ const createUserModule = {
       totalChecked: docs.length,
       usersFixed: fixed,
       fieldName,
+      errors,
     };
   },
 };
