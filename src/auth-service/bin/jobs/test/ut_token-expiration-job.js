@@ -137,6 +137,23 @@ describe("token-expiration-job: sendAlertsForExpiringTokens", () => {
     expect(recipientsEmailed).to.deep.equal(["user-near-expiry@example.com"]);
   });
 
+  it("still reminds everyone else when some tokens have no owner", async () => {
+    const tokens = Array.from({ length: 150 }, (_, i) => tokenFor(4, i));
+    delete tokens[3].user;
+    tokens[120].user = {};
+    getExpiringTokensStub.callsFake(async ({ skip, days }) => ({
+      success: true,
+      data: days === 5 ? tokens.slice(skip, skip + 100) : [],
+    }));
+
+    await sendAlertsForExpiringTokens();
+
+    const reminded = expiringTokenStub.getCalls().map((call) => call.args[0].email);
+    expect(reminded).to.have.length(148);
+    expect(reminded).to.include("user-149@example.com");
+    expect(reminded).to.not.include(undefined);
+  });
+
   it("continues to the next threshold when one lookup fails", async () => {
     getExpiringTokensStub.restore();
     getExpiringTokensStub = sinon

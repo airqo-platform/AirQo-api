@@ -549,6 +549,17 @@ describe("email.msgs", () => {
       expect(result).to.not.include("<x>");
     });
 
+    it("counts the tokens without an owner, or says that they could not be counted", () => {
+      const result = msgs.bypassReportDigest({ ownerlessTokens: { total: 7, working: 4, used: 2 } });
+      expect(result).to.include("<strong>7</strong> unexpired token(s) have no owner");
+      expect(result).to.include("4 of them still work, and 2 of those were used");
+      expect(result).to.include("<li><strong>7</strong> token(s) without an owner</li>");
+      for (const ownerlessTokens of [undefined, { total: 0, working: 0, used: 0 }]) {
+        expect(msgs.bypassReportDigest({ ownerlessTokens })).to.not.include("owner").and.not.include("could not be loaded");
+      }
+      expect(msgs.bypassReportDigest({ ownerlessTokens: null })).to.include("could not be loaded");
+    });
+
     it("identifies each client by name, ID and owner, but not a network", () => {
       const who = { client_id: "c42", owner_email: "<o>@example.com" };
       const event = { count: 3, last_at: new Date(), label: "Refused", type: "plan_limit_refused" };
