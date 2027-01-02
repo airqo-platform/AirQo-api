@@ -15,7 +15,7 @@ describe("accounts and subscriptions", function () {
   // Built here so that no credential is written in the code.
   const password = `Test${id()}`.slice(0, 20) + "1";
   const models = {};
-  let api, caller, mailer, mailchimp, email, answers;
+  let api, caller, mailer, mailchimp, email, answers, clock;
 
   const insertUser = async (fields) => {
     const _id = id();
@@ -112,6 +112,8 @@ describe("accounts and subscriptions", function () {
   });
 
   afterEach(async () => {
+    if (clock) clock.restore();
+    clock = null;
     sinon.restore();
     await models.User.collection.deleteMany({ email: /@example\.com$/ });
     await models.Subscription.collection.deleteMany({});
@@ -153,6 +155,9 @@ describe("accounts and subscriptions", function () {
     });
 
     it("refuses more than 3 requests in a minute for the same email", async () => {
+      // Within one minute, because requests are counted per clock minute.
+      const now = Math.floor(Date.now() / 60000) * 60000 + 30000;
+      clock = sinon.useFakeTimers({ now, toFake: ["Date"] });
       for (let request = 1; request <= 3; request += 1) {
         await api.post("/").send(signUp()).expect(200);
         await models.User.deleteOne({ email });

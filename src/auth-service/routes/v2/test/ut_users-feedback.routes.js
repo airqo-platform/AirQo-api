@@ -64,6 +64,7 @@ describe("feedback and user reports", function () {
       "Group",
       "Feedback",
       "EmailQueue",
+      "Subscription",
       "AccessRequest",
     ].forEach((name) => {
       const model = require(`@models/${name}`);
@@ -384,6 +385,47 @@ describe("feedback and user reports", function () {
       const user = await models.User.collection.findOne({ _id });
       expect(user.email).to.equal(`a${email}`);
     });
+
+    ["fix-email-casing", "fix-email-casing-all-collections"].forEach(
+      (cleanupType) =>
+        it(`keeps what people turned off (${cleanupType})`, async () => {
+          const off = { email: false, sms: true };
+          const address = (letter) => `${letter}${email}`;
+          for (const letter of ["A", "B"]) {
+            await insertUser({ email: address(letter) });
+            await insert("Subscription", {
+              email: address(letter),
+              subscribed: letter === "A",
+              notifications: off,
+            });
+          }
+          // B also has newer choices, under the lower-case email.
+          await insert("Subscription", {
+            email: address("b"),
+            subscribed: true,
+            notifications: { email: true, sms: false },
+          });
+          const clean = (dryRun) =>
+            api
+              .post("/admin/cleanup")
+              .send({ cleanupType, dryRun })
+              .expect(200);
+          const choices = (letter) =>
+            models.Subscription.collection
+              .find({ email: address(letter) })
+              .toArray();
+
+          await clean(true);
+          expect(await choices("A")).to.have.length(1);
+          await clean(false);
+          expect([...(await choices("A")), ...(await choices("B"))]).to.eql([]);
+          const [a] = await choices("a");
+          expect(a.notifications).to.deep.equal(off);
+          const [b] = await choices("b");
+          expect(b.notifications).to.deep.equal({ email: false, sms: false });
+          expect(b.subscribed).to.equal(false);
+        }),
+    );
 
     it("adds people with an approved request to their group", async () => {
       const key = `${id()}`;

@@ -350,6 +350,34 @@ const computeMonthRangeStart = (referenceDate, monthsBack) => {
   return start;
 };
 
+// Notification choices are kept by email, so they move with it. If there are
+// already choices under the lower-case email, anything turned off stays off.
+const lowerCaseSubscription = async (tenant, email) => {
+  const subscriptions = SubscriptionModel(tenant).collection;
+  const lowerCaseEmail = email.toLowerCase();
+  const old = await subscriptions.findOne({ email });
+  if (!old) return;
+
+  const current = await subscriptions.findOne({ email: lowerCaseEmail });
+  if (!current) {
+    await subscriptions.updateOne(
+      { _id: old._id },
+      { $set: { email: lowerCaseEmail } },
+    );
+    return;
+  }
+
+  const turnedOff = {};
+  if (old.subscribed === false) turnedOff.subscribed = false;
+  Object.entries(old.notifications || {}).forEach(([type, allowed]) => {
+    if (allowed === false) turnedOff[`notifications.${type}`] = false;
+  });
+  if (!isEmpty(turnedOff)) {
+    await subscriptions.updateOne({ _id: current._id }, { $set: turnedOff });
+  }
+  await subscriptions.deleteOne({ _id: old._id });
+};
+
 // A new account as it may be sent back: never with its password hash.
 const withoutPassword = (user) => {
   const { password: _hash, ...rest } = user || {};
@@ -2574,8 +2602,9 @@ const createUserModule = {
       const { tenant } = request.query;
       const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
       // The whole calendar month two months before this one.
-      const startOfTwoMonthsAgo = computeMonthRangeStart(new Date(), 3);
-      const startOfLastMonth = computeMonthRangeStart(new Date(), 2);
+      const now = new Date();
+      const startOfTwoMonthsAgo = computeMonthRangeStart(now, 3);
+      const startOfLastMonth = computeMonthRangeStart(now, 2);
 
       const aggregationPipeline = [
         {
@@ -7825,6 +7854,8 @@ const createUserModule = {
 
         try {
           if (!dryRun) {
+            // First, so that a failure leaves the account for the next run.
+            await lowerCaseSubscription(tenant, user.email);
             // Directly, because the user model ignores changes to an email.
             await UserModel(tenant).collection.updateOne(
               { _id: user._id },
@@ -7871,6 +7902,9 @@ const createUserModule = {
           Model(tenant),
           collection.field,
           dryRun,
+          collection.model === "User"
+            ? (email) => lowerCaseSubscription(tenant, email)
+            : undefined,
         );
 
         summary.collectionsProcessed++;
@@ -7896,7 +7930,12 @@ const createUserModule = {
     };
   },
 
-  _fixEmailCasingForCollection: async (Model, fieldName, dryRun) => {
+  _fixEmailCasingForCollection: async (
+    Model,
+    fieldName,
+    dryRun,
+    beforeChange = async () => {},
+  ) => {
     const filter = {};
     filter[fieldName] = { $regex: /[A-Z]/ };
 
@@ -7915,6 +7954,7 @@ const createUserModule = {
       const existingDoc = await Model.findOne(conflictFilter).lean();
 
       if (!existingDoc && !dryRun) {
+        await beforeChange(originalEmail);
         // Directly, because the user model ignores changes to an email.
         await Model.collection.updateOne(
           { _id: doc._id },
