@@ -26,6 +26,7 @@ const TransactionSchema = new Schema(
     paddle_event_type: {
       type: String,
       enum: [
+        "transaction.created",
         "transaction.completed",
         "transaction.payment_succeeded",
         "transaction.payment_failed",
@@ -74,9 +75,11 @@ const TransactionSchema = new Schema(
         "failed",
         "refunded",
         "partially_refunded",
+        "cancelled",
       ],
       default: "pending",
     },
+    cancelledAt: { type: Date },
 
     // Optional additional fields
     description: { type: String },

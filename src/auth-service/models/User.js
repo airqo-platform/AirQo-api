@@ -320,7 +320,15 @@ const UserSchema = new Schema(
     },
     subscriptionStatus: {
       type: String,
-      enum: ["inactive", "active", "past_due", "cancelled"],
+      enum: [
+        "inactive",
+        "active",
+        "trialing",
+        "past_due",
+        "paused",
+        "canceled", // as Paddle spells it
+        "cancelled",
+      ],
       default: "inactive",
     },
     currentSubscriptionId: {

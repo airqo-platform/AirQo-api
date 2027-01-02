@@ -60,11 +60,15 @@ describe("transactions.cancelSubscription", () => {
     // local const, so stubbing a method on it affects the SUT directly.
     paddleStub = sinon
       .stub(paddleConfig.paddleClient.subscriptions, "cancel")
-      .resolves({ id: mockSubscriptionId, status: "cancelled" });
+      .resolves({ id: mockSubscriptionId, status: "canceled" });
+    // Without a paid period, Paddle ends the subscription at once.
+    sinon
+      .stub(paddleConfig.paddleClient.subscriptions, "get")
+      .resolves({ id: mockSubscriptionId, status: "past_due" });
 
     const UserModel = require("@models/User");
     UserModelStub = sinon
-      .stub(UserModel("airqo"), "findByIdAndUpdate")
+      .stub(UserModel("airqo"), "findOneAndUpdate")
       .resolves({});
 
     const ClientModel = require("@models/Client");

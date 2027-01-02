@@ -535,7 +535,10 @@ const transactions = {
         return;
       }
 
-      const subscriptionId = req.user?.currentSubscriptionId;
+      const subscriptionId = await transactionsUtil.findSubscriptionId(
+        req.user._id,
+        "airqo"
+      );
       if (!subscriptionId) {
         return res.status(httpStatus.BAD_REQUEST).json({
           success: false,
@@ -709,7 +712,7 @@ const transactions = {
         const status = result.status ? result.status : httpStatus.OK;
         return res.status(status).json({
           success: true,
-          message: "Subscription renewed successfully",
+          message: result.message,
           data: result.data,
         });
       } else if (result.success === false) {
