@@ -1,0 +1,28 @@
+name: predict-openapi
+
+on:
+  pull_request:
+    paths: ["src/predict/**", ".github/workflows/predict-openapi.yml"]
+  push:
+    branches: [staging]
+    paths: ["src/predict/**", ".github/workflows/predict-openapi.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  openapi:
+    uses: ./.github/workflows/python-openapi.yml
+    with:
+      service: predict
+      python-version: "3.10"
+      requirements: api/requirements.txt
+      # Nothing connects to the database. The address only names the driver that
+      # is installed, since SQLAlchemy 2.1 expects another one by default.
+      generate: >-
+        cd api &&
+        POSTGRES_CONNECTION_URL=postgresql+psycopg2://localhost/none
+        python ../../../.github/scripts/flask_openapi.py app:application
+        --title "AirQo Predict API"
+    secrets:
+      APIDOG_ACCESS_TOKEN: ${{ secrets.APIDOG_ACCESS_TOKEN }}
