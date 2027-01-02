@@ -50,6 +50,10 @@ const SECURITY_EVENTS = {
   missing_client_request: {
     label: "Request rejected because the token's client no longer exists",
   },
+  ownerless_token_blocked: {
+    label:
+      "Request from a flagged IP address refused, using a token whose owner's account no longer exists",
+  },
   bot_ip_blocked: {
     label: "IP address blocked for automated, bot-like requests",
     unit: "network",
@@ -375,6 +379,55 @@ const listOverPlan = async (exemptClients, tenant = "airqo") => {
 };
 
 /**
+ * Counts the unexpired tokens whose owner can't be found, because the account
+ * or the client was deleted. `working` are those still accepted: their client
+ * exists, is active, and the token isn't suspended. `used` are the working ones
+ * with calls in the last seven full UTC days.
+ */
+const countOwnerlessTokens = async (tenant = "airqo") => {
+  const tokens = await AccessTokenModel(tenant)
+    .find({ expires: { $gt: new Date() } })
+    .select("client_id request_pattern.auto_suspended")
+    .lean();
+  const clients = await ClientModel(tenant)
+    .find({ _id: { $in: tokens.map((t) => t.client_id).filter(Boolean) } })
+    .select("user_id isActive")
+    .lean();
+  const owners = await UserModel(tenant)
+    .find({ _id: { $in: clients.map((c) => c.user_id).filter(Boolean) } })
+    .select("_id")
+    .lean();
+  const ownerIds = new Set(owners.map((u) => String(u._id)));
+  const clientMap = new Map(clients.map((c) => [String(c._id), c]));
+  const clientOf = (token) => clientMap.get(String(token.client_id));
+
+  const ownerless = tokens.filter((token) => {
+    const client = clientOf(token);
+    return !client || !ownerIds.has(String(client.user_id));
+  });
+  const working = ownerless.filter(
+    (token) =>
+      (clientOf(token) || {}).isActive &&
+      !(token.request_pattern && token.request_pattern.auto_suspended),
+  );
+  const usedClients =
+    working.length === 0
+      ? []
+      : await ApiKeyUsageDailyModel(tenant).distinct("client_id", {
+          tenant,
+          day: { $in: lastSevenDays() },
+          client_id: { $in: working.map((t) => t.client_id) },
+          calls: { $gt: 0 },
+        });
+  const usedIds = new Set(usedClients.map(String));
+  return {
+    total: ownerless.length,
+    working: working.length,
+    used: working.filter((t) => usedIds.has(String(t.client_id))).length,
+  };
+};
+
+/**
  * Clears exemptions granted to a client's previous owner. They stop applying
  * the moment the client changes hands (see ownedBy); this tidies the record,
  * counts it for the weekly report, and keeps the notice of any that had
@@ -520,6 +573,7 @@ module.exports = {
   clearSecurityEvents,
   listIpSpread,
   listOverPlan,
+  countOwnerlessTokens,
   listExemptClients,
   clientBypasses,
   endFormerOwnerExemptions,

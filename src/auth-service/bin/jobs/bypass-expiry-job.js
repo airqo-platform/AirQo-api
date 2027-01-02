@@ -305,6 +305,10 @@ const sendWeeklyBypassDigest = async (tenant = "airqo") => {
   const overPlan = exemptClients && await clientExemptionUtil
     .listOverPlan(exemptClients, tenant)
     .catch(unavailable("usage above plan limits"));
+  // Informative only too: nothing happens to these tokens because of it.
+  const ownerlessTokens = await clientExemptionUtil
+    .countOwnerlessTokens(tenant)
+    .catch(unavailable("tokens without an owner"));
   // Marking our own services as internal is a standing setting, not a security
   // bypass to review, so on its own it doesn't call for a report.
   const isBypass = (b) => b.type !== "internal_service";
@@ -330,6 +334,7 @@ const sendWeeklyBypassDigest = async (tenant = "airqo") => {
     events,
     ipSpread,
     overPlan,
+    ownerlessTokens,
   });
   if (!result || result.success === false) {
     // The events stay recorded, so the next report includes them.

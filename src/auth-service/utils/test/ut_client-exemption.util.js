@@ -142,6 +142,56 @@ describe("client-level security exemptions", function () {
     });
   });
 
+  describe("a token whose owner's account was deleted", () => {
+    let token, logger;
+    beforeEach(async () => {
+      await createToken(asOwner());
+      ({ token } = await tokenDoc());
+      await UserModel("airqo").deleteMany({ _id: owner._id });
+      logger = { info: sinon.stub(), warn: sinon.stub(), error: sinon.stub() };
+      tokenUtil.__set__("logger", logger);
+      mailer.expiredToken = sinon.stub().resolves({ success: true });
+    });
+
+    it("is refused from a flagged IP and counted for the weekly report, without being suspended", async () => {
+      for (let i = 0; i < 4; i++) expect((await verify(token)).status).to.equal(401);
+      const saved = await until(async () => {
+        const event = await tally("ownerless_token_blocked");
+        return event && event.count === 4 && event;
+      });
+      expect(saved.last_detail).to.equal(`token=...${token.slice(-4)} ip=${BLOCKED_IP}`);
+      expect(((await tokenDoc()).request_pattern || {}).auto_suspended).to.not.equal(true);
+      expect(mailer.autoSuspendedToken.called).to.equal(false);
+      expect(logger.error.called).to.equal(false);
+      expect(JSON.stringify(logger.info.args)).to.not.include(token);
+    });
+
+    it("is refused once expired, without an email or an error for each request", async () => {
+      await AccessTokenModel("airqo").collection.updateOne({ token }, { $set: { expires: new Date(Date.now() - DAY) } });
+      expect((await verify(token, "41.1.1.1")).status).to.equal(401);
+      expect(mailer.expiredToken.called).to.equal(false);
+      expect(logger.error.called).to.equal(false);
+    });
+  });
+
+  it("tells the owner of an expired token once, without logging the token", async () => {
+    await createToken(asOwner());
+    const { token } = await tokenDoc();
+    const logger = { info: sinon.stub(), warn: sinon.stub(), error: sinon.stub() };
+    tokenUtil.__set__("logger", logger);
+    mailer.expiredToken = sinon.stub().resolves({ success: true });
+    await AccessTokenModel("airqo").collection.updateOne({ token }, { $set: { expires: new Date(Date.now() - DAY) } });
+    // Stubbed because in the full suite the owner can be in another database.
+    sinon.stub(AccessTokenModel("airqo"), "list").callsFake(async () => ({
+      success: true,
+      data: [{ ...(await tokenDoc()), user: owner }],
+    }));
+    for (let i = 0; i < 2; i++) expect((await verify(token, "41.1.1.1")).status).to.equal(401);
+    expect(mailer.expiredToken.callCount).to.equal(1);
+    expect(mailer.expiredToken.firstCall.args[0]).to.include({ email: owner.email, token });
+    expect(JSON.stringify(logger.info.args)).to.not.include(token);
+  });
+
   describe("compromise detection", () => {
     // Reports the token as over the unique-IP threshold. The log model and the
     // owner lookup are stubbed because other suites alter state they share.
@@ -804,6 +854,55 @@ describe("client-level security exemptions", function () {
           job.__set__("clientExemptionUtil", { ...exemption, listExemptClients: sinon.stub().rejects(new Error("down")) });
           await job.sendWeeklyBypassDigest("airqo");
           expect(sent()).to.include({ exemptClients: null, overPlan: null });
+        });
+      });
+
+      describe("tokens without an owner", () => {
+        const add = async (name, clientFields, tokenFields = {}) => {
+          const clientId = newId();
+          if (clientFields) {
+            await ClientModel("airqo").create({ _id: clientId, user_id: newId(), name, isActive: true, ...clientFields });
+          }
+          await AccessTokenModel("airqo").collection.insertOne({
+            client_id: clientId, name, token: `${name}-${clientId}`, expires: new Date(Date.now() + DAY), ...tokenFields,
+          });
+          return clientId;
+        };
+        const use = (clientId, ago) =>
+          ApiKeyUsageDailyModel("airqo").create({
+            tenant: "airqo", client_id: clientId, calls: 5,
+            day: new Date(Date.now() - ago * DAY).toISOString().slice(0, 10), expireAt: new Date(Date.now() + DAY),
+          });
+
+        it("counts them, those that still work, and those in use", async () => {
+          await createToken(asOwner());
+          await use(client._id, 1);
+          expect(await exemption.countOwnerlessTokens()).to.deep.equal({ total: 0, working: 0, used: 0 });
+          const inUse = await add("used", {});
+          await use(inUse, 1);
+          await use(inUse, 2);
+          await use(await add("earlier", {}), 9);
+          await add("inactive", { isActive: false });
+          await add("suspended", {}, { request_pattern: { auto_suspended: true } });
+          await add("no-client", null);
+          await add("expired", {}, { expires: new Date(Date.now() - DAY) });
+          expect(await exemption.countOwnerlessTokens()).to.deep.equal({ total: 5, working: 2, used: 1 });
+        });
+
+        it("adds the counts to the report, but doesn't send one just for them", async () => {
+          await add("left", {});
+          await job.sendWeeklyBypassDigest("airqo");
+          expect(mailer.bypassReportDigest.called).to.equal(false);
+          await exemption.recordSecurityEvent("bot_ip_blocked", "41.75", "x");
+          await job.sendWeeklyBypassDigest("airqo");
+          expect(sent().ownerlessTokens).to.deep.equal({ total: 1, working: 1, used: 0 });
+        });
+
+        it("still sends the report when they can't be counted", async () => {
+          await exemption.recordSecurityEvent("bot_ip_blocked", "41.75", "x");
+          job.__set__("clientExemptionUtil", { ...exemption, countOwnerlessTokens: sinon.stub().rejects(new Error("down")) });
+          await job.sendWeeklyBypassDigest("airqo");
+          expect(sent().ownerlessTokens).to.equal(null);
         });
       });
 

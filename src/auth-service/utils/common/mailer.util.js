@@ -2896,6 +2896,7 @@ const mailer = {
         events: params.events,
         ipSpread: params.ipSpread,
         overPlan: params.overPlan,
+        ownerlessTokens: params.ownerlessTokens,
       }),
     {
       maxAlertsPerDay: 1,

@@ -912,17 +912,14 @@ const isIPBlacklistedHelper = async (
               `🐛🐛 Internal Server Error -- unable to find the expired token's user details -- MATCHES: ${tokenResponseLength} -- CLIENT_IP: ${ip}`,
             );
           } else {
-            const {
-              user: { email, firstName, lastName },
-              token,
-              name,
-              expires,
-              expiredEmailSent,
-            } = tokenDetails;
+            const { user, token, name, expires, expiredEmailSent } =
+              tokenDetails;
+            const { email, firstName, lastName } = user || {};
 
-            if (!expiredEmailSent) {
+            // Without an email the owner's account was deleted: nobody to tell.
+            if (email && !expiredEmailSent) {
               logger.info(
-                `🚨🚨 An AirQo API Access Token is expired -- TOKEN: ${token} -- TOKEN_DESCRIPTION: ${name} -- EMAIL: ${email} -- FIRST_NAME: ${firstName} -- LAST_NAME: ${lastName}`,
+                `🚨🚨 An AirQo API Access Token is expired -- TOKEN_SUFFIX: ...${token.slice(-4)} -- TOKEN_DESCRIPTION: ${name} -- EMAIL: ${email} -- FIRST_NAME: ${firstName} -- LAST_NAME: ${lastName}`,
               );
               const emailResponse = await mailer.expiredToken(
                 {
@@ -961,7 +958,7 @@ const isIPBlacklistedHelper = async (
     } else if (isBlockedByCidr) {
       // Matched an admin-managed ASN/CIDR block (data-center, VPN, Tor range).
       logger.info(
-        `🚫 Request blocked by ASN/CIDR rule — IP: ${ip} TOKEN: ${token}`
+        `🚫 Request blocked by ASN/CIDR rule — IP: ${ip} TOKEN_SUFFIX: ...${token.slice(-4)}`
       );
       return "IP_BLOCKED";
     } else if (blacklistedIpPrefixes.includes(ipPrefix)) {
@@ -990,7 +987,7 @@ const isIPBlacklistedHelper = async (
       return false;
     } else if (blacklistedIP) {
       logger.info(
-        `🚨🚨 An AirQo API Access Token is compromised -- TOKEN: ${token} -- TOKEN_DESCRIPTION: ${name} -- CLIENT_IP: ${ip} `,
+        `🚨🚨 An AirQo API Access Token is compromised -- TOKEN_SUFFIX: ...${token.slice(-4)} -- TOKEN_DESCRIPTION: ${name} -- CLIENT_IP: ${ip} `,
       );
 
       try {
@@ -1000,11 +997,20 @@ const isIPBlacklistedHelper = async (
           next,
         );
 
-        if (listTokenResponse.success && listTokenResponse.data.length === 1) {
-          const {
-            user: { email, firstName, lastName },
-          } = listTokenResponse.data[0];
+        const found =
+          listTokenResponse.success && listTokenResponse.data.length === 1;
+        const { email, firstName, lastName } =
+          (found && listTokenResponse.data[0].user) || {};
 
+        if (found && !email) {
+          // The owner's account was deleted, so there is nobody to send the
+          // daily summary to. Counted for the weekly report; never throws.
+          recordSecurityEvent(
+            "ownerless_token_blocked",
+            client_id,
+            `token=...${token.slice(-4)} ip=${ip}`,
+          );
+        } else if (found) {
           // Log the compromise event for daily summary
           const tokenHash = crypto
             .createHash("sha256")
@@ -1161,7 +1167,7 @@ const isIPBlacklistedHelper = async (
         }
       } catch (error) {
         logger.error(
-          `🐛🐛 Internal Server Error while processing compromised token alert for token ${token} and IP ${ip}: ${error.message}`,
+          `🐛🐛 Internal Server Error while processing compromised token alert for token ...${token.slice(-4)} and IP ${ip}: ${error.message}`,
         );
       }
 
