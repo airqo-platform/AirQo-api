@@ -174,6 +174,14 @@ Readings for those devices are keyed by registry device id rather than a ThingSp
 | `GET` | `/api/v1/firmware/{id}/download` | Download firmware binary |
 | `DELETE` | `/api/v1/firmware/{id}` | Delete firmware version |
 
+#### Device access (`/api/v1/device-access`)
+Called by devices themselves. On staging, the gateway lets this path through without a sign-in or API token. Production's gateway does not yet, so requests there also need an AirQo API token. On both, Beacon checks every request: the device sends its number (ThingSpeak channel ID) in `X-Device-Number` and its read key in `X-Device-Key`, and only gets answers about itself. A wrong key and an unknown device both get 401; repeated failures get 429 with `Retry-After`. Add new device routes to this router so they get the same check.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/v1/device-access/firmware` | The firmware assigned to this device (its target firmware), or null |
+| `GET` | `/api/v1/device-access/firmware/download` | Download that firmware. `file_type` is `bin`, `hex` or `bootloader`; 409 if `firmware_version` is no longer the assigned one |
+
 #### Data Management (`/api/v1/data`)
 | Method | Endpoint | Description |
 |--------|----------|-------------|

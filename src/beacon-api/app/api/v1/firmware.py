@@ -74,6 +74,37 @@ def parse_range_header(range_header: Optional[str], file_size: int) -> Optional[
     except (ValueError, TypeError):
         return None
 
+def read_firmware_file(
+    db: Session, firmware_id: uuid_pkg.UUID, file_type: str, range_header: Optional[str]
+) -> tuple[bytes, int, Optional[int], Optional[int]]:
+    """
+    Read a firmware file, or only the part a Range header asks for.
+
+    Returns the bytes, the size of the whole file, and the first and last byte
+    of the part (None, None for the whole file).
+    """
+    range_start, range_end = None, None
+    if range_header:
+        file_size = crud_firmware.get_firmware_file_size(
+            db=db,
+            firmware_id=firmware_id,
+            file_type=file_type,
+            bucket_name=settings.GCS_BUCKET_NAME
+        )
+        range_result = parse_range_header(range_header, file_size)
+        if range_result:
+            range_start, range_end = range_result
+    
+    file_data, file_size, _, range_start, range_end = crud_firmware.download_firmware_file(
+        db=db,
+        firmware_id=firmware_id,
+        file_type=file_type,
+        bucket_name=settings.GCS_BUCKET_NAME,
+        range_start=range_start,
+        range_end=range_end
+    )
+    return file_data, file_size, range_start, range_end
+
 @router.post("/upload", response_model=FirmwareRead)
 async def upload_firmware(
     firmware_version: str = Form(..., description="Firmware version (e.g., 1.0.0)"),
@@ -207,27 +238,6 @@ def download_firmware_file(
         firmware = crud_firmware.get(db=db, id=firmware_uuid)
         if not firmware:
             raise HTTPException(status_code=404, detail="Firmware not found.")
-        
-        file_data, file_size, blob_path, _, _ = crud_firmware.download_firmware_file(
-            db=db,
-            firmware_id=firmware_uuid,
-            file_type=file_type,
-            bucket_name=settings.GCS_BUCKET_NAME
-        )
-        
-        range_result = parse_range_header(range_header, file_size)
-        if range_result:
-            range_start, range_end = range_result
-            file_data, file_size, blob_path, range_start, range_end = crud_firmware.download_firmware_file(
-                db=db,
-                firmware_id=firmware_uuid,
-                file_type=file_type,
-                bucket_name=settings.GCS_BUCKET_NAME,
-                range_start=range_start,
-                range_end=range_end
-            )
-        else:
-            range_start, range_end = None, None
     else:
         firmware = crud_firmware.get_by_version(db=db, firmware_version=firmware_version)
         if not firmware:
@@ -235,27 +245,10 @@ def download_firmware_file(
                 status_code=404,
                 detail=f"Firmware version {firmware_version} not found."
             )
-        
-        file_data, file_size, blob_path, _, _ = crud_firmware.download_firmware_file_by_version(
-            db=db,
-            firmware_version=firmware_version,
-            file_type=file_type,
-            bucket_name=settings.GCS_BUCKET_NAME
-        )
-        
-        range_result = parse_range_header(range_header, file_size)
-        if range_result:
-            range_start, range_end = range_result
-            file_data, file_size, blob_path, range_start, range_end = crud_firmware.download_firmware_file_by_version(
-                db=db,
-                firmware_version=firmware_version,
-                file_type=file_type,
-                bucket_name=settings.GCS_BUCKET_NAME,
-                range_start=range_start,
-                range_end=range_end
-            )
-        else:
-            range_start, range_end = None, None
+    
+    file_data, file_size, range_start, range_end = read_firmware_file(
+        db, firmware.id, file_type, range_header
+    )
     
     filename = f"{firmware.firmware_version}.{file_type if file_type != 'bootloader' else 'hex'}"
     
@@ -326,7 +319,6 @@ def download_firmware_file_by_id(
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid firmware_id format. Must be UUID.")
     
-    # Get firmware first to check file size
     firmware = crud_firmware.get(db=db, id=firmware_uuid)
     if not firmware:
         raise HTTPException(status_code=404, detail="Firmware not found.")
@@ -334,29 +326,11 @@ def download_firmware_file_by_id(
     # Parse Range header if present
     range_header = request.headers.get("range")
     
-    # First call to get file size
-    file_data, file_size, blob_path, _, _ = crud_firmware.download_firmware_file(
-        db=db,
-        firmware_id=firmware_uuid,
-        file_type=file_type,
-        bucket_name=settings.GCS_BUCKET_NAME
+    file_data, file_size, range_start, range_end = read_firmware_file(
+        db, firmware_uuid, file_type, range_header
     )
     
-    # Parse range after we know file size
-    range_result = parse_range_header(range_header, file_size)
-    
-    if range_result:
-        range_start, range_end = range_result
-        # Download with range
-        file_data, file_size, blob_path, range_start, range_end = crud_firmware.download_firmware_file(
-            db=db,
-            firmware_id=firmware_uuid,
-            file_type=file_type,
-            bucket_name=settings.GCS_BUCKET_NAME,
-            range_start=range_start,
-            range_end=range_end
-        )
-        
+    if range_start is not None and range_end is not None:
         # Prepare response for partial content
         status_code = 206
         headers = {

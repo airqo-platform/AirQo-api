@@ -6,6 +6,11 @@
 
 ## [Unreleased]
 
+### Feature: Devices get their assigned firmware with their own key
+
+- **Routes under `/device-access`** that devices call themselves, sending their number (`X-Device-Number`) and read key (`X-Device-Key`): `GET /device-access/firmware` (the firmware assigned to the device) and `GET /device-access/firmware/download` (that file). Wrong keys are limited per device number and per address.
+- **Fix: firmware downloads in parts** (`Range`) on every firmware download route returned one byte more than asked for, and read the whole file from storage for each part. They now return and read exactly the part asked for.
+
 ### Feature: Next steps and data impact on diagnosed issues
 
 Fleet Health and Network Health in Beacon now read as a care plan: what to do next and what a finding means for the data, rather than a list of faults. The state and severity codes are unchanged.
