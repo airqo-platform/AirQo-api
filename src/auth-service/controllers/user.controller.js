@@ -1,5 +1,6 @@
 const httpStatus = require("http-status");
 const userUtil = require("@utils/user.util");
+const { emailOfCode } = require("@middleware/short-code-attempts");
 const {
   HttpError,
   extractErrorsFromRequest,
@@ -1039,7 +1040,7 @@ const userController = {
         : req.query.tenant;
 
       const result = await userUtil.resetPassword(
-        { token, password, tenant, revokeSessions },
+        { token, password, tenant, revokeSessions, email: emailOfCode(req) },
         next,
       );
       if (result) {

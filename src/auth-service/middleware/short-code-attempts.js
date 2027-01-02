@@ -1,5 +1,5 @@
 // Limits attempts at the short numeric codes sent by email. They are entered
-// without signing in, so nothing else says whose code is being tried.
+// without signing in, so only an email sent with the code says whose it is.
 const httpStatus = require("http-status");
 const log4js = require("log4js");
 const constants = require("@config/constants");
@@ -15,15 +15,34 @@ const logger = log4js.getLogger(
 );
 
 const HOUR_MS = 60 * 60 * 1000;
-// Attempts per hour. The one for everybody holds even if the address changes.
+// Attempts per hour. Those without an email share one count, which holds even
+// if the address changes.
+const PER_EMAIL = { limit: 10, windowMs: HOUR_MS, failClosed: true };
 const PER_ADDRESS = { limit: 20, windowMs: HOUR_MS, failClosed: true };
 const FOR_EVERYBODY = { limit: 100, windowMs: HOUR_MS, failClosed: true };
 
 /**
+ * The email sent with a code, or null. An endpoint that counts attempts by this
+ * email must only accept a code that belongs to it.
+ */
+const emailOfCode = (req) => {
+  const email = req.body && req.body.email;
+  return typeof email === "string" && email.trim()
+    ? email.trim().toLowerCase()
+    : null;
+};
+
+/**
  * @param {string} action - what the code is for; each has its own counts
  * @param {(req: object) => any} codeOf - reads the code from the request
+ * @param {{ byEmail?: boolean }} options - byEmail: the endpoint checks that the
+ * code belongs to the email, if one is sent
  */
-const limitShortCodeAttempts = (action, codeOf) => async (req, res, next) => {
+const limitShortCodeAttempts = (
+  action,
+  codeOf,
+  { byEmail = false } = {},
+) => async (req, res, next) => {
   try {
     const code = codeOf(req);
     if (code === undefined || code === null) return next();
@@ -49,20 +68,23 @@ const limitShortCodeAttempts = (action, codeOf) => async (req, res, next) => {
           `${action}_address`,
           PER_ADDRESS,
         );
-    // Attempts refused here do not use up those of everybody else.
-    const ofEverybody =
+    const email = byEmail ? emailOfCode(req) : null;
+    // Attempts refused for their address do not use up those of other people.
+    const ofCode =
       ofAddress.allowed &&
-      (await dbRateLimiter(tenant, "everybody", action, FOR_EVERYBODY));
-    if (ofEverybody.allowed) return next();
+      (email
+        ? await dbRateLimiter(tenant, email, `${action}_email`, PER_EMAIL)
+        : await dbRateLimiter(tenant, "everybody", action, FOR_EVERYBODY));
+    if (ofCode.allowed) return next();
 
-    if (ofAddress.allowed) {
+    if (ofAddress.allowed && !email) {
       const isFirstToday = await opsAlertDeduplicator.shouldAlert(
         `${action}_attempts`,
         { tenant, ttlSeconds: 24 * 60 * 60 },
       );
       if (isFirstToday) {
         logger.error(
-          `Unusual number of attempts (${action}): more than ${FOR_EVERYBODY.limit} in an hour. New ones are refused until the next hour.`,
+          `Unusual number of attempts (${action}): more than ${FOR_EVERYBODY.limit} without an email in an hour. New ones are refused until the next hour.`,
         );
       }
     }
@@ -76,4 +98,4 @@ const limitShortCodeAttempts = (action, codeOf) => async (req, res, next) => {
   }
 };
 
-module.exports = { limitShortCodeAttempts };
+module.exports = { limitShortCodeAttempts, emailOfCode };
