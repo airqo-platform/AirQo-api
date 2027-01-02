@@ -1020,6 +1020,60 @@ describe("token util", () => {
       rewireToken.__set__("postProcessing", origPostProcessing);
     });
 
+    describe("sending IP addresses to be checked", () => {
+      const names = ["kafka", "ipProducer", "ipProducerRetryAt", "blacklistQueue"];
+      let saved, producer, kafka;
+      const publish = (ip) => rewireToken.__get__("publishIpCheck")(ip);
+
+      beforeEach(() => {
+        saved = names.map((name) => [name, rewireToken.__get__(name)]);
+        producer = {
+          connect: sinon.stub().resolves(),
+          send: sinon.stub().resolves(),
+          disconnect: sinon.stub().resolves(),
+        };
+        kafka = { producer: sinon.stub().returns(producer) };
+        rewireToken.__set__({ kafka, ipProducer: null, ipProducerRetryAt: 0 });
+      });
+      afterEach(() => {
+        saved.forEach(([name, value]) => rewireToken.__set__(name, value));
+      });
+
+      it("uses one connection for all of them", async () => {
+        for (const ip of ["41.1.1.1", "41.1.1.2", "41.1.1.3"]) await publish(ip);
+        expect(kafka.producer.callCount).to.equal(1);
+        expect(producer.connect.callCount).to.equal(1);
+        expect(producer.disconnect.called).to.equal(false);
+        expect(producer.send.args.map(([m]) => [m.topic, JSON.parse(m.messages[0].value).ip])).to.deep.equal([
+          ["ip-address", "41.1.1.1"], ["ip-address", "41.1.1.2"], ["ip-address", "41.1.1.3"],
+        ]);
+      });
+
+      for (const step of ["connect", "send"]) {
+        it(`pauses for a minute when it can't ${step}, then connects again`, async () => {
+          producer[step].onCall(0).rejects(new Error("down"));
+          producer.disconnect.onCall(0).rejects(new Error("down"));
+          await publish("41.1.1.1");
+          await publish("41.1.1.2");
+          expect(producer.connect.callCount).to.equal(1);
+          expect(producer.disconnect.callCount).to.equal(1);
+          expect(rewireToken.__get__("ipProducerRetryAt")).to.be.closeTo(Date.now() + 60 * 1000, 5000);
+          rewireToken.__set__("ipProducerRetryAt", Date.now());
+          await publish("41.1.1.3");
+          expect(producer.connect.callCount).to.equal(2);
+          expect(JSON.parse(producer.send.lastCall.args[0].messages[0].value).ip).to.equal("41.1.1.3");
+        });
+      }
+
+      it("keeps a limited number waiting", () => {
+        let waiting = 998;
+        const queue = { length: () => waiting, push: sinon.stub().callsFake(() => (waiting += 1)) };
+        rewireToken.__set__("blacklistQueue", queue);
+        for (let i = 0; i < 5; i++) rewireToken.__get__("queueIpCheck")("41.1.1.1");
+        expect(queue.push.callCount).to.equal(2);
+      });
+    });
+
     describe("isIPBlacklisted()", () => {
       it("allows an IP on the token's own active client allowlist, overriding blacklist and CIDR blocks", async () => {
         stubIpCheckDeps();

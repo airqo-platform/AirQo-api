@@ -173,7 +173,9 @@ const updatePreferences = async (siteSelectionMethod = "featured") => {
           user_id: { $in: validUserIds },
           group_id: defaultGroupId,
         })
-        .select("_id user_id selected_sites")
+        // One site is enough to know that the list is not empty. Loading the
+        // full lists of every user each hour takes a lot of memory.
+        .select({ user_id: 1, selected_sites: { $slice: 1 } })
         .lean();
 
       const preferencesMap = new Map();

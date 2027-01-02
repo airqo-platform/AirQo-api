@@ -608,34 +608,46 @@ const trampoline = (fn) => {
   return fn;
 };
 
-let blacklistQueue = async.queue(async (task, callback) => {
-  let { ip } = task;
-  logText("we are in the IP range checker.....");
-  // If the IP falls within the range, publish it to the "ip-address" topic
+// One producer shared by all checks: connecting for each one was slow, so
+// checks piled up. kafkajs reconnects by itself when an idle connection closes.
+const IP_PRODUCER_RETRY_MS = 60 * 1000;
+// Checks waiting beyond this are dropped: the address is sent again with its
+// next request, while an unlimited queue uses up memory if Kafka is down.
+const MAX_QUEUED_IP_CHECKS = 1000;
+let ipProducer = null;
+let ipProducerRetryAt = 0;
+
+const publishIpCheck = async (ip) => {
+  if (!ipProducer && Date.now() < ipProducerRetryAt) return;
+  const producer = ipProducer || kafka.producer();
   try {
-    const kafkaProducer = kafka.producer({
-      groupId: constants.UNIQUE_PRODUCER_GROUP,
+    if (!ipProducer) await producer.connect();
+    ipProducer = producer;
+    await producer.send({
+      topic: "ip-address",
+      messages: [{ value: stringify({ ip }) }],
     });
-    await kafkaProducer.connect();
-    try {
-      await kafkaProducer.send({
-        topic: "ip-address",
-        messages: [{ value: stringify({ ip }) }],
-      });
-      logObject(`🤩🤩 Published IP ${ip} to the "ip-address" topic.`);
-    } catch (sendError) {
-      logObject("kafka producer send error", sendError);
-    } finally {
-      await kafkaProducer.disconnect().catch((error) => {
-        logObject("kafka producer disconnect error", error);
-      });
-    }
+    logObject(`🤩🤩 Published IP ${ip} to the "ip-address" topic.`);
   } catch (error) {
-    logObject("error", error);
-  } finally {
-    if (typeof callback === "function") callback();
+    // Start again with a new connection, after a pause.
+    ipProducer = null;
+    ipProducerRetryAt = Date.now() + IP_PRODUCER_RETRY_MS;
+    logObject("kafka producer error", error);
+    await producer.disconnect().catch((disconnectError) => {
+      logObject("kafka producer disconnect error", disconnectError);
+    });
   }
-}, 1); // Limit the number of concurrent tasks to 1
+};
+
+// Publishes each address to the "ip-address" topic, whose consumer checks it
+// against the blacklisted ranges.
+let blacklistQueue = async.queue(async ({ ip }) => publishIpCheck(ip), 1);
+
+const queueIpCheck = (ip) => {
+  if (blacklistQueue.length() < MAX_QUEUED_IP_CHECKS) {
+    blacklistQueue.push({ ip });
+  }
+};
 
 let unknownIPQueue = async.queue(async (task, callback) => {
   let { ip, token, name, client_id, endpoint, day } = task;
@@ -753,7 +765,7 @@ const postProcessing = async ({
   day,
 }) => {
   const prefix = generatePrefix(ip);
-  blacklistQueue.push({ ip });
+  queueIpCheck(ip);
   unknownIPQueue.push({
     ip,
     token,
