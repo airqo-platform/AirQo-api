@@ -1,0 +1,237 @@
+{
+  "base_paths": ["/api/v2/spatial"],
+  "folders": {
+    "active_fires": "active-fires",
+    "categorize_site": "site-context",
+    "source_metadata": "site-context",
+    "polygon_site_location": "site-selection",
+    "site_location": "site-selection",
+    "satellite_prediction": "satellite-prediction"
+  },
+  "operations": {
+    "GET /api/v2/spatial/active_fires/africa": {
+      "summary": "Get active fires in Africa",
+      "description": "Fires that NASA FIRMS detected from satellites, newest first. Without date or hours, only the fires since midnight UTC today are returned.",
+      "parameters": [
+        { "name": "hours", "in": "query", "description": "Only fires of the last hours. If given, date does not set the period.", "schema": {"type": "integer", "minimum": 1, "maximum": 120} },
+        { "name": "date", "in": "query", "description": "Only fires of this day, as YYYY-MM-DD in UTC", "schema": {"type": "string", "format": "date"} },
+        { "name": "day_range", "in": "query", "description": "Days of data to read from NASA. It does not make the returned period longer: use hours for that.", "schema": {"type": "integer", "minimum": 1, "maximum": 5, "default": 1} },
+        { "name": "source", "in": "query", "description": "Satellite product", "schema": {"type": "string", "enum": ["MODIS_NRT", "MODIS_SP", "VIIRS_NOAA20_NRT", "VIIRS_NOAA20_SP", "VIIRS_NOAA21_NRT", "VIIRS_SNPP_NRT", "VIIRS_SNPP_SP"], "default": "VIIRS_NOAA20_NRT"} },
+        { "name": "min_confidence", "in": "query", "description": "Lowest confidence. For VIIRS sources: low, nominal or high. For MODIS sources: a number from 0 to 100.", "schema": {"type": "string"} },
+        { "name": "limit", "in": "query", "description": "Most fires to return. If left out, all are returned.", "schema": {"type": "integer", "minimum": 1} }
+      ],
+      "responses": {
+        "400": { "description": "A parameter is not valid" },
+        "502": { "description": "NASA FIRMS could not be read" },
+        "503": { "description": "The service is not set up to read NASA FIRMS" }
+      }
+    },
+    "GET /api/v2/spatial/categorize_site": {
+      "summary": "Get the category of a location",
+      "description": "Tells what kind of place a location is, from OpenStreetMap data.",
+      "parameters": [
+        { "name": "latitude", "in": "query", "required": true, "description": "Latitude of the location", "schema": {"type": "number", "minimum": -90, "maximum": 90, "example": 0.34762} },
+        { "name": "longitude", "in": "query", "required": true, "description": "Longitude of the location", "schema": {"type": "number", "minimum": -180, "maximum": 180, "example": 32.58253} }
+      ],
+      "responses": { "400": {"description": "The coordinates are missing or not valid"} }
+    },
+    "GET /api/v2/spatial/source_metadata": {
+      "summary": "Get the likely pollution sources at a location",
+      "description": "Estimated from OpenStreetMap data and, unless turned off, Sentinel-2 satellite images. If the images can't be read, the answer is still returned, with the reason in sentinel2_error.",
+      "parameters": [
+        { "name": "latitude", "in": "query", "required": true, "description": "Latitude of the location", "schema": {"type": "number", "minimum": -90, "maximum": 90, "example": 0.34762} },
+        { "name": "longitude", "in": "query", "required": true, "description": "Longitude of the location", "schema": {"type": "number", "minimum": -180, "maximum": 180, "example": 32.58253} },
+        { "name": "include_satellite", "in": "query", "description": "Whether to use satellite images", "schema": {"type": "boolean", "default": true} },
+        { "name": "start_date", "in": "query", "description": "First day of the satellite images, as YYYY-MM-DD", "schema": {"type": "string", "format": "date"} },
+        { "name": "end_date", "in": "query", "description": "Last day of the satellite images, as YYYY-MM-DD. If left out, today.", "schema": {"type": "string", "format": "date"} },
+        { "name": "pollutants", "in": "query", "description": "Names separated by commas. Accepted, but does not change the answer at the moment.", "schema": {"type": "string"} }
+      ],
+      "responses": { "400": {"description": "The coordinates are missing or not valid"} }
+    },
+    "POST /api/v2/spatial/source_metadata/batch": {
+      "summary": "Get the likely pollution sources at several locations",
+      "description": "Works like source_metadata, for up to 100 locations. Locations that fail are listed under failures; the others are still returned.",
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["items"],
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "items": {
+                    "type": "object",
+                    "required": ["latitude", "longitude"],
+                    "properties": {
+                      "id": { "type": "string", "description": "Your own ID, returned as request_id" },
+                      "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+                      "longitude": { "type": "number", "minimum": -180, "maximum": 180 }
+                    }
+                  }
+                },
+                "include_satellite": { "type": "boolean", "default": true, "description": "Whether to use satellite images" },
+                "start_date": { "type": "string", "format": "date", "description": "First day of the satellite images" },
+                "end_date": { "type": "string", "format": "date", "description": "Last day of the satellite images. If left out, today." },
+                "pollutants": { "type": "array", "items": {"type": "string"}, "description": "Accepted, but does not change the answer at the moment" }
+              }
+            },
+            "example": {
+              "items": [
+                { "id": "kampala", "latitude": 0.34762, "longitude": 32.58253 },
+                { "id": "jinja", "latitude": 0.44791, "longitude": 33.20261 }
+              ],
+              "include_satellite": true
+            }
+          }
+        }
+      },
+      "responses": { "400": {"description": "items is missing, empty or longer than 100, or another field is not valid"} }
+    },
+    "POST /api/v2/spatial/polygon_site_location": {
+      "summary": "Suggest sensor sites in a polygon",
+      "description": "Suggests where to place sensors in an area, using roads, buildings, industry and land use from OpenStreetMap.",
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["geometry"],
+              "properties": {
+                "geometry": {
+                  "type": "object",
+                  "description": "A GeoJSON Polygon or MultiPolygon. Points are [longitude, latitude].",
+                  "required": ["coordinates"],
+                  "properties": {
+                    "type": { "type": "string", "enum": ["Polygon", "MultiPolygon"] },
+                    "coordinates": { "type": "array", "items": {} }
+                  }
+                },
+                "config": {
+                  "type": "object",
+                  "description": "Optional settings. What is left out keeps its default.",
+                  "properties": {
+                    "distance": {
+                      "type": "object",
+                      "properties": {
+                        "min_sensor_distance": { "type": "number", "default": 0, "description": "Shortest distance between sensors, in metres" }
+                      }
+                    },
+                    "sensor_density": {
+                      "type": "object",
+                      "properties": {
+                        "max_sensors": { "type": "integer", "default": 200, "description": "Most sensors to suggest" }
+                      }
+                    },
+                    "grid": {
+                      "type": "object",
+                      "properties": {
+                        "exclude_water": { "type": "boolean", "default": true, "description": "Whether to leave out areas with water" }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "example": {
+              "geometry": {
+                "type": "Polygon",
+                "coordinates": [[[32.57, 0.31], [32.6, 0.31], [32.6, 0.34], [32.57, 0.34], [32.57, 0.31]]]
+              },
+              "config": { "distance": {"min_sensor_distance": 500} }
+            }
+          }
+        }
+      },
+      "responses": { "400": {"description": "The geometry or the config is not valid, or the polygon is too small"} }
+    },
+    "POST /api/v2/spatial/site_location": {
+      "summary": "Suggest sensor sites in a polygon (older version)",
+      "description": "Spreads sensors over an area. For new work, use polygon_site_location.",
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["polygon"],
+              "properties": {
+                "polygon": {
+                  "type": "object",
+                  "description": "A GeoJSON Polygon. Points are [longitude, latitude].",
+                  "required": ["coordinates"],
+                  "properties": {
+                    "type": { "type": "string", "enum": ["Polygon"] },
+                    "coordinates": { "type": "array", "items": {} }
+                  }
+                },
+                "must_have_locations": {
+                  "type": "array",
+                  "description": "Places that must get a sensor, as [latitude, longitude]. Those outside the polygon are left out.",
+                  "items": { "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2 }
+                },
+                "num_sensors": { "type": "integer", "minimum": 1, "description": "Sensors to add to must_have_locations. If left out, the number of must_have_locations plus 5." },
+                "min_distance_km": { "type": "number", "default": 3, "description": "Accepted, but sites can still be closer together at the moment" }
+              }
+            },
+            "example": {
+              "polygon": {
+                "type": "Polygon",
+                "coordinates": [[[32.57, 0.31], [32.6, 0.31], [32.6, 0.34], [32.57, 0.34], [32.57, 0.31]]]
+              },
+              "must_have_locations": [[0.32, 32.58]],
+              "num_sensors": 5
+            }
+          }
+        }
+      }
+    },
+    "GET /api/v2/spatial/heatmaps": {
+      "summary": "Get the air quality heatmaps of all cities",
+      "description": "Each city has its image, as a base64 PNG, and the bounds to place it on a map."
+    },
+    "GET /api/v2/spatial/heatmaps/{id}": {
+      "summary": "Get the air quality heatmap of a city",
+      "description": "Returns the image, as a base64 PNG, and the bounds to place it on a map.",
+      "parameters": [
+        { "name": "id", "in": "path", "required": true, "description": "ID of the grid of the city, as returned by heatmaps", "schema": {"type": "string"} }
+      ],
+      "responses": {
+        "400": { "description": "The image could not be made" },
+        "404": { "description": "The city was not found, or has no predictions" }
+      }
+    },
+    "POST /api/v2/spatial/satellite_prediction": {
+      "summary": "Predict PM2.5 at a location from satellite images",
+      "description": "Give either timestamp, for one day, or starttime and endtime, for up to 30 days. The results are model estimates, not measurements.",
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["latitude", "longitude"],
+              "properties": {
+                "latitude": { "type": "number", "minimum": -90, "maximum": 90 },
+                "longitude": { "type": "number", "minimum": -180, "maximum": 180 },
+                "timestamp": { "type": "string", "description": "The day to predict, as an ISO date or time. Not in the future." },
+                "starttime": { "type": "string", "description": "First day to predict. Needs endtime." },
+                "endtime": { "type": "string", "description": "Last day to predict. Needs starttime. Not in the future." }
+              }
+            },
+            "example": { "latitude": 0.34762, "longitude": 32.58253, "timestamp": "2026-12-01" }
+          }
+        }
+      },
+      "responses": {
+        "400": { "description": "The coordinates or dates are missing or not valid" },
+        "422": { "description": "The data needed for a prediction is not available for the period" },
+        "503": { "description": "The model or the satellite data is not available, or a date is in the future" }
+      }
+    }
+  }
+}

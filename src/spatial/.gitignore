@@ -30,3 +30,4 @@ cache/
 .DS_Store
 
 *json
+!openapi.config.json

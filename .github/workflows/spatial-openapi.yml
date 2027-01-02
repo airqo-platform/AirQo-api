@@ -1,0 +1,23 @@
+name: spatial-openapi
+
+on:
+  pull_request:
+    paths: ["src/spatial/**", ".github/workflows/spatial-openapi.yml"]
+  push:
+    branches: [staging]
+    paths: ["src/spatial/**", ".github/workflows/spatial-openapi.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  openapi:
+    uses: ./.github/workflows/python-openapi.yml
+    with:
+      service: spatial
+      python-version: "3.11"
+      generate: >-
+        python ../../.github/scripts/flask_openapi.py app:app
+        --title "AirQo Spatial API"
+    secrets:
+      APIDOG_ACCESS_TOKEN: ${{ secrets.APIDOG_ACCESS_TOKEN }}
