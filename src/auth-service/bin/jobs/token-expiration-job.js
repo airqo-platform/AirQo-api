@@ -28,7 +28,15 @@ const minDaysFor = (days) => {
   return nextSmaller !== undefined ? nextSmaller : 0;
 };
 
-async function sendEmailsInBatches(tokens, days, batchSize = 100) {
+async function sendEmailsInBatches(allTokens, days, batchSize = 100) {
+  // The account or client behind a token may have been deleted, which leaves
+  // nobody to remind. The weekly security report counts these tokens.
+  const tokens = allTokens.filter((token) => token.user && token.user.email);
+  if (tokens.length < allTokens.length) {
+    logger.info(
+      `${allTokens.length - tokens.length} token(s) without an owner skipped in the ${days}-day expiry reminders`,
+    );
+  }
   for (let i = 0; i < tokens.length; i += batchSize) {
     const batch = tokens.slice(i, i + batchSize);
     const emailPromises = batch.map(async (token) => {

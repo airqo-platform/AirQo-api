@@ -989,6 +989,7 @@ module.exports = {
     events = [],
     ipSpread = [],
     overPlan = [],
+    ownerlessTokens = {},
   } = {}) => {
     const today = new Date().toLocaleDateString("en-US", {
       weekday: "long",
@@ -1075,6 +1076,15 @@ module.exports = {
         </p>
         <ul>${overPlanRows}${moreOverPlan > 0 ? `<li>and ${moreOverPlan} more client(s)</li>` : ""}</ul>`
       : "";
+    const ownerless = ownerlessTokens || {};
+    const ownerlessSection = ownerless.total
+      ? `
+        <p>
+          <strong>${ownerless.total}</strong> unexpired token(s) have no owner, because the account or the
+          client was deleted. ${ownerless.working} of them still work, and ${ownerless.used} of those were used
+          in the last 7 days. Nothing was changed: they stop working when they expire.
+        </p>`
+      : "";
     const activitySection =
       (eventRows || spreadRows
         ? `
@@ -1087,7 +1097,8 @@ module.exports = {
         <ul>${refusalRows}</ul>`
         : "") +
       overPlanSection +
-      (events === null || ipSpread === null || overPlan === null
+      ownerlessSection +
+      ([events, ipSpread, overPlan, ownerlessTokens].includes(null)
         ? "<p><strong>Some activity statistics could not be loaded.</strong></p>"
         : "");
 
@@ -1143,6 +1154,7 @@ module.exports = {
       [countEvents((e) => !isRefusal(e)), "security event(s)"],
       [countEvents(isRefusal), "request(s) refused at a request limit"],
       [(overPlan || []).length, "client(s) above their plan's limit, which is not enforced yet"],
+      [ownerless.total || 0, "token(s) without an owner"],
     ]
       .filter(([count]) => count > 0)
       .map(([count, text]) => `<li><strong>${count}</strong> ${text}</li>`)
