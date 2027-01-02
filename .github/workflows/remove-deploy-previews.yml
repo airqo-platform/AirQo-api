@@ -21,8 +21,6 @@ jobs:
       remove_preview__device_registry: ${{ steps.check_files.outputs.remove_preview__device_registry }} # device registry
       remove_preview__beacon_api: ${{ steps.check_files.outputs.remove_preview__beacon_api }} # beacon
       remove_preview__predict: ${{ steps.check_files.outputs.remove_preview__predict }} # predict
-      remove_preview__meta_data: ${{ steps.check_files.outputs.remove_preview__meta_data }} # meta-data
-      remove_preview__view: ${{ steps.check_files.outputs.remove_preview__view }} # view
       remove_preview__calibrate: ${{ steps.check_files.outputs.remove_preview__calibrate }} # calibrate
       remove_preview__spatial: ${{ steps.check_files.outputs.remove_preview__spatial }} #spatial
       remove_preview__website: ${{ steps.check_files.outputs.remove_preview__website }} #website
@@ -48,8 +46,6 @@ jobs:
           echo "remove_preview__device_registry=false" >>$GITHUB_OUTPUT
           echo "remove_preview__beacon_api=false" >>$GITHUB_OUTPUT
           echo "remove_preview__predict=false" >>$GITHUB_OUTPUT
-          echo "remove_preview__meta_data=false" >>$GITHUB_OUTPUT
-          echo "remove_preview__view=false" >>$GITHUB_OUTPUT
           echo "remove_preview__calibrate=false" >>$GITHUB_OUTPUT 
           echo "remove_preview__spatial=false" >>$GITHUB_OUTPUT 
           echo "remove_preview__website=false" >>$GITHUB_OUTPUT 
@@ -73,14 +69,6 @@ jobs:
               echo "remove_preview__predict=true" >>$GITHUB_OUTPUT
             fi
 
-            if [[ $file == src/meta-data/* ]]; then
-              echo "remove_preview__meta_data=true" >>$GITHUB_OUTPUT
-            fi
-
-            if [[ $file == src/view/* ]]; then
-              echo "remove_preview__view=true" >>$GITHUB_OUTPUT
-            fi
-            
             if [[ $file == src/calibrate/* ]]; then
               echo "remove_preview__calibrate=true" >>$GITHUB_OUTPUT
             fi     
@@ -180,50 +168,6 @@ jobs:
       - name: Delete PR deploy preview
         run: |-
           gcloud run services delete ${{ needs.branch-name.outputs.lowercase }}-predict-service-preview \
-            --region=${{ secrets.REGION }} \
-            --quiet
-
-  ### meta-data ###
-  meta-data:
-    name: remove-preview-meta-data
-    needs: [check, branch-name]
-    if: needs.check.outputs.remove_preview__meta_data == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Google Auth
-        id: auth
-        uses: google-github-actions/auth@v1.1.1
-        with:
-          credentials_json: "${{ secrets.GCP_SA_CREDENTIALS }}"
-
-      - name: Setup Cloud SDK
-        uses: "google-github-actions/setup-gcloud@v1.1.1"
-
-      - name: Delete PR deploy preview
-        run: |-
-          gcloud run services delete ${{ needs.branch-name.outputs.lowercase }}-meta-data-preview \
-            --region=${{ secrets.REGION }} \
-            --quiet
-
-  ### view  ###
-  view:
-    name: remove-preview--view
-    needs: [check, branch-name]
-    if: needs.check.outputs.remove_preview__view == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Google Auth
-        id: auth
-        uses: google-github-actions/auth@v1.1.1
-        with:
-          credentials_json: "${{ secrets.GCP_SA_CREDENTIALS }}"
-
-      - name: Setup Cloud SDK
-        uses: "google-github-actions/setup-gcloud@v1.1.1"
-
-      - name: Delete PR deploy preview
-        run: |-
-          gcloud run services delete ${{ needs.branch-name.outputs.lowercase }}-view-preview \
             --region=${{ secrets.REGION }} \
             --quiet
 

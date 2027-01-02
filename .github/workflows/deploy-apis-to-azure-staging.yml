@@ -47,8 +47,6 @@ jobs:
       run_analytics: ${{ steps.check_files.outputs.run_analytics }}
       run_beacon_api: ${{ steps.check_files.outputs.run_beacon_api }}
       run_predict: ${{ steps.check_files.outputs.run_predict }}
-      run_meta_data: ${{ steps.check_files.outputs.run_meta_data }}
-      run_view: ${{ steps.check_files.outputs.run_view }}
       run_calibrate: ${{ steps.check_files.outputs.run_calibrate }}
       run_workflows: ${{ steps.check_files.outputs.run_workflows }}
       run_spatial: ${{ steps.check_files.outputs.run_spatial }}
@@ -73,7 +71,7 @@ jobs:
           git diff --name-only "$BEFORE" "$SHA" > files.txt
           cat files.txt
 
-          for key in run_auth_service run_device_registry run_analytics run_beacon_api run_predict run_meta_data run_view run_calibrate run_workflows run_spatial run_website_api run_nginx run_redis; do
+          for key in run_auth_service run_device_registry run_analytics run_beacon_api run_predict run_calibrate run_workflows run_spatial run_website_api run_nginx run_redis; do
             echo "${key}=false" >> "$GITHUB_OUTPUT"
           done
 
@@ -85,8 +83,6 @@ jobs:
               src/analytics/*|k8s/analytics/*)                 echo "run_analytics=true" >> "$GITHUB_OUTPUT" ;;
               src/beacon-api/*|k8s/beacon-api/*)               echo "run_beacon_api=true" >> "$GITHUB_OUTPUT" ;;
               src/predict/*|k8s/predict/*)                     echo "run_predict=true" >> "$GITHUB_OUTPUT" ;;
-              src/meta-data/*|k8s/meta-data/*)                 echo "run_meta_data=true" >> "$GITHUB_OUTPUT" ;;
-              src/view/*|k8s/view/*)                           echo "run_view=true" >> "$GITHUB_OUTPUT" ;;
               src/calibrate/*|k8s/calibrate/*)                 echo "run_calibrate=true" >> "$GITHUB_OUTPUT" ;;
               src/workflows/*|k8s/workflows/*)                 echo "run_workflows=true" >> "$GITHUB_OUTPUT" ;;
               src/spatial/*|k8s/spatial/*)                     echo "run_spatial=true" >> "$GITHUB_OUTPUT" ;;
@@ -94,7 +90,7 @@ jobs:
               k8s/nginx/staging/*)                             echo "run_nginx=true" >> "$GITHUB_OUTPUT" ;;
               k8s/redis/*)                                     echo "run_redis=true" >> "$GITHUB_OUTPUT" ;;
               workflow-trigger)
-                for key in run_auth_service run_device_registry run_analytics run_beacon_api run_predict run_meta_data run_view run_calibrate run_workflows run_spatial run_website_api run_nginx run_redis; do
+                for key in run_auth_service run_device_registry run_analytics run_beacon_api run_predict run_calibrate run_workflows run_spatial run_website_api run_nginx run_redis; do
                   echo "${key}=true" >> "$GITHUB_OUTPUT"
                 done
                 ;;
@@ -383,118 +379,6 @@ jobs:
             branch: ${{ env.DEPLOY_BRANCH }}
             token: ${{ secrets.YAML_UPDATER_TOKEN }}
             message: "Update predict staging image tag to ${{ needs.image-tag.outputs.build_id }} [skip ci]"
-
-  #########################################
-  # META DATA
-  #########################################
-
-  meta-data:
-    name: build-push-meta-data
-    needs: [check, image-tag]
-    if: needs.check.outputs.run_meta_data == 'true'
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v2.2.0
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2.7.0
-
-      - name: Login to Azure
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
-
-      - name: ACR Login
-        run: az acr login --name ${{ env.ACR_NAME }}
-
-      - name: Build and push API
-        uses: docker/build-push-action@v4.1.1
-        with:
-          push: true
-          context: src/meta-data
-          target: api
-          tags: |
-            ${{ env.REGISTRY_URL }}/airqo-stage-meta-data-api:${{ needs.image-tag.outputs.build_id }}
-            ${{ env.REGISTRY_URL }}/airqo-stage-meta-data-api:latest
-
-      - name: Build and push sites consumer
-        uses: docker/build-push-action@v4.1.1
-        with:
-          push: true
-          context: src/meta-data
-          target: sites-consumer
-          tags: |
-            ${{ env.REGISTRY_URL }}/airqo-stage-meta-data-sites-consumer:${{ needs.image-tag.outputs.build_id }}
-            ${{ env.REGISTRY_URL }}/airqo-stage-meta-data-sites-consumer:latest
-
-      - name: Update helm values file
-        uses: Wandalen/wretry.action@v1.2.0
-        with:
-          action: fjogeleit/yaml-update-action@main
-          with: |
-            valueFile: "k8s/meta-data/values-stage.yaml"
-            propertyPath: "images.tag"
-            value: ${{ needs.image-tag.outputs.build_id }}
-            branch: ${{ env.DEPLOY_BRANCH }}
-            token: ${{ secrets.YAML_UPDATER_TOKEN }}
-            message: "Update meta-data staging image tag to ${{ needs.image-tag.outputs.build_id }} [skip ci]"
-
-  #########################################
-  # VIEW
-  #########################################
-
-  view:
-    name: build-push-view
-    needs: [check, image-tag]
-    if: needs.check.outputs.run_view == 'true'
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v2.2.0
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2.7.0
-
-      - name: Login to Azure
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
-
-      - name: ACR Login
-        run: az acr login --name ${{ env.ACR_NAME }}
-
-      - name: Build and push API
-        uses: docker/build-push-action@v4.1.1
-        with:
-          push: true
-          context: src/view
-          target: api
-          tags: |
-            ${{ env.REGISTRY_URL }}/airqo-stage-view-api:${{ needs.image-tag.outputs.build_id }}
-            ${{ env.REGISTRY_URL }}/airqo-stage-view-api:latest
-
-      - name: Update helm values file
-        uses: Wandalen/wretry.action@v1.2.0
-        with:
-          action: fjogeleit/yaml-update-action@main
-          with: |
-            valueFile: "k8s/view/k8s-aks/airqo-view-api/values-stage.yaml"
-            propertyPath: "image.tag"
-            value: ${{ needs.image-tag.outputs.build_id }}
-            branch: ${{ env.DEPLOY_BRANCH }}
-            token: ${{ secrets.YAML_UPDATER_TOKEN }}
-            message: "Update view staging image tag to ${{ needs.image-tag.outputs.build_id }} [skip ci]"
 
   #########################################
   # CALIBRATE

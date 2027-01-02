@@ -24,9 +24,6 @@ spec:
     - name: calibrate
       service: airqo-stage-calibrate-api-svc
       port: 4001
-    - name: view
-      service: airqo-stage-view-api-svc
-      port: 8080
     - name: spatial
       service: airqo-stage-spatial-api-svc
       port: 5000
@@ -82,14 +79,6 @@ spec:
       action:
         proxy:
           upstream: calibrate
-          responseHeaders:
-            add:
-              - name: Content-Type
-                value: application/json
-    - path: ~ /api\/v[1-2]\/view
-      action:
-        proxy:
-          upstream: view
           responseHeaders:
             add:
               - name: Content-Type

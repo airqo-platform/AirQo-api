@@ -126,48 +126,6 @@ jobs:
             --yes || echo "Preview not found"
 
 ########################################################
-# REMOVE META-DATA PREVIEW
-########################################################
-
-  remove-meta-data-preview:
-    name: remove-meta-data-preview
-    needs: [branch-name]
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Azure Login
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
-
-      - name: Delete Container App
-        run: |
-          az containerapp delete \
-            --name "${{ needs.branch-name.outputs.sanitized }}-meta-prev" \
-            --resource-group ${{ env.RG }} \
-            --yes || echo "Preview not found"
-
-########################################################
-# REMOVE VIEW PREVIEW
-########################################################
-
-  remove-view-preview:
-    name: remove-view-preview
-    needs: [branch-name]
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Azure Login
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
-
-      - name: Delete Container App
-        run: |
-          az containerapp delete \
-            --name "${{ needs.branch-name.outputs.sanitized }}-view-prev" \
-            --resource-group ${{ env.RG }} \
-            --yes || echo "Preview not found"
-
-########################################################
 # REMOVE CALIBRATE API PREVIEW
 ########################################################
 

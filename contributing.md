@@ -13,13 +13,7 @@ To get an overview of each microservice, read the respective microservice README
 - [Auth-service](/src/auth-service/README.md)
 - [Calibrate](/src/calibrate/readme.md)
 - [Device-registry](/src/device-registry/README.md)
-- [Firebase](/src/firebase/backup/README.md)
-- [kafka-connectors(bigquery-connector)](/src/kafka-connectors/bigquery-connector/README.md)
-- [kafka-connectors(measurement-source-connector)](/src/kafka-connectors/measurements-source-connector/Readme.md)
-- [locate](/src/locate/README.md)
-- [meta-data](/src/meta-data/README.md)
 - [Predict](/src/predict/README.md)
-- [View](/src/view/README.md)
 
 
 Here are some resources to help you get started with open source contributions:
