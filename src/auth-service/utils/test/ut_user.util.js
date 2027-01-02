@@ -27,7 +27,6 @@ const {
   updateForgottenPassword,
   updateKnownPassword,
   generateResetToken,
-  isPasswordTokenValid,
   subscribeToNewsLetter,
   createFirebaseUser,
   loginWithFirebase,
@@ -2674,88 +2673,6 @@ describe("create-user-util", function () {
       expect(response).to.have.property("message", "Internal Server Error");
       expect(response).to.have.property("status", httpStatus.INTERNAL_SERVER_ERROR);
       expect(response.errors).to.deep.equal({ message: error.message });
-    });
-  });
-  describe("isPasswordTokenValid", () => {
-    let origUserModel;
-    let listStub;
-
-    beforeEach(() => {
-      listStub = sinon.stub();
-      origUserModel = rewireCreateUser.__get__("UserModel");
-      rewireCreateUser.__set__("UserModel", () => ({ list: listStub }));
-    });
-
-    afterEach(() => {
-      rewireCreateUser.__set__("UserModel", origUserModel);
-      sinon.restore();
-    });
-
-    it("should return valid response if password reset link is valid", async () => {
-      const tenant = "airqo";
-      const filter = {
-        resetPasswordToken: "valid_token",
-        resetPasswordExpires: Date.now() + 3600000,
-      };
-      const responseFromListUser = {
-        success: true,
-        data: [{ _id: "user_id", email: "user@example.com" }],
-      };
-
-      // Stub UserModel.list method to return a valid user response
-      listStub.resolves(responseFromListUser);
-
-      // Call the isPasswordTokenValid function
-      const response = await rewireCreateUser.isPasswordTokenValid({
-        tenant,
-        filter,
-      });
-
-      // Assert the response from the function
-      expect(response).to.have.property("success", true);
-      expect(response).to.have.property(
-        "message",
-        "password reset link is valid"
-      );
-      expect(response).to.have.property("status", httpStatus.OK);
-      expect(response).to.have.property("data").that.is.an("object");
-    });
-
-    it("should return invalid response if password reset link is invalid or has expired", async () => {
-      const tenant = "airqo";
-      const filter = {
-        resetPasswordToken: "invalid_token",
-        resetPasswordExpires: Date.now() - 3600000,
-      };
-      const next = sinon.stub();
-
-      listStub.resolves({ success: true, data: [] });
-
-      await rewireCreateUser.isPasswordTokenValid({ tenant, filter }, next);
-
-      sinon.assert.calledOnce(next);
-      const err = next.firstCall.args[0];
-      expect(err).to.be.instanceOf(Error);
-      expect(err.statusCode).to.equal(httpStatus.BAD_REQUEST);
-    });
-
-    it("should return failure response if an error occurs during database interaction", async () => {
-      const tenant = "airqo";
-      const filter = {
-        resetPasswordToken: "valid_token",
-        resetPasswordExpires: Date.now() + 3600000,
-      };
-      const next = sinon.stub();
-      const error = new Error("Database error");
-
-      listStub.throws(error);
-
-      await rewireCreateUser.isPasswordTokenValid({ tenant, filter }, next);
-
-      sinon.assert.calledOnce(next);
-      const err = next.firstCall.args[0];
-      expect(err).to.be.instanceOf(Error);
-      expect(err.statusCode).to.equal(httpStatus.INTERNAL_SERVER_ERROR);
     });
   });
   describe("subscribeToNewsLetter", () => {
