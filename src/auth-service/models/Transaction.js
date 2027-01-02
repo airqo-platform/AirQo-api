@@ -74,9 +74,11 @@ const TransactionSchema = new Schema(
         "failed",
         "refunded",
         "partially_refunded",
+        "cancelled",
       ],
       default: "pending",
     },
+    cancelledAt: { type: Date },
 
     // Optional additional fields
     description: { type: String },

@@ -218,7 +218,8 @@ const filter = {
       }
 
       if (amount) {
-        filter["amount"] = amount;
+        // The list is an aggregation, which doesn't convert text to a number.
+        filter["amount"] = isNaN(amount) ? amount : Number(amount);
       }
 
       if (currency) {

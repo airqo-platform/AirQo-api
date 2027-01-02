@@ -24,7 +24,9 @@ const checkSubscriptionStatuses = async () => {
 
   try {
     const batchSize = 100;
-    let skip = 0;
+    // Handled users stop matching the query, so continue after the last one
+    // instead of skipping a number of them.
+    let lastId = null;
 
     while (true) {
       // Find users with active subscriptions
@@ -32,9 +34,10 @@ const checkSubscriptionStatuses = async () => {
         .find({
           subscriptionStatus: "active",
           isActive: true,
+          ...(lastId && { _id: { $gt: lastId } }),
         })
+        .sort({ _id: 1 })
         .limit(batchSize)
-        .skip(skip)
         .select("_id email firstName lastName currentSubscriptionId")
         .lean();
 
@@ -74,7 +77,7 @@ const checkSubscriptionStatuses = async () => {
         }
       }
 
-      skip += batchSize;
+      lastId = users[users.length - 1]._id;
     }
   } catch (error) {
     logger.error(`Subscription status check error --- ${stringify(error)}`);

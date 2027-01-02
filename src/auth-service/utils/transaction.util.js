@@ -1,8 +1,9 @@
+const mongoose = require("mongoose");
 const TransactionModel = require("@models/Transaction");
 const UserModel = require("@models/User");
 const ClientModel = require("@models/Client");
 const AccessTokenModel = require("@models/AccessToken");
-const { mailer, stringify, generateFilter } = require("@utils/common");
+const { stringify, generateFilter } = require("@utils/common");
 const httpStatus = require("http-status");
 const constants = require("@config/constants");
 const { TIER_SCOPE_MAP, TIER_RATE_LIMITS } = require("@config/tier-limits");
@@ -69,14 +70,10 @@ const paddleForbiddenResponse = async (error, operation, tenant) => {
 
 /**
  * Determine subscription tier from a completed Paddle transaction.
- * Priority: customData.tier (set at checkout) > Paddle price ID > amount fallback.
+ * Priority: Paddle price ID > customData.tier (set at checkout) > amount fallback.
  */
 const resolveTierFromEvent = (eventData) => {
-  // 1. Dashboard sets customData.tier at checkout time — most reliable
-  const customTier = eventData?.customData?.tier;
-  if (customTier && TIER_SCOPE_MAP[customTier]) return customTier;
-
-  // 2. Match against known Paddle price IDs from env
+  // 1. The price that was paid, when it is one of the known Paddle price IDs
   const priceId = eventData?.items?.[0]?.price?.id;
   if (priceId) {
     if (
@@ -90,6 +87,10 @@ const resolveTierFromEvent = (eventData) => {
     )
       return "Premium";
   }
+
+  // 2. The tier named at checkout, for prices that aren't configured here
+  const customTier = eventData?.customData?.tier;
+  if (customTier && TIER_SCOPE_MAP[customTier]) return customTier;
 
   // 3. Amount-based fallback — prefer eventData.total (already in major units
   //    after webhook normalization). Fall back to details.totals.total (raw
@@ -186,6 +187,27 @@ const transactions = {
         items: paddleEventData.items || [],
         metadata: paddleEventData,
       };
+
+      // A payment can succeed after a failed attempt at the same transaction.
+      // The record of the failed attempt then becomes the completed payment.
+      if (paddleEventData.type === "transaction.completed") {
+        const completed = await TransactionModel(tenant).findOneAndUpdate(
+          {
+            paddle_transaction_id: paddleEventData.id,
+            paddle_event_type: "transaction.payment_failed",
+          },
+          { $set: creationBody },
+          { new: true },
+        );
+        if (completed) {
+          return {
+            success: true,
+            data: completed,
+            message: "Transaction recorded successfully",
+            status: httpStatus.OK,
+          };
+        }
+      }
 
       // Register transaction
       const responseFromRegisterTransaction = await TransactionModel(
@@ -298,10 +320,17 @@ const transactions = {
       } = request;
 
       // Convert query parameters to filter
-      const filter = {};
-      Object.entries(statsFilter).forEach(([key, value]) => {
-        filter[key] = value;
+      const filter = { ...statsFilter };
+      // An aggregation compares values as they are, so text from the query has
+      // to be converted to the type that is stored.
+      ["user_id", "donation_campaign_id"].forEach((key) => {
+        if (/^[0-9a-f]{24}$/i.test(filter[key])) {
+          filter[key] = mongoose.Types.ObjectId(filter[key]);
+        }
       });
+      if (filter.amount && !isNaN(filter.amount)) {
+        filter.amount = Number(filter.amount);
+      }
 
       // Retrieve transaction statistics
       const statsResponse = await TransactionModel(tenant).getStats(filter);
@@ -843,6 +872,7 @@ const transactions = {
       // it immediately — before running any handler — so retries don't
       // re-trigger business logic (tier/scope updates) or duplicate
       // ops-alerts (e.g. repeated "payment failed" notifications).
+      // A completed payment isn't a repeat of an earlier failed attempt.
       if (
         (event.eventType === "transaction.completed" ||
           event.eventType === "transaction.payment_failed") &&
@@ -850,6 +880,9 @@ const transactions = {
       ) {
         const alreadyRecorded = await TransactionModel(tenant).exists({
           paddle_transaction_id: normalizedTransaction.id,
+          ...(event.eventType === "transaction.completed" && {
+            paddle_event_type: { $ne: "transaction.payment_failed" },
+          }),
         });
         if (alreadyRecorded) {
           logger.info(
@@ -1041,67 +1074,6 @@ const transactions = {
         errors: { message: error.message },
         status: httpStatus.INTERNAL_SERVER_ERROR,
       };
-    }
-  },
-
-  /**
-   * Job to check and manage subscription statuses
-   */
-  checkSubscriptionStatuses: async () => {
-    try {
-      const batchSize = 100;
-      let skip = 0;
-
-      while (true) {
-        // Find users with active subscriptions
-        const users = await UserModel("airqo")
-          .find({
-            subscriptionStatus: "active",
-            isActive: true,
-          })
-          .limit(batchSize)
-          .skip(skip)
-          .select("_id email currentSubscriptionId")
-          .lean();
-
-        if (users.length === 0) break;
-
-        for (const user of users) {
-          try {
-            // Fetch subscription status from Paddle
-            const subscriptionStatus = await paddleClient.subscriptions.get(
-              user.currentSubscriptionId,
-            );
-
-            // Update local user record based on Paddle subscription status
-            await UserModel("airqo").findByIdAndUpdate(user._id, {
-              $set: {
-                subscriptionStatus: subscriptionStatus.status,
-                lastSubscriptionCheck: new Date(),
-              },
-            });
-
-            // Log significant status changes or actions needed
-            if (subscriptionStatus.status === "past_due") {
-              // Send reminder email or notification
-              await mailer.sendSubscriptionReminderEmail({
-                email: user.email,
-                subscriptionId: user.currentSubscriptionId,
-              });
-            }
-          } catch (error) {
-            logger.error(
-              `Failed to check subscription for user ${
-                user.email
-              } --- ${stringify(error)}`,
-            );
-          }
-        }
-
-        skip += batchSize;
-      }
-    } catch (error) {
-      logger.error(`Subscription status check error --- ${stringify(error)}`);
     }
   },
 
