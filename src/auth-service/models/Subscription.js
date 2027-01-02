@@ -50,6 +50,9 @@ const SubscriptionSchema = new mongoose.Schema(
         type: Boolean,
         default: true,
       },
+      // Only stored once somebody chooses; until then they count as allowed.
+      push: { type: Boolean },
+      text: { type: Boolean },
     },
   },
   {

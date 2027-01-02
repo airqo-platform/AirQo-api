@@ -759,8 +759,10 @@ const createUserModule = {
               { $sort: { _id: 1 } },
             ],
             topGroups: [
-              { $unwind: "$group_roles" },
-              { $group: { _id: "$group_roles.group", count: { $sum: 1 } } },
+              // Someone with two memberships of a group counts once.
+              { $project: { groups: { $setUnion: ["$group_roles.group", []] } } },
+              { $unwind: "$groups" },
+              { $group: { _id: "$groups", count: { $sum: 1 } } },
               { $sort: { count: -1 } },
               { $limit: limit },
               {
@@ -1370,36 +1372,6 @@ const createUserModule = {
           "Internal Server Error",
           httpStatus.INTERNAL_SERVER_ERROR,
           { message: error.message },
-        ),
-      );
-    }
-  },
-  getDetailedUserInfo: async (request, next) => {
-    try {
-      const { query, params } = request;
-      const { tenant } = query;
-      const { user_id } = params;
-
-      const filter = { _id: user_id };
-      const responseFromListUser = await UserModel(tenant).list(
-        {
-          filter,
-          limit: 1,
-          skip: 0,
-        },
-        next,
-      );
-
-      return responseFromListUser;
-    } catch (error) {
-      logger.error(`🐛🐛 Internal Server Error ${error.message}`);
-      next(
-        new HttpError(
-          "Internal Server Error",
-          httpStatus.INTERNAL_SERVER_ERROR,
-          {
-            message: error.message,
-          },
         ),
       );
     }
@@ -2595,18 +2567,9 @@ const createUserModule = {
     try {
       const { tenant } = request.query;
       const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      const twoMonthsAgo = new Date();
-      twoMonthsAgo.setMonth(twoMonthsAgo.getMonth() - 2);
-      const startOfTwoMonthsAgo = new Date(
-        twoMonthsAgo.getFullYear(),
-        twoMonthsAgo.getMonth(),
-        1,
-      );
-      const endOfTwoMonthsAgo = new Date(
-        twoMonthsAgo.getFullYear(),
-        twoMonthsAgo.getMonth() + 1,
-        0,
-      );
+      // The whole calendar month two months before this one.
+      const startOfTwoMonthsAgo = computeMonthRangeStart(new Date(), 3);
+      const startOfLastMonth = computeMonthRangeStart(new Date(), 2);
 
       const aggregationPipeline = [
         {
@@ -2621,7 +2584,7 @@ const createUserModule = {
                 $match: {
                   lastLogin: {
                     $gte: startOfTwoMonthsAgo,
-                    $lte: endOfTwoMonthsAgo,
+                    $lt: startOfLastMonth,
                   },
                 },
               },
@@ -4177,302 +4140,6 @@ const createUserModule = {
       };
     }
   },
-  verifyEmail: async (request, next) => {
-    try {
-      const {
-        tenant,
-        limit = 1000,
-        skip = 0,
-        user_id,
-        token,
-      } = {
-        ...request.query,
-        ...request.params,
-      };
-
-      // ✅ STEP 1: Enhanced input validation
-      if (!user_id || !token) {
-        return {
-          success: false,
-          message: "User ID and verification token are required",
-          status: httpStatus.BAD_REQUEST,
-          errors: {
-            user_id: !user_id ? "User ID is required" : undefined,
-            token: !token ? "Verification token is required" : undefined,
-          },
-        };
-      }
-
-      // ✅ STEP 2: Enhanced user lookup
-      const userDetails = await UserModel(tenant)
-        .find({ _id: ObjectId(user_id) })
-        .select(
-          "_id firstName lastName userName email verified analyticsVersion",
-        )
-        .lean();
-
-      if (isEmpty(userDetails)) {
-        logger.warn(
-          `Web verification attempted for non-existent user ID: ${user_id}`,
-          {
-            userId: user_id,
-            tenant,
-            token: token.substring(0, 5) + "...",
-          },
-        );
-
-        return {
-          success: false,
-          message: "User not found",
-          status: httpStatus.NOT_FOUND,
-          errors: { user: "User account not found" },
-        };
-      }
-
-      const user = userDetails[0];
-
-      // ✅ STEP 3: Check if already verified
-      if (user.verified) {
-        return {
-          success: true,
-          message: "Account already verified",
-          status: httpStatus.OK,
-          data: {
-            user: {
-              _id: user._id,
-              email: user.email,
-              firstName: user.firstName,
-              lastName: user.lastName,
-              verified: true,
-            },
-            alreadyVerified: true,
-          },
-        };
-      }
-
-      // ✅ STEP 4: Validate token with expiration check
-      const timeZone = moment.tz.guess();
-      let filter = {
-        token,
-        expires: {
-          $gt: moment().tz(timeZone).toDate(),
-        },
-      };
-
-      const responseFromListAccessToken = await VerifyTokenModel(tenant).list(
-        {
-          skip,
-          limit,
-          filter,
-        },
-        next,
-      );
-
-      if (responseFromListAccessToken.success === true) {
-        if (responseFromListAccessToken.status === httpStatus.NOT_FOUND) {
-          logger.warn(
-            `Invalid or expired web verification token for user: ${user.email}`,
-            {
-              email: user.email,
-              userId: user_id,
-              tenant,
-              tokenStatus: "not_found_or_expired",
-            },
-          );
-
-          return {
-            success: false,
-            message: "Invalid or expired verification link",
-            status: httpStatus.BAD_REQUEST,
-            errors: {
-              token:
-                "The verification link is invalid or has expired. Please request a new verification email.",
-            },
-          };
-        } else if (responseFromListAccessToken.status === httpStatus.OK) {
-          // ✅ STEP 5: Update user as verified
-          let update = { verified: true };
-          filter = { _id: user_id };
-
-          const responseFromUpdateUser = await UserModel(tenant).modify(
-            {
-              filter,
-              update,
-            },
-            next,
-          );
-
-          if (responseFromUpdateUser.success === true) {
-            if (responseFromUpdateUser.status === httpStatus.BAD_REQUEST) {
-              return responseFromUpdateUser;
-            }
-
-            // Fire-and-forget: now that the email is actually verified, see
-            // if its domain matches a group's grp_email_domains.
-            createRequestUtil.autoSuggestGroupsByDomain(
-              user._id,
-              user.email,
-              tenant,
-            );
-
-            // ✅ STEP 6: Delete verification token
-            filter = { token };
-            const responseFromDeleteToken = await VerifyTokenModel(
-              tenant,
-            ).remove({ filter }, next);
-
-            if (responseFromDeleteToken.success === true) {
-              // ✅ STEP 7: Send welcome email
-              try {
-                const responseFromSendEmail =
-                  await mailer.afterEmailVerification(
-                    {
-                      firstName: user.firstName,
-                      username: user.userName,
-                      email: user.email,
-                      analyticsVersion: user.analyticsVersion || 3,
-                    },
-                    next,
-                  );
-
-                if (
-                  responseFromSendEmail &&
-                  responseFromSendEmail.success === true
-                ) {
-                  return {
-                    success: true,
-                    message: "Email verified successfully! Welcome to AirQo.",
-                    status: httpStatus.OK,
-                    data: {
-                      user: {
-                        _id: user._id,
-                        email: user.email,
-                        firstName: user.firstName,
-                        lastName: user.lastName,
-                        verified: true,
-                      },
-                      verificationCompleted: true,
-                      welcomeEmailSent: true,
-                    },
-                  };
-                } else if (
-                  responseFromSendEmail &&
-                  responseFromSendEmail.success === false
-                ) {
-                  // Verification successful but welcome email failed
-                  return {
-                    success: true,
-                    message: "Email verified successfully!",
-                    status: httpStatus.OK,
-                    data: {
-                      user: {
-                        _id: user._id,
-                        email: user.email,
-                        firstName: user.firstName,
-                        lastName: user.lastName,
-                        verified: true,
-                      },
-                      verificationCompleted: true,
-                      welcomeEmailSent: false,
-                    },
-                  };
-                }
-              } catch (emailError) {
-                logger.error(
-                  `Welcome email error after web verification: ${emailError.message}`,
-                  {
-                    email: user.email,
-                    userId: user_id,
-                    tenant,
-                    error: emailError.message,
-                  },
-                );
-
-                // Still return success since verification completed
-                return {
-                  success: true,
-                  message: "Email verified successfully!",
-                  status: httpStatus.OK,
-                  data: {
-                    user: {
-                      _id: user._id,
-                      email: user.email,
-                      firstName: user.firstName,
-                      lastName: user.lastName,
-                      verified: true,
-                    },
-                    verificationCompleted: true,
-                    welcomeEmailSent: false,
-                  },
-                };
-              }
-            } else if (responseFromDeleteToken.success === false) {
-              logger.error(
-                "Failed to delete verification token after web verification",
-                {
-                  email: user.email,
-                  userId: user_id,
-                  tenant,
-                  deleteError: responseFromDeleteToken.message,
-                },
-              );
-
-              return {
-                success: false,
-                message: "Verification process incomplete",
-                status:
-                  responseFromDeleteToken.status ||
-                  httpStatus.INTERNAL_SERVER_ERROR,
-                errors: responseFromDeleteToken.errors || {
-                  message: "Token cleanup failed",
-                },
-              };
-            }
-          } else if (responseFromUpdateUser.success === false) {
-            logger.error("Failed to update user verification status", {
-              email: user.email,
-              userId: user_id,
-              tenant,
-              updateError: responseFromUpdateUser.message,
-            });
-
-            return {
-              success: false,
-              message: "Failed to update verification status",
-              status:
-                responseFromUpdateUser.status ||
-                httpStatus.INTERNAL_SERVER_ERROR,
-              errors: responseFromUpdateUser.errors || {
-                message: "Database update failed",
-              },
-            };
-          }
-        }
-      } else if (responseFromListAccessToken.success === false) {
-        logger.error("Token lookup failed for web verification", {
-          email: user.email,
-          userId: user_id,
-          tenant,
-          tokenError: responseFromListAccessToken.message,
-        });
-
-        return responseFromListAccessToken;
-      }
-    } catch (error) {
-      logger.error(`🐛🐛 Web email verification error: ${error.message}`, {
-        userId: request.params?.user_id,
-        tenant: request.query?.tenant,
-        stack: error.stack,
-      });
-
-      return {
-        success: false,
-        message: "Internal Server Error",
-        status: httpStatus.INTERNAL_SERVER_ERROR,
-        errors: { server: "An unexpected error occurred during verification" },
-      };
-    }
-  },
   create: async (request, next) => {
     try {
       const { tenant, firstName, email, password, category } = {
@@ -5811,51 +5478,6 @@ const createUserModule = {
       };
     }
   },
-  isPasswordTokenValid: async (
-    { tenant = "airqo", filter = {} } = {},
-    next,
-  ) => {
-    try {
-      const dbTenant = tenant ? String(tenant).toLowerCase() : tenant;
-      const responseFromListUser = await UserModel(dbTenant).list(
-        {
-          filter,
-        },
-        next,
-      );
-      logObject("responseFromListUser", responseFromListUser);
-      if (responseFromListUser.success === true) {
-        if (
-          isEmpty(responseFromListUser.data) ||
-          responseFromListUser.data.length > 1
-        ) {
-          return next(
-            new HttpError("Bad Request Error", httpStatus.BAD_REQUEST, {
-              message: "password reset link is invalid or has expired",
-            }),
-          );
-        } else if (responseFromListUser.data.length === 1) {
-          return {
-            success: true,
-            message: "password reset link is valid",
-            status: httpStatus.OK,
-            data: responseFromListUser.data[0],
-          };
-        }
-      } else if (responseFromListUser.success === false) {
-        return responseFromListUser;
-      }
-    } catch (error) {
-      logger.error(`🐛🐛 Internal Server Error ${error.message}`);
-      return next(
-        new HttpError(
-          "Internal Server Error",
-          httpStatus.INTERNAL_SERVER_ERROR,
-          { message: error.message },
-        ),
-      );
-    }
-  },
 
   subscribeToNewsLetter: async (request, next) => {
     try {
@@ -5870,7 +5492,8 @@ const createUserModule = {
         zipCode,
       } = request.body;
 
-      const subscriberHash = md5(email);
+      // Mailchimp identifies a subscriber by the lower-case email.
+      const subscriberHash = md5(email.toLowerCase());
       const listId = constants.MAILCHIMP_LIST_ID;
 
       const mergeFields = {
@@ -5991,90 +5614,14 @@ const createUserModule = {
       );
     }
   },
-  reSubscribeToNewsLetter: async (request, next) => {
-    try {
-      return {
-        success: false,
-        status: httpStatus.NOT_IMPLEMENTED,
-        message: "work in progress",
-        errors: {
-          message: "not yet implemented, work in progress",
-        },
-      };
-      const { email } = request.body;
-
-      const subscriberHash = md5(email.toLowerCase());
-      const listId = constants.MAILCHIMP_LIST_ID;
-
-      // Add member to the list
-      const responseFromMailChimp = await mailchimp.lists.addListMember(
-        listId,
-        subscriberHash,
-        {
-          email_address: email,
-          status: "subscribed",
-        },
-      );
-
-      logObject("responseFromMailChimp", responseFromMailChimp);
-
-      return {
-        status: httpStatus.OK,
-        success: true,
-        message: "Successfully resubscribed to the AirQo newsletter",
-      };
-    } catch (error) {
-      logObject("resubscribe error", error.response.body);
-      logger.error(
-        `🐛🐛 Internal Server Error ${stringify(error.response.body)}`,
-      );
-      next(
-        new HttpError(
-          "Internal Server Error",
-          httpStatus.INTERNAL_SERVER_ERROR,
-          { message: error.message, ...error.response.body },
-        ),
-      );
-    }
-  },
-  unSubscribeFromNewsLetterV2: async (request, next) => {
-    try {
-      const { email } = request.body;
-
-      const subscriberHash = md5(email.toLowerCase());
-      const listId = constants.MAILCHIMP_LIST_ID;
-
-      // Delete member permanently
-      const responseFromMailChimp =
-        await mailchimp.lists.deleteListMemberPermanent(listId, subscriberHash);
-      logObject("responseFromMailChimp", responseFromMailChimp);
-
-      if (responseFromMailChimp.status_code !== 200) {
-        logObject("responseFromMailChimp", responseFromMailChimp);
-        return next(
-          new HttpError(
-            `Failed to unsubscribe from newsletter: ${responseFromMailChimp.error}`,
-            httpStatus.INTERNAL_SERVER_ERROR,
-          ),
-        );
-      }
-
-      res.status(httpStatus.NO_CONTENT).json({
-        success: true,
-        message: "Successfully unsubscribed from the AirQo newsletter",
-      });
-    } catch (error) {
-      logObject("error.response.body", error.response.body);
-
-      logger.error(`🐛🐛 Internal Server Error ${error.message}`);
-      next(
-        new HttpError("Internal Server Error", error.response.body.status, {
-          message: error.message,
-          ...error.response.body,
-        }),
-      );
-    }
-  },
+  reSubscribeToNewsLetter: async () => ({
+    success: false,
+    status: httpStatus.NOT_IMPLEMENTED,
+    message: "work in progress",
+    errors: {
+      message: "not yet implemented, work in progress",
+    },
+  }),
   deleteMobileUserData: async (request, next) => {
     try {
       const { userId, token } = request.params;
@@ -6399,6 +5946,7 @@ const createUserModule = {
             message: "Organization not found",
           }),
         );
+        return;
       }
 
       return {
@@ -8271,9 +7819,11 @@ const createUserModule = {
 
         try {
           if (!dryRun) {
-            await UserModel(tenant).findByIdAndUpdate(user._id, {
-              email: user.email.toLowerCase(),
-            });
+            // Directly, because the user model ignores changes to an email.
+            await UserModel(tenant).collection.updateOne(
+              { _id: user._id },
+              { $set: { email: user.email.toLowerCase() } },
+            );
           }
 
           summary.usersFixed++;
@@ -8332,7 +7882,12 @@ const createUserModule = {
       }
     }
 
-    return summary;
+    return {
+      success: true,
+      message: "Email casing cleanup completed.",
+      status: httpStatus.OK,
+      ...summary,
+    };
   },
 
   _fixEmailCasingForCollection: async (Model, fieldName, dryRun) => {
@@ -8354,10 +7909,11 @@ const createUserModule = {
       const existingDoc = await Model.findOne(conflictFilter).lean();
 
       if (!existingDoc && !dryRun) {
-        const updateFilter = {};
-        updateFilter[fieldName] = lowercaseEmail;
-
-        await Model.findByIdAndUpdate(doc._id, updateFilter);
+        // Directly, because the user model ignores changes to an email.
+        await Model.collection.updateOne(
+          { _id: doc._id },
+          { $set: { [fieldName]: lowercaseEmail } },
+        );
         fixed++;
       }
     }
