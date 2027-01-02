@@ -1,0 +1,32 @@
+name: analytics-openapi
+
+# Generates the API spec of analytics from its code on pull requests, and syncs
+# it to Apidog after a merge to staging. How it works: python-openapi.yml.
+# Folders, token-only paths and samples: src/analytics/openapi.config.json.
+
+on:
+  pull_request:
+    paths:
+      - "src/analytics/**"
+      - ".github/workflows/analytics-openapi.yml"
+  push:
+    branches: [staging]
+    paths:
+      - "src/analytics/**"
+      - ".github/workflows/analytics-openapi.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  openapi:
+    uses: ./.github/workflows/python-openapi.yml
+    with:
+      service: analytics
+      python-version: "3.10"
+      # APP_ENV=test, because the production settings need real credentials.
+      generate: >-
+        APP_ENV=test python -c 'import json, os; from main import app;
+        json.dump(app.openapi(), open(os.environ["OPENAPI_RAW"], "w"))'
+    secrets:
+      APIDOG_ACCESS_TOKEN: ${{ secrets.APIDOG_ACCESS_TOKEN }}
