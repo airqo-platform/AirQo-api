@@ -10,3 +10,4 @@ venv/
 *.pkl
 *.csv
 *.json
+!openapi.config.json
