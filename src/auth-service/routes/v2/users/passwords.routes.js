@@ -47,7 +47,9 @@ module.exports = (router) => {
 
   router.post(
     "/reset-password/:token",
-    limitShortCodeAttempts("password_reset_code", (req) => req.params.token),
+    limitShortCodeAttempts("password_reset_code", (req) => req.params.token, {
+      byEmail: true,
+    }),
     userValidations.resetPassword,
     userController.resetPassword,
   );

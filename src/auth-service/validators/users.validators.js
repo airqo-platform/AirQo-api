@@ -1217,7 +1217,22 @@ const exchangeOAuthCode = [
     .withMessage("code_verifier must be 43-128 characters (RFC 7636)"),
 ];
 
+// Sent with a short code, so that attempts are counted for that account only.
+const emailOfShortCode = [
+  body("email")
+    .optional({ nullable: true, checkFalsy: true })
+    // Before trim(), which turns a list with one item into text.
+    .custom((value) => typeof value === "string")
+    .bail()
+    .trim()
+    .isEmail()
+    .withMessage(
+      "the email of the account the code was sent to; if sent, the code must belong to it",
+    ),
+];
+
 const resetPassword = [
+  ...emailOfShortCode,
   param("token")
     .exists()
     .withMessage("Token is required")
@@ -1530,6 +1545,7 @@ const confirmAccountDeletion = [
 
 const confirmMobileAccountDeletion = [
   validateTenant,
+  ...emailOfShortCode,
   [
     body("token")
       .exists()
