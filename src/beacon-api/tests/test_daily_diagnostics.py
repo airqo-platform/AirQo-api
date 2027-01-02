@@ -13,10 +13,13 @@ from sqlalchemy.pool import StaticPool
 
 from app.db.session import Base, get_db
 from app.models.device_data import SyncDailyDeviceData, SyncRawDeviceData
+from app.models.device_schema import DeviceProfile
 from app.models.health import DeviceDailyDiagnostic, DeviceDailyIssue
 from app.models.sync import SyncDevice
 from app.services.diagnostics import daily
 from app.services.diagnostics.issues import extract_issues, max_severity
+from app.services.diagnostics.profile_model import build_model
+from app.services.diagnostics.seeds import seed_default_templates
 from main import app
 from tests.diagnostics_fixtures import lowcost_profile, profile_orm
 
@@ -40,8 +43,9 @@ DAY_INCOMPLETE = TODAY - timedelta(days=1)
 BATTERY_LOW = "METRIC_BELOW_MIN:device_battery.battery_voltage"
 
 
-def _raw_day(day: date, battery, readings: int = 720, device_id: str = DEVICE_ID, channel_id: str = CHANNEL_ID):
-    """A day of readings every 2 minutes (the profile's reporting interval) with agreeing PM sensors."""
+def _raw_day(day: date, battery, readings: int = 720, device_id: str = DEVICE_ID, channel_id: str = CHANNEL_ID,
+             pm2=lambda pm: pm + 0.5):
+    """A day of readings every 2 minutes (the profile's reporting interval); by default the PM sensors agree."""
     start = datetime.combine(day, time.min, tzinfo=timezone.utc)
     rows = []
     for i in range(readings):
@@ -53,7 +57,7 @@ def _raw_day(day: date, battery, readings: int = 720, device_id: str = DEVICE_ID
             entry_id=day.toordinal() * 1000 + i,
             created_at_ts=start + timedelta(minutes=2 * i),
             field1=pm,
-            field3=pm + 0.5,
+            field3=pm2(pm),
             field7=battery(i, readings),
         ))
     return rows
@@ -256,6 +260,61 @@ class TestDailyDiagnosticsRun(DailyDiagnosticsDBTestCase):
     def test_device_filter_limits_evaluation(self):
         self.assertEqual(self._run(device_ids=["some_other_device"])["evaluated"], 0)
         self.assertEqual(self._run(device_ids=[DEVICE_ID])["evaluated"], 3)
+
+
+SEEDED_AGREE = ("aq_seeded_agree", "990004")
+SEEDED_DIVERGE = ("aq_seeded_diverge", "990005")
+SEEDED_PM_PAIR = "pm_sensor_primary.pm2_5_sensor1~pm2_5_sensor2"
+
+
+class TestSeededLowcostProfile(DailyDiagnosticsDBTestCase):
+    """The lowcost profile exactly as seed_default_templates creates it, not the test fixture profile."""
+
+    def _seed(self):
+        db = self.Session()
+        seed_default_templates(db)
+        profile = db.query(DeviceProfile).filter(DeviceProfile.name == "lowcost").one()
+        for (device_id, channel_id), pm2 in ((SEEDED_AGREE, lambda pm: pm + 0.5), (SEEDED_DIVERGE, lambda pm: 80.0 - pm)):
+            db.add(SyncDevice(device_id=device_id, device_name=device_id, device_number=int(channel_id),
+                              profile_id=profile.id))
+            db.add(_daily_row(DAY_HEALTHY, device_id=device_id, channel_id=channel_id))
+            db.add_all(_raw_day(DAY_HEALTHY, _healthy_battery, device_id=device_id, channel_id=channel_id, pm2=pm2))
+        db.commit()
+        db.close()
+
+    def _diagnosis(self, device_id):
+        db = self.Session()
+        try:
+            row = db.query(DeviceDailyDiagnostic).filter(DeviceDailyDiagnostic.device_id == device_id).one()
+            return row.indicators or {}, {i.issue_code for i in row.issues}
+        finally:
+            db.close()
+
+    def test_seeded_pm_metrics_are_mapped_and_paired(self):
+        db = self.Session()
+        try:
+            readiness = build_model(db.query(DeviceProfile).filter(DeviceProfile.name == "lowcost").one()).readiness()
+        finally:
+            db.close()
+        self.assertIn("pm_sensor_primary.pm2_5_sensor1", readiness["evaluated_metrics"])
+        self.assertIn("pm_sensor_secondary.pm2_5_sensor2", readiness["evaluated_metrics"])
+        self.assertEqual(readiness["redundant_pairs"],
+                         ["pm_sensor_primary.pm2_5_sensor1 ~ pm_sensor_secondary.pm2_5_sensor2"])
+
+    def test_sensor_disagreement_fires_only_for_diverging_sensors(self):
+        summary = daily.run_daily_diagnostics(
+            start_date=DAY_HEALTHY, end_date=DAY_HEALTHY, device_ids=[SEEDED_AGREE[0], SEEDED_DIVERGE[0]]
+        )
+        self.assertEqual(summary["evaluated"], 2)
+
+        _, diverging = self._diagnosis(SEEDED_DIVERGE[0])
+        self.assertIn(f"SENSOR_DISAGREEMENT:{SEEDED_PM_PAIR}", diverging)
+        self.assertIn(f"SENSOR_ERROR_MARGIN:{SEEDED_PM_PAIR}", diverging)
+
+        indicators, agreeing = self._diagnosis(SEEDED_AGREE[0])
+        # The comparison ran (paired readings were counted) and found nothing wrong
+        self.assertGreater(indicators["pm_sensor_primary"]["agreement:pm_sensor_secondary"]["paired_count"], 0)
+        self.assertFalse([c for c in agreeing if c.startswith(("SENSOR_DISAGREEMENT", "SENSOR_ERROR_MARGIN"))])
 
 
 TREND_DEVICE_ID = "aq_trend_test_01"
