@@ -15,7 +15,7 @@ describe("accounts and subscriptions", function () {
   // Built here so that no credential is written in the code.
   const password = `Test${id()}`.slice(0, 20) + "1";
   const models = {};
-  let api, caller, mailer, mailchimp, email;
+  let api, caller, mailer, mailchimp, email, answers;
 
   const insertUser = async (fields) => {
     const _id = id();
@@ -79,6 +79,11 @@ describe("accounts and subscriptions", function () {
     api = supertest(
       express()
         .use(express.json())
+        .use((req, res, next) => {
+          const json = res.json.bind(res);
+          res.json = (body) => answers.push(JSON.stringify(body)) && json(body);
+          next();
+        })
         .use(router)
         .use((error, req, res, next) =>
           res
@@ -89,6 +94,7 @@ describe("accounts and subscriptions", function () {
   });
 
   beforeEach(() => {
+    answers = [];
     email = `${id()}@example.com`;
     mailer = require("@utils/common/mailer.util");
     Object.keys(mailer)
@@ -109,6 +115,8 @@ describe("accounts and subscriptions", function () {
     sinon.restore();
     await models.User.collection.deleteMany({ email: /@example\.com$/ });
     await models.Subscription.collection.deleteMany({});
+    // No answer may contain a password hash.
+    expect(answers.filter((body) => /\$2[aby]\$/.test(body))).to.deep.equal([]);
   });
 
   describe("signing up", () => {
@@ -413,6 +421,49 @@ describe("accounts and subscriptions", function () {
     it("answers that subscribing again is not available", async () => {
       await api.post("/newsletter/resubscribe").send({ email }).expect(501);
       expect(mailchimp.setListMember.called).to.equal(false);
+    });
+  });
+
+  describe("cohorts of a user", () => {
+    const cohort = `${id()}`;
+    const cohortsOf = async (user) =>
+      ((await find(user.email)).cohorts || []).map(String);
+    const assign = (user) =>
+      api
+        .post(`/${user._id}/cohorts/assign`)
+        .send({ cohort_ids: [cohort], user_id: `${user._id}` });
+    const list = (user) => api.get(`/${user._id}/cohorts`);
+
+    beforeEach(async () => {
+      caller = await insertUser();
+    });
+
+    it("lets somebody add to and list their own", async () => {
+      await assign(caller).expect(200);
+      await assign(caller).expect(200);
+      const { body } = await list(caller).expect(200);
+      expect(body.cohorts).to.deep.equal([cohort]);
+    });
+
+    it("refuses the cohorts of somebody else", async () => {
+      const other = await insertUser({ cohorts: [id()] });
+      await assign(other).expect(403);
+      const { body } = await list(other).expect(403);
+      expect(JSON.stringify(body)).to.not.include(`${other.cohorts[0]}`);
+      expect(await cohortsOf(other)).to.have.length(1);
+    });
+
+    it("lets a system admin add to and list those of anybody", async () => {
+      const rbac = require("@services/rbac.service");
+      sinon.stub(rbac.prototype, "isSystemSuperAdmin").resolves(true);
+      const other = await insertUser();
+      await assign(other).expect(200);
+      await list(other).expect(200);
+      expect(await cohortsOf(other)).to.deep.equal([cohort]);
+    });
+
+    it("still answers 400 for an id that is not valid", async () => {
+      await api.get("/not-an-id/cohorts").expect(400);
     });
   });
 

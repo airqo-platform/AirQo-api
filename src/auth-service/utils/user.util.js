@@ -350,6 +350,12 @@ const computeMonthRangeStart = (referenceDate, monthsBack) => {
   return start;
 };
 
+// A new account as it may be sent back: never with its password hash.
+const withoutPassword = (user) => {
+  const { password: _hash, ...rest } = user || {};
+  return rest;
+};
+
 const MOBILE_CODE_PATTERN = /^\d{5,6}$/;
 const MAX_LIVE_MOBILE_CODES = 3;
 
@@ -3253,7 +3259,7 @@ const createUserModule = {
       }
 
       // ── STEP 7: Send verification email ───────────────────────────────────────
-      const userDoc = newUser._doc;
+      const userDoc = withoutPassword(newUser._doc);
 
       try {
         const emailResult = await mailer.sendVerificationEmail({
@@ -4654,7 +4660,7 @@ const createUserModule = {
               success: true,
               message: "User successfully created and welcome email sent",
               data: {
-                user: createdUser._doc,
+                user: withoutPassword(createdUser._doc),
                 emailSent: true,
                 loginUrl: `${constants.LOGIN_PAGE}`,
                 tempPassword: "Sent via email",
@@ -4672,7 +4678,7 @@ const createUserModule = {
               success: true,
               message: "User created but welcome email failed to send",
               data: {
-                user: createdUser._doc,
+                user: withoutPassword(createdUser._doc),
                 emailSent: false,
                 tempPassword: password,
                 emailError:
@@ -4694,7 +4700,7 @@ const createUserModule = {
             success: true,
             message: "User created but email delivery failed",
             data: {
-              user: createdUser._doc,
+              user: withoutPassword(createdUser._doc),
               emailSent: false,
               tempPassword: password,
               emailError: emailError.message,

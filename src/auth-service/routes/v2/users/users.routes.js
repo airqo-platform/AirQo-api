@@ -7,7 +7,10 @@ const { enhancedJWTAuth } = require("@middleware/passport");
 const { accountUpdateAccess } = require("@middleware/account-update-access");
 const { requirePermissions } = require("@middleware/permissionAuth");
 const { requireSystemAdmin } = require("@middleware/adminAccess");
-const { requireUserRecordAccess } = require("@middleware/user-access");
+const {
+  requireOwnRecords,
+  requireUserRecordAccess,
+} = require("@middleware/user-access");
 
 module.exports = (router) => {
   router.get(
@@ -92,6 +95,7 @@ module.exports = (router) => {
     enhancedJWTAuth,
     userValidations.assignCohorts,
     validate,
+    requireOwnRecords(),
     userController.assignCohorts,
   );
 
@@ -101,6 +105,7 @@ module.exports = (router) => {
     userValidations.getUser,
     pagination(),
     validate,
+    requireOwnRecords(),
     userController.listCohorts,
   );
 
