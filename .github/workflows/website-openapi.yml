@@ -1,0 +1,26 @@
+name: website-openapi
+
+on:
+  pull_request:
+    paths: ["src/website/**", ".github/workflows/website-openapi.yml"]
+  push:
+    branches: [staging]
+    paths: ["src/website/**", ".github/workflows/website-openapi.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  openapi:
+    uses: ./.github/workflows/python-openapi.yml
+    with:
+      service: website
+      python-version: "3.11"
+      # The settings need these to be set. They are not real, and nothing connects
+      # to Cloudinary or the database.
+      generate: >-
+        SECRET_KEY=openapi CLOUDINARY_CLOUD_NAME=openapi
+        CLOUDINARY_API_KEY=openapi CLOUDINARY_API_SECRET=openapi
+        python manage.py spectacular --format openapi-json --file "$OPENAPI_RAW"
+    secrets:
+      APIDOG_ACCESS_TOKEN: ${{ secrets.APIDOG_ACCESS_TOKEN }}
